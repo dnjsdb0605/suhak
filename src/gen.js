@@ -84,6 +84,42 @@
       const a = R(11, 18), o = a - 10, b = R(o + 1, 9);
       return num(eq(`${a} − ${b} = ${B}`), a - b, `${a}에서 ${j(o, "을를")} 먼저 빼면 10, 10에서 ${j(b - o, "을를")} 더 빼면 ${j(a - b, "이에요")}.`);
     },
+    "g1-clock"() {
+      const h = R(1, 12), half = Math.random() < 0.5;
+      const nextH = (h % 12) + 1, prevH = ((h + 10) % 12) + 1;
+      const pt = (deg, r) => {
+        const a = (deg - 90) * Math.PI / 180;
+        return [+(108 + r * Math.cos(a)).toFixed(1), +(108 + r * Math.sin(a)).toFixed(1)];
+      };
+      let marks = "";
+      for (let i = 1; i <= 12; i++) {
+        const deg = i * 30, major = i % 3 === 0;
+        const [x1, y1] = pt(deg, major ? 89 : 91), [x2, y2] = pt(deg, 97);
+        const [tx, ty] = pt(deg, 76);
+        marks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${major ? "#1B2433" : "#556072"}" stroke-width="${major ? 2.6 : 1.6}" stroke-linecap="round"/>`;
+        marks += `<text x="${tx}" y="${ty}" font-size="19" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${i}</text>`;
+      }
+      const [mx, my] = pt(half ? 180 : 0, 64);
+      const [hx, hy] = pt((h % 12) * 30 + (half ? 15 : 0), 44);
+      const svg = `<svg viewBox="0 0 216 216" width="216" height="216" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="시계 그림">` +
+        `<circle cx="108" cy="108" r="100" fill="#fff" stroke="#1B2433" stroke-width="4"/>${marks}` +
+        `<line x1="108" y1="108" x2="${mx}" y2="${my}" stroke="#4285F4" stroke-width="4.5" stroke-linecap="round"/>` +
+        `<line x1="108" y1="108" x2="${hx}" y2="${hy}" stroke="#EA4335" stroke-width="7.5" stroke-linecap="round"/>` +
+        `<circle cx="108" cy="108" r="6" fill="#1B2433"/><circle cx="108" cy="108" r="2" fill="#fff"/></svg>`;
+      const fmt = (hh, hf) => (hf ? `${hh}시 30분` : `${hh}시`);
+      const ans = fmt(h, half);
+      const opts = new Set([ans, fmt(h, !half)]);
+      opts.add(fmt(nextH, half && Math.random() < 0.5));
+      for (const c of shuffle([fmt(nextH, false), fmt(nextH, true), fmt(prevH, false), fmt(prevH, true), fmt(((h + 5) % 12) + 1, half)])) {
+        if (opts.size >= 4) break;
+        opts.add(c);
+      }
+      while (opts.size < 4) opts.add(fmt(R(1, 12), Math.random() < 0.5));
+      const why = half
+        ? `짧은바늘이 ${j(h, "과와")} ${nextH} 사이에 있고, 긴바늘이 6을 가리켜요. 그래서 ${ans}이에요.`
+        : `짧은바늘이 ${j(h, "을를")}, 긴바늘이 12를 가리켜요. 그래서 ${ans}예요.`;
+      return { q: `${svg}몇 시일까요?`, type: "choice", ans, choices: shuffle([...opts]), why };
+    },
 
     /* ---------- 2학년 ---------- */
     "g2-n3"() {
