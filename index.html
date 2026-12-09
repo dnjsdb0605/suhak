@@ -38,6 +38,15 @@
   </div>
 </header>
 
+<nav class="tabs" id="tabs" aria-label="메뉴">
+  <div class="tabs-in">
+    <a href="#/" data-tab="practice">학년별 연습</a>
+    <a href="#/games" data-tab="games">수학 게임</a>
+    <a href="#/sheet" data-tab="sheet">학습지</a>
+    <a href="#/notes" data-tab="notes">개념 노트</a>
+  </div>
+</nav>
+
 <main id="app"></main>
 
 <footer class="foot">
@@ -56,6 +65,8 @@
     <button type="button" class="btn line" id="loginClose">닫기</button>
   </div>
 </dialog>
+
+<dialog id="noteDlg" class="notedlg" aria-labelledby="noteDlgTitle"></dialog>
 
 <script type="module" src="/src/main.js"></script>
 </body>

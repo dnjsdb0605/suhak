@@ -1,6 +1,7 @@
-// 1you 수학교실 — 시작 파일. 순서가 중요해요: 목록 → 문제 → 화면 → 로그인
+// 1you 수학교실 — 시작 파일. 순서가 중요해요: 목록 → 노트 → 문제 → 화면 → 로그인
 import "./style.css";
 import "./curriculum.js";
+import "./notes.js";
 import "./gen.js";
 import "./app.js";
 import "./auth.js";
