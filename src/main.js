@@ -3,5 +3,6 @@ import "./style.css";
 import "./curriculum.js";
 import "./notes.js";
 import "./gen.js";
+import "./drill.js";
 import "./app.js";
 import "./auth.js";

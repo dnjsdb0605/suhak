@@ -1,7 +1,7 @@
 /* 1you 수학교실 — 화면과 진도 */
 (() => {
   const { G, check, answerHTML } = window.SUHAK_GEN;
-  const AREAS = window.SUHAK_AREAS, CUR = window.SUHAK_CURRICULUM, GAMES = window.SUHAK_GAMES, NOTES = window.SUHAK_NOTES || {};
+  const AREAS = window.SUHAK_AREAS, CUR = window.SUHAK_CURRICULUM, GAMES = window.SUHAK_GAMES, NOTES = window.SUHAK_NOTES || {}, DRILL = window.SUHAK_DRILL;
   const $ = s => document.querySelector(s);
   const app = $("#app");
   const PER = 10; // 한 번에 푸는 문제 수
@@ -186,6 +186,9 @@
     P = null;
     TA = null;
     M = null;
+    if (h === "#/daily") { setTab("daily"); return dailyPage(); }
+    if ((m = h.match(/^#\/daily\/s\/([^/]+?)(\/v)?$/))) { setTab("daily"); return dailySheetPage(decodeURIComponent(m[1]), !!m[2]); }
+    if ((m = h.match(/^#\/daily\/a\/([^/]+)$/))) { setTab("daily"); return dailyAnswerPage(decodeURIComponent(m[1])); }
     if (h === "#/games") { setTab("games"); return gamesPage(); }
     if (h === "#/game/time") { setTab("games"); return timePickerPage(); }
     if ((m = h.match(/^#\/game\/time\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on) { setTab("games"); return startTimeAttack(m[1]); }
@@ -1053,6 +1056,466 @@
   const noteDlgEl = $("#noteDlg");
   if (noteDlgEl) {
     noteDlgEl.addEventListener("click", e => { if (e.target === noteDlgEl) noteDlgEl.close(); });
+  }
+
+  /* ---------- 매일 연산 ---------- */
+  let dlGrade = 0, dlSem = 1, dlPicked = new Set(), dlMode = "h", dlCount = 20;
+  const dailyScore = code => (S.games.daily && typeof S.games.daily[code] === "number" ? S.games.daily[code] : null);
+  const escHTML = s => String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  function todayKorean() {
+    const d = new Date();
+    const w = ["일", "월", "화", "수", "목", "금", "토"][d.getDay()];
+    return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${w})`;
+  }
+  function randomSeed(avoid) {
+    let s;
+    do { s = 1000 + Math.floor(Math.random() * 9000); } while (s === avoid);
+    return s;
+  }
+  function drillMetaText(types) {
+    const list = types.map(id => DRILL.TYPES[id]).filter(Boolean);
+    const gs = [...new Set(list.map(t => `${t.grade}학년 ${t.sem}학기`))].join(" · ");
+    const units = [...new Set(list.map(t => t.unit))].join(", ");
+    const names = list.map(t => t.name).join(", ");
+    return `${gs} · ${units} · ${names}`;
+  }
+  function dailyNotFound(code) {
+    document.title = "문제지 번호 확인 · 매일 연산 · 1you 수학교실";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/daily">← 매일 연산</a></nav>
+      <section class="result">
+        <h1>문제지 번호를 찾을 수 없어요</h1>
+        <p>입력하신 번호(<b>${escHTML(code)}</b>)가 올바르지 않아요.<br>문제지 위에 적힌 번호(예: d31a-20-4821)를 다시 확인해 주세요.</p>
+        <div class="row">
+          <a class="btn fill" href="#/daily">매일 연산으로 돌아가기</a>
+        </div>
+      </section>`;
+  }
+
+  function dailyPage(opts) {
+    document.title = "매일 연산 · 1you 수학교실";
+    const o = opts || {};
+    const nextGrade = o.grade || dlGrade || S.grade || 1;
+    const nextSem = o.sem || dlSem || 1;
+    const changed = nextGrade !== dlGrade || nextSem !== dlSem;
+    dlGrade = nextGrade;
+    dlSem = nextSem;
+
+    const semUnits = DRILL.UNITS.filter(u => u.grade === dlGrade && u.sem === dlSem);
+    const semIds = semUnits.flatMap(u => u.ids);
+    const valid = new Set(semIds);
+    if (changed) {
+      dlPicked = new Set(semIds.length ? [semIds[0]] : []);
+    } else {
+      dlPicked = new Set([...dlPicked].filter(id => valid.has(id)));
+      if (!o.keepEmpty && !dlPicked.size && semIds.length) dlPicked.add(semIds[0]);
+    }
+    const pickedIds = semIds.filter(id => dlPicked.has(id));
+    const canVert = pickedIds.length > 0 && pickedIds.every(id => DRILL.TYPES[id].vertical);
+    if (!canVert && dlMode === "v") dlMode = "h";
+
+    app.innerHTML = `
+      <div class="dl-sec-head">
+        <h2 class="sec">✏️ 오늘의 연산</h2>
+        <span class="dl-date">${todayKorean()}</span>
+      </div>
+      <div class="dl-today">
+        ${[1, 2, 3, 4, 5, 6].map(g => {
+          const code = DRILL.todayCode(g);
+          const t = DRILL.TYPES[code.split("-")[0]];
+          const sc = dailyScore(code);
+          return `<a class="dl-tcard g${g}" href="#/daily/s/${code}">
+            <div class="dl-tcard-top">
+              <span class="dl-tgrade">${g}학년</span>
+              ${sc !== null ? `<span class="dl-tdone">✔ ${sc}/20</span>` : ""}
+            </div>
+            <div class="dl-tname">${t.name}</div>
+            <div class="dl-tmeta">${t.sem}학기 · ${t.unit} · 20문제</div>
+          </a>`;
+        }).join("")}
+      </div>
+
+      <section class="ws-ctrl">
+        <h1>🧮 골라서 만들기</h1>
+        <p class="ws-desc">학년과 학기, 연습할 연산 유형을 골라 나만의 연산 문제지를 만들 수 있어요.</p>
+        <div class="ws-step">
+          <div class="ws-step-head"><p class="ws-label">1. 학년 고르기</p></div>
+          <div class="gpicks" role="tablist" aria-label="학년 고르기">
+            ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === dlGrade ? " on" : ""}" data-dlgrade="${n}" role="tab" aria-selected="${n === dlGrade}">${n}학년</button>`).join("")}
+          </div>
+        </div>
+        <div class="ws-step">
+          <div class="ws-step-head"><p class="ws-label">2. 학기 고르기</p></div>
+          <div class="gpicks" role="tablist" aria-label="학기 고르기">
+            ${[1, 2].map(s => `<button type="button" class="gpick${s === dlSem ? " on" : ""}" data-dlsem="${s}" role="tab" aria-selected="${s === dlSem}">${s}학기</button>`).join("")}
+          </div>
+        </div>
+        <div class="ws-step">
+          <div class="ws-step-head">
+            <p class="ws-label">3. 유형 고르기 (여러 개 고르면 섞어서 나와요)</p>
+            <button type="button" class="ws-mini" id="dl-all">모두 선택</button>
+            <button type="button" class="ws-mini" id="dl-none">선택 해제</button>
+          </div>
+          <div class="dl-units">
+            ${semUnits.map(u => `
+              <div class="dl-unit-box">
+                <p class="dl-unit-name">${u.unit}</p>
+                <div class="ws-checks">
+                  ${u.ids.map(id => {
+                    const t = DRILL.TYPES[id], ck = dlPicked.has(id);
+                    return `<label class="ws-chk${ck ? " on" : ""}"><input type="checkbox" data-dltype="${id}"${ck ? " checked" : ""}><span>${t.name}</span></label>`;
+                  }).join("")}
+                </div>
+              </div>`).join("")}
+          </div>
+        </div>
+        <div class="ws-step">
+          <div class="ws-step-head"><p class="ws-label">4. 문제 모양</p></div>
+          <div class="gpicks">
+            <button type="button" class="gpick${dlMode === "h" ? " on" : ""}" data-dlmode="h">가로형 (2단)</button>
+            <button type="button" class="gpick${dlMode === "v" ? " on" : ""}" data-dlmode="v" id="dl-vbtn"${canVert ? "" : " disabled"}>세로형 (4단)</button>
+          </div>
+          <p class="dl-hint" id="dl-vhint">${canVert ? "가로형과 세로형 중 편한 모양을 골라 보세요." : "고른 유형이 모두 세로셈을 지원할 때만 세로형을 고를 수 있어요."}</p>
+        </div>
+        <div class="ws-step">
+          <div class="ws-step-head"><p class="ws-label">5. 문제 수</p></div>
+          <div class="gpicks">
+            ${[10, 20, 30].map(n => `<button type="button" class="gpick${n === dlCount ? " on" : ""}" data-dlcnt="${n}">${n}문제</button>`).join("")}
+          </div>
+        </div>
+        <div class="ws-acts">
+          <button type="button" class="btn fill" id="dl-make">문제지 만들기</button>
+        </div>
+        <p class="ws-msg" id="dl-msg" role="alert"></p>
+      </section>
+
+      <section class="dl-lookup">
+        <h2>🔍 문제지 번호로 정답 보기</h2>
+        <p>인쇄한 문제지 위에 적힌 문제지 번호를 입력하면 정답만 바로 확인할 수 있어요.</p>
+        <form class="dl-lookup-row" id="dl-lookup-form" novalidate>
+          <input type="text" class="dl-code-in" id="dl-code-in" placeholder="예: d31a-20-4821" autocomplete="off" spellcheck="false" aria-label="문제지 번호">
+          <button type="submit" class="btn fill">정답 보기</button>
+        </form>
+        <p class="ws-msg" id="dl-lookup-msg" role="alert"></p>
+      </section>`;
+
+    function syncVertUI() {
+      const ids = semIds.filter(id => dlPicked.has(id));
+      const okVert = ids.length > 0 && ids.every(id => DRILL.TYPES[id].vertical);
+      const vb = $("#dl-vbtn"), hb = app.querySelector('[data-dlmode="h"]'), hint = $("#dl-vhint");
+      if (!okVert && dlMode === "v") dlMode = "h";
+      if (vb) { vb.disabled = !okVert; vb.classList.toggle("on", dlMode === "v"); }
+      if (hb) hb.classList.toggle("on", dlMode === "h");
+      if (hint) hint.textContent = okVert ? "가로형과 세로형 중 편한 모양을 골라 보세요." : "고른 유형이 모두 세로셈을 지원할 때만 세로형을 고를 수 있어요.";
+    }
+
+    app.querySelectorAll("[data-dlgrade]").forEach(b => b.addEventListener("click", () => dailyPage({ grade: +b.dataset.dlgrade })));
+    app.querySelectorAll("[data-dlsem]").forEach(b => b.addEventListener("click", () => dailyPage({ sem: +b.dataset.dlsem })));
+    app.querySelectorAll("[data-dltype]").forEach(cb => cb.addEventListener("change", () => {
+      if (cb.checked) dlPicked.add(cb.dataset.dltype);
+      else dlPicked.delete(cb.dataset.dltype);
+      cb.closest(".ws-chk").classList.toggle("on", cb.checked);
+      const msg = $("#dl-msg"); if (msg) msg.textContent = "";
+      syncVertUI();
+    }));
+    $("#dl-all").addEventListener("click", () => { dlPicked = new Set(semIds); dailyPage({ keepEmpty: true }); });
+    $("#dl-none").addEventListener("click", () => { dlPicked = new Set(); dailyPage({ keepEmpty: true }); });
+    app.querySelectorAll("[data-dlmode]").forEach(b => b.addEventListener("click", () => {
+      if (b.disabled) return;
+      dlMode = b.dataset.dlmode;
+      syncVertUI();
+    }));
+    app.querySelectorAll("[data-dlcnt]").forEach(b => b.addEventListener("click", () => {
+      dlCount = +b.dataset.dlcnt;
+      app.querySelectorAll("[data-dlcnt]").forEach(x => x.classList.toggle("on", +x.dataset.dlcnt === dlCount));
+    }));
+    $("#dl-make").addEventListener("click", () => {
+      const ids = semIds.filter(id => dlPicked.has(id));
+      if (!ids.length) { $("#dl-msg").textContent = "연산 유형을 하나 이상 골라 주세요."; return; }
+      const okVert = ids.every(id => DRILL.TYPES[id].vertical);
+      const code = `${ids.join(".")}-${dlCount}-${randomSeed()}`;
+      location.hash = `#/daily/s/${code}${dlMode === "v" && okVert ? "/v" : ""}`;
+    });
+    $("#dl-lookup-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const raw = ($("#dl-code-in").value || "").trim().replace(/\/v$/i, "");
+      if (!raw || !DRILL.make(raw)) {
+        $("#dl-lookup-msg").textContent = "올바른 문제지 번호가 아니에요. 문제지 위에 적힌 번호(예: d31a-20-4821)를 확인해 주세요.";
+        return;
+      }
+      location.hash = `#/daily/a/${raw}`;
+    });
+  }
+
+  function dlHorizHTML(p, i) {
+    let inp;
+    if (p.type === "dec") {
+      inp = `<input type="text" inputmode="decimal" class="dl-in dl-dec" data-i="${i}" data-k="a" autocomplete="off" aria-label="${i + 1}번 답">`;
+    } else if (p.type === "qr") {
+      inp = `<span class="dl-qr">몫 <input type="text" inputmode="numeric" class="dl-in dl-sm" data-i="${i}" data-k="q" autocomplete="off" aria-label="${i + 1}번 몫"> 나머지 <input type="text" inputmode="numeric" class="dl-in dl-sm" data-i="${i}" data-k="r" autocomplete="off" aria-label="${i + 1}번 나머지"></span>`;
+    } else if (p.type === "frac") {
+      const wIn = p.reduced ? "" : `<input type="text" inputmode="numeric" class="dl-in dl-w" data-i="${i}" data-k="w" autocomplete="off" aria-label="${i + 1}번 자연수">`;
+      inp = `<span class="dl-fracin">${wIn}<span class="dl-fstack"><input type="text" inputmode="numeric" class="dl-in" data-i="${i}" data-k="n" autocomplete="off" aria-label="${i + 1}번 분자"><hr><input type="text" inputmode="numeric" class="dl-in" data-i="${i}" data-k="d" autocomplete="off" aria-label="${i + 1}번 분모"></span>${p.reduced ? `<span class="dl-ftag">(기약분수)</span>` : ""}</span>`;
+    } else {
+      inp = `<input type="text" inputmode="numeric" class="dl-in dl-num" data-i="${i}" data-k="a" autocomplete="off" aria-label="${i + 1}번 답">`;
+    }
+    const boxRe = /<span class="box">□<\/span>/;
+    let qHTML;
+    if (p.type === "qr" && /=\s*<span class="box">□<\/span>/.test(p.q)) {
+      qHTML = p.q.replace(/=\s*<span class="box">□<\/span>/, inp);
+    } else if (boxRe.test(p.q)) {
+      qHTML = p.q.replace(boxRe, inp);
+    } else {
+      qHTML = `${p.q} ${inp}`;
+    }
+    return `
+      <article class="dl-item" data-item="${i}">
+        <div class="dl-top">
+          <span class="dl-num">${i + 1}</span>
+          <div class="dl-q">${qHTML}</div>
+          <span class="dl-mark" data-mark="${i}" aria-live="polite"></span>
+        </div>
+        <div class="dl-fix" data-fix="${i}" hidden></div>
+      </article>`;
+  }
+
+  function dlVertHTML(p, i) {
+    const { a, b, op } = p.v;
+    const opSym = op === "-" ? "−" : op === "x" ? "×" : "+";
+    const dg = s => String(s).split("").map(c => `<span class="dl-dg">${c}</span>`).join("");
+    const len = String(p.ans).length;
+    const cells = Array.from({ length: len }, (_, d) =>
+      `<input type="text" inputmode="numeric" maxlength="1" class="dl-in dl-cell" data-i="${i}" data-d="${d}" autocomplete="off" aria-label="${i + 1}번 답 ${d + 1}번째 자리">`
+    ).join("");
+    return `
+      <article class="dl-item" data-item="${i}">
+        <div class="dl-vhead">
+          <span class="dl-num">${i + 1}</span>
+          <span class="dl-mark" data-mark="${i}" aria-live="polite"></span>
+        </div>
+        <div class="dl-vert">
+          <div class="dl-vrow">${dg(a)}</div>
+          <div class="dl-vrow"><span class="dl-vop">${opSym}</span>${dg(b)}</div>
+          <hr class="dl-vline">
+          <div class="dl-vcells">${cells}</div>
+        </div>
+        <div class="dl-fix" data-fix="${i}" hidden></div>
+      </article>`;
+  }
+
+  function dailySheetPage(code, wantVert) {
+    const sheet = DRILL.make(code);
+    if (!sheet) return dailyNotFound(code);
+    const allVert = sheet.items.every(p => !!p.v);
+    const isVert = Boolean(wantVert && allVert);
+    const sub = drillMetaText(sheet.types);
+    const total = sheet.items.length;
+    document.title = `매일 연산 · ${sub} · 1you 수학교실`;
+
+    app.innerHTML = `
+      <div class="dl-bar no-print">
+        <nav class="crumb"><a href="#/daily">← 매일 연산</a></nav>
+        <div class="dl-bar-acts">
+          <button type="button" class="btn fill sm" id="dl-grade-top">정답 확인</button>
+          <button type="button" class="btn line sm" id="dl-toggle-ans" aria-expanded="false">전체 답 보기</button>
+          <button type="button" class="btn line sm" id="dl-regen">다른 문제로 바꾸기</button>
+          <button type="button" class="btn line sm" id="dl-print">🖨️ 인쇄하기</button>
+        </div>
+      </div>
+
+      <div id="dl-banner" class="dl-banner no-print" hidden role="status" aria-live="polite"></div>
+
+      <section class="dl-paper">
+        <header class="dl-head">
+          <div>
+            <h1>1you 수학교실 매일 연산</h1>
+            <p class="dl-sub">${sub}</p>
+            <div class="dl-code-tag"><span>문제지 번호</span><code>${escHTML(code)}</code></div>
+          </div>
+          <div class="dl-meta">
+            <span>날짜: 202___년 ___월 ___일</span>
+            <span>이름: _______________</span>
+            <span>맞힌 개수: <span class="dl-score-val" id="dl-score-val">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/ ${total})</span><span class="dl-score-blank">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/ ${total})</span></span>
+          </div>
+        </header>
+
+        <div class="dl-grid ${isVert ? "v" : "h"}">
+          ${sheet.items.map((p, i) => (isVert ? dlVertHTML(p, i) : dlHorizHTML(p, i))).join("")}
+        </div>
+
+        <div class="dl-foot-acts no-print">
+          <button type="button" class="btn fill" id="dl-grade-bot">정답 확인</button>
+        </div>
+        <p class="dl-print-foot">정답 확인: s.1you.kr/수학 → 매일 연산 → 문제지 번호 입력</p>
+      </section>
+
+      <section class="dl-paper dl-answers" id="dl-answers" hidden>
+        <header class="dl-head">
+          <div>
+            <h2>정답</h2>
+            <p class="dl-sub">${sub}</p>
+            <div class="dl-code-tag"><span>문제지 번호</span><code>${escHTML(code)}</code></div>
+          </div>
+        </header>
+        <div class="ws-ans-grid">
+          ${sheet.items.map((p, i) => `<div class="ws-ans-item"><b>${i + 1}.</b><span>${answerHTML(p)}</span></div>`).join("")}
+        </div>
+      </section>`;
+
+    const allInputs = [...app.querySelectorAll(".dl-in")];
+    allInputs.forEach((el, idx) => {
+      const isCell = el.classList.contains("dl-cell");
+      const isDec = el.classList.contains("dl-dec");
+      el.addEventListener("input", () => {
+        if (isCell) {
+          const d = el.value.replace(/\D/g, "");
+          el.value = d.slice(-1);
+          if (el.value && allInputs[idx + 1]) allInputs[idx + 1].focus();
+        } else if (isDec) {
+          let v = el.value.replace(/[^\d.]/g, "");
+          const parts = v.split(".");
+          if (parts.length > 2) v = parts[0] + "." + parts.slice(1).join("");
+          el.value = v;
+        } else {
+          el.value = el.value.replace(/\D/g, "");
+        }
+      });
+      el.addEventListener("keydown", e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (isCell) {
+          if (/^\d$/.test(e.key)) {
+            e.preventDefault();
+            el.value = e.key;
+            if (allInputs[idx + 1]) allInputs[idx + 1].focus();
+          } else if (e.key === "Backspace") {
+            if (!el.value && idx > 0) {
+              e.preventDefault();
+              allInputs[idx - 1].focus();
+              allInputs[idx - 1].value = "";
+            }
+          } else if (e.key === "ArrowRight" && idx + 1 < allInputs.length) {
+            e.preventDefault(); allInputs[idx + 1].focus();
+          } else if (e.key === "ArrowLeft" && idx > 0) {
+            e.preventDefault(); allInputs[idx - 1].focus();
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            const curItem = +el.dataset.i;
+            const next = allInputs.find(x => +x.dataset.i > curItem);
+            if (next) next.focus(); else gradeAll();
+          }
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          if (allInputs[idx + 1]) allInputs[idx + 1].focus();
+          else gradeAll();
+        }
+      });
+    });
+
+    function gradeAll() {
+      let score = 0;
+      sheet.items.forEach((p, i) => {
+        const card = app.querySelector(`.dl-item[data-item="${i}"]`);
+        const mark = app.querySelector(`[data-mark="${i}"]`);
+        const fix = app.querySelector(`[data-fix="${i}"]`);
+        let filled = false, v = {};
+        if (isVert) {
+          const cells = [...card.querySelectorAll(".dl-cell")];
+          filled = cells.length > 0 && cells.every(c => c.value !== "");
+          v = { a: cells.map(c => c.value).join("") };
+        } else {
+          const val = k => { const inp = card.querySelector(`[data-k="${k}"]`); return inp ? inp.value.trim() : ""; };
+          if (p.type === "num") {
+            const a = val("a"); filled = a !== ""; v = { a };
+          } else if (p.type === "dec") {
+            const a = val("a"); filled = a !== "" && a !== "." && !a.endsWith(".") && Number.isFinite(parseFloat(a)); v = { a };
+          } else if (p.type === "qr") {
+            const q = val("q"), r = val("r"); filled = q !== "" && r !== ""; v = { q, r };
+          } else if (p.type === "frac") {
+            const w = val("w"), n = val("n"), d = val("d");
+            filled = p.reduced ? (n !== "" && d !== "") : ((n !== "" && d !== "") || (w !== "" && n === "" && d === ""));
+            v = { w, n, d };
+          }
+        }
+        const ok = filled && check(p, v);
+        if (ok) score++;
+        card.classList.toggle("ok", ok);
+        card.classList.toggle("ng", !ok);
+        mark.textContent = ok ? "○" : "✕";
+        mark.className = `dl-mark ${ok ? "ok" : "ng"}`;
+        if (ok) {
+          fix.hidden = true;
+          fix.innerHTML = "";
+        } else {
+          fix.hidden = false;
+          fix.innerHTML = `<span>정답:</span><span>${answerHTML(p)}</span>`;
+        }
+      });
+
+      const sv = $("#dl-score-val");
+      if (sv) sv.textContent = `${score} / ${total}`;
+      const ban = $("#dl-banner");
+      if (ban) {
+        ban.hidden = false;
+        ban.classList.toggle("perfect", score === total);
+        ban.innerHTML = score === total
+          ? `<b>🎉 ${total}문제 모두 맞혔어요! 완벽해요!</b><span>오늘도 실력이 쑥쑥 자랐어요.</span>`
+          : `<b>${total}문제 중 ${score}문제를 맞혔어요!</b><span>틀린 문제의 정답을 확인하고 다시 도전해 보세요.</span>`;
+      }
+
+      if (!S.games.daily || typeof S.games.daily !== "object") S.games.daily = {};
+      const first = !(code in S.games.daily);
+      S.games.daily[code] = Math.max(S.games.daily[code] || 0, score);
+      if (first && score > 0) S.days[today()] = (S.days[today()] || 0) + score;
+      save(true);
+
+      beep(score === total || score > 0);
+      if (score === total) confetti();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    $("#dl-grade-top").addEventListener("click", gradeAll);
+    $("#dl-grade-bot").addEventListener("click", gradeAll);
+    $("#dl-toggle-ans").addEventListener("click", () => {
+      const box = $("#dl-answers"), btn = $("#dl-toggle-ans");
+      const show = box.hidden;
+      box.hidden = !show;
+      btn.setAttribute("aria-expanded", String(show));
+      btn.textContent = show ? "전체 답 숨기기" : "전체 답 보기";
+      if (show) box.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("#dl-regen").addEventListener("click", () => {
+      const nextCode = `${sheet.types.join(".")}-${sheet.count}-${randomSeed(sheet.seed)}`;
+      location.hash = `#/daily/s/${nextCode}${isVert ? "/v" : ""}`;
+    });
+    $("#dl-print").addEventListener("click", () => window.print());
+  }
+
+  function dailyAnswerPage(code) {
+    const sheet = DRILL.make(code);
+    if (!sheet) return dailyNotFound(code);
+    const sub = drillMetaText(sheet.types);
+    document.title = `정답 · ${code} · 매일 연산 · 1you 수학교실`;
+    app.innerHTML = `
+      <div class="dl-bar no-print">
+        <nav class="crumb"><a href="#/daily">← 매일 연산</a></nav>
+        <div class="dl-bar-acts">
+          <a class="btn line sm" href="#/daily/s/${escHTML(code)}">이 문제지 풀기</a>
+          <button type="button" class="btn fill sm" id="dl-ans-print">🖨️ 인쇄하기</button>
+        </div>
+      </div>
+      <section class="dl-paper">
+        <header class="dl-head">
+          <div>
+            <h1>1you 수학교실 매일 연산 · 정답</h1>
+            <p class="dl-sub">${sub}</p>
+            <div class="dl-code-tag"><span>문제지 번호</span><code>${escHTML(code)}</code></div>
+          </div>
+        </header>
+        <div class="ws-ans-grid">
+          ${sheet.items.map((p, i) => `<div class="ws-ans-item"><b>${i + 1}.</b><span>${answerHTML(p)}</span></div>`).join("")}
+        </div>
+      </section>`;
+    $("#dl-ans-print").addEventListener("click", () => window.print());
   }
 
   function confetti() {

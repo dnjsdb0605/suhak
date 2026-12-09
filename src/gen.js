@@ -321,7 +321,14 @@
   }
   // 정답을 보여 줄 때
   function answerHTML(p) {
-    if (p.type === "frac") return nice(p.ans[0], p.ans[1]);
+    if (p.type === "frac") {
+      if (p.noReduce) {
+        const [n, d] = p.ans;
+        if (n % d === 0) return String(n / d);
+        return n > d ? M(Math.floor(n / d), n % d, d) : F(n, d);
+      }
+      return nice(p.ans[0], p.ans[1]);
+    }
     if (p.type === "qr") return `몫 ${p.ans[0]}, 나머지 ${p.ans[1]}`;
     if (p.type === "dec") return dec(p.ans);
     return String(p.type === "num" ? com(p.ans) : p.ans);
