@@ -227,7 +227,7 @@
     const rec = S.skills[P.sk.id] || (S.skills[P.sk.id] = { best: 0, solved: 0, correct: 0 });
     rec.solved++; if (ok) rec.correct++;
     S.days[today()] = (S.days[today()] || 0) + 1;
-    save(false);
+    save(true); // 로그인했으면 문제마다 올려요 (auth.js가 0.8초 모아서 보내요)
     beep(ok);
     const fb = app.querySelector(".fb");
     const dot = app.querySelectorAll(".dots li")[P.i]; if (dot) dot.className = ok ? "o" : "x";
