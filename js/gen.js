@@ -1,0 +1,295 @@
+/* 1you 수학교실 — 문제 만들기
+   문제 하나 = { q: 문제(HTML), type, ans, why, choices? }
+   type: num(자연수) · dec(소수) · frac(분수, 값이 같으면 정답) · qr(몫과 나머지) · choice(고르기)
+   frac에 reduced:true 를 붙이면 기약분수로 써야 정답이에요. */
+(() => {
+  const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
+  const lcm = (a, b) => (a / gcd(a, b)) * b;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = R(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const com = n => n.toLocaleString("ko-KR");
+  const dec = x => String(+x.toFixed(6));
+  const F = (n, d) => `<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+  const M = (w, n, d) => (w ? `${w}${F(n, d)}` : F(n, d));
+  // 분수 값을 보기 좋게: 기약분수, 1보다 크면 대분수
+  const nice = (n, d) => {
+    const g = gcd(n, d); n /= g; d /= g;
+    if (d === 1) return String(n);
+    return n > d ? M(Math.floor(n / d), n % d, d) : F(n, d);
+  };
+  // 숫자·분수 뒤에 알맞은 조사 붙이기 (3을, 2를, 1로, 6으로 …)
+  const DIG = "영일이삼사오육칠팔구";
+  const j = (x, t) => {
+    const s = String(x), fr = [...s.matchAll(/class="fr"><span>(\d+)<\/span>/g)].pop();
+    const plain = fr ? fr[1] : s.replace(/<[^>]*>/g, "").replace(/[□\s]/g, "");
+    const last = plain.slice(-1);
+    let syl = last;
+    if (/\d/.test(last)) syl = /0$/.test(plain) && !plain.includes(".") && plain !== "0" ? "십" : DIG[+last];
+    const k = syl.charCodeAt(0) - 0xac00, jong = k >= 0 && k < 11172 ? k % 28 : 0, has = jong > 0;
+    const P = { 은는: has ? "은" : "는", 이가: has ? "이" : "가", 을를: has ? "을" : "를", 과와: has ? "과" : "와",
+      으로: has && jong !== 8 ? "으로" : "로", 이에요: has ? "이에요" : "예요", 이라서: has ? "이라서" : "라서" };
+    return s + P[t];
+  };
+  const B = '<span class="box">□</span>';
+  const eq = s => `<div class="eq">${s}</div>`;
+  const num = (q, ans, why) => ({ q, type: "num", ans, why });
+  const frac = (q, n, d, why, reduced) => ({ q, type: "frac", ans: [n, d], why, reduced });
+  // 가르기·모으기 그림 (□는 파란 글자)
+  const node = (x, y, v) => `<circle cx="${x}" cy="${y}" r="30"/><text x="${x}" y="${y + 12}"${v === "□" ? ' class="bx"' : ""}>${v}</text>`;
+  const svgTree = (inner) => `<svg class="tree" viewBox="0 0 220 180" role="img" aria-label="수 가르기 모으기 그림">${inner}</svg>`;
+  const tree = (top, l, r) => svgTree(`<line x1="96" y1="62" x2="58" y2="122"/><line x1="124" y1="62" x2="162" y2="122"/>${node(110, 36, top)}${node(45, 144, l)}${node(175, 144, r)}`);
+  const tree2 = (l, r, bottom) => svgTree(`<line x1="58" y1="58" x2="96" y2="118"/><line x1="162" y1="58" x2="124" y2="118"/>${node(45, 36, l)}${node(175, 36, r)}${node(110, 144, bottom)}`);
+
+  const G = {
+    /* ---------- 1학년 ---------- */
+    "g1-n9"() {
+      const m = R(0, 2);
+      if (m === 0) {
+        const n = R(1, 9), e = pick(["🍎", "⭐", "🐟", "🚗", "🌷", "🐥"]);
+        return num(`<div class="emo">${e.repeat(n)}</div>몇 개일까요?`, n, `하나, 둘, 셋… 세어 보면 ${n}개예요.`);
+      }
+      if (m === 1) { const n = R(1, 8); return num(`${n}보다 1 큰 수는?`, n + 1, `${n} 다음 수는 ${j(n + 1, "이에요")}.`); }
+      const n = R(2, 9); return num(`${n}보다 1 작은 수는?`, n - 1, `${n} 바로 앞의 수는 ${j(n - 1, "이에요")}.`);
+    },
+    "g1-split"() {
+      const t = R(2, 9), a = R(1, t - 1);
+      if (Math.random() < 0.5) return num(`가르기를 해요. □에 알맞은 수는?${tree(t, a, "□")}`, t - a, `${j(t, "은는")} ${j(a, "과와")} ${j(t - a, "으로")} 가를 수 있어요.`);
+      return num(`모으기를 해요. □에 알맞은 수는?${tree2(a, t - a, "□")}`, t, `${j(a, "과와")} ${j(t - a, "을를")} 모으면 ${j(t, "이에요")}.`);
+    },
+    "g1-add9"() { const a = R(1, 8), b = R(1, 9 - a); return num(eq(`${a} + ${b} = ${B}`), a + b, `${a}에서 ${b}만큼 이어 세면 ${j(a + b, "이에요")}.`); },
+    "g1-sub9"() { const a = R(2, 9), b = R(1, a); return num(eq(`${a} − ${b} = ${B}`), a - b, `${a}에서 ${b}만큼 거꾸로 세면 ${j(a - b, "이에요")}.`); },
+    "g1-n50"() {
+      const m = R(0, 2);
+      if (m === 0) { const t = R(1, 4), o = R(0, 9); return num(`10개씩 묶음 ${t}개와 낱개 ${o}개는?`, t * 10 + o, `10개씩 묶음 ${t}개는 ${t * 10}, 낱개 ${o}개를 더하면 ${j(t * 10 + o, "이에요")}.`); }
+      if (m === 1) { const n = R(10, 48); return num(`${n}보다 1 큰 수는?`, n + 1, `${n} 다음 수는 ${j(n + 1, "이에요")}.`); }
+      const n = R(10, 47); return num(`${j(n, "과와")} ${n + 2} 사이에 있는 수는?`, n + 1, `${n}, ${n + 1}, ${n + 2} 순서예요.`);
+    },
+    "g1-n100"() {
+      const m = R(0, 2);
+      if (m === 0) { const t = R(5, 9), o = R(0, 9); return num(`10개씩 묶음 ${t}개와 낱개 ${o}개는?`, t * 10 + o, `10개씩 묶음 ${t}개는 ${t * 10}, 낱개 ${o}개를 더하면 ${j(t * 10 + o, "이에요")}.`); }
+      if (m === 1) { const n = R(50, 89); return num(`${n}보다 10 큰 수는?`, n + 10, `10개씩 묶음이 하나 늘어서 ${j(n + 10, "이에요")}.`); }
+      const n = R(50, 98); return num(`${n}보다 1 큰 수는?`, n + 1, `${n} 다음 수는 ${j(n + 1, "이에요")}.`);
+    },
+    "g1-make10"() {
+      const a = R(1, 9);
+      if (Math.random() < 0.6) return num(eq(`${a} + ${B} = 10`), 10 - a, `${j(a, "과와")} ${j(10 - a, "을를")} 모으면 10이에요.`);
+      return num(eq(`10 − ${a} = ${B}`), 10 - a, `10은 ${j(a, "과와")} ${j(10 - a, "으로")} 가를 수 있어요.`);
+    },
+    "g1-addc"() {
+      const a = R(2, 9), b = R(Math.max(2, 11 - a), 9), k = 10 - a;
+      return num(eq(`${a} + ${b} = ${B}`), a + b, `${j(b, "을를")} ${j(k, "과와")} ${j(b - k, "으로")} 갈라요. ${a} + ${k} = 10, 10 + ${b - k} = ${a + b}`);
+    },
+    "g1-subb"() {
+      const a = R(11, 18), o = a - 10, b = R(o + 1, 9);
+      return num(eq(`${a} − ${b} = ${B}`), a - b, `${a}에서 ${j(o, "을를")} 먼저 빼면 10, 10에서 ${j(b - o, "을를")} 더 빼면 ${j(a - b, "이에요")}.`);
+    },
+
+    /* ---------- 2학년 ---------- */
+    "g2-n3"() {
+      const m = R(0, 2);
+      if (m === 0) { const h = R(1, 9), t = R(0, 9), o = R(0, 9); return num(`100이 ${h}개, 10이 ${t}개, 1이 ${o}개인 수는?`, h * 100 + t * 10 + o, `${h * 100} + ${t * 10} + ${o} = ${h * 100 + t * 10 + o}`); }
+      if (m === 1) {
+        const d = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3), n = d[0] * 100 + d[1] * 10 + d[2], i = R(0, 2), v = d[i] * [100, 10, 1][i];
+        return num(`${n}에서 숫자 ${j(d[i], "은는")} 얼마를 나타낼까요?`, v, `${j(d[i], "은는")} ${["백", "십", "일"][i]}의 자리 숫자라서 ${j(v, "을를")} 나타내요.`);
+      }
+      const n = R(100, 899); return num(`${n}보다 100 큰 수는?`, n + 100, `백의 자리 숫자가 1 커져서 ${j(n + 100, "이에요")}.`);
+    },
+    "g2-n4"() {
+      const m = R(0, 2);
+      if (m === 0) { const a = R(1, 9), h = R(0, 9), t = R(0, 9), o = R(0, 9), n = a * 1000 + h * 100 + t * 10 + o; return num(`1000이 ${a}개, 100이 ${h}개, 10이 ${t}개, 1이 ${o}개인 수는?`, n, `${a * 1000} + ${h * 100} + ${t * 10} + ${o} = ${n}`); }
+      if (m === 1) {
+        const d = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4), n = d[0] * 1000 + d[1] * 100 + d[2] * 10 + d[3], i = R(0, 3), v = d[i] * [1000, 100, 10, 1][i];
+        return num(`${n}에서 숫자 ${j(d[i], "은는")} 얼마를 나타낼까요?`, v, `${j(d[i], "은는")} ${["천", "백", "십", "일"][i]}의 자리 숫자라서 ${j(v, "을를")} 나타내요.`);
+      }
+      const n = R(1000, 8999); return num(`${n}보다 1000 큰 수는?`, n + 1000, `천의 자리 숫자가 1 커져서 ${j(n + 1000, "이에요")}.`);
+    },
+    "g2-add2"() {
+      let a, b; do { a = R(12, 89); b = R(12, 89); } while (a % 10 + b % 10 < 10);
+      return num(eq(`${a} + ${b} = ${B}`), a + b, `일의 자리 ${a % 10} + ${b % 10} = ${a % 10 + b % 10}, 10을 십의 자리로 받아올려요. 답은 ${a + b}`);
+    },
+    "g2-sub2"() {
+      let a, b; do { a = R(30, 99); b = R(11, a - 5); } while (a % 10 >= b % 10);
+      return num(eq(`${a} − ${b} = ${B}`), a - b, `일의 자리 ${a % 10}에서 ${j(b % 10, "을를")} 뺄 수 없어서 십의 자리에서 10을 받아내려요: ${a % 10 + 10} − ${b % 10} = ${a % 10 + 10 - b % 10}. 답은 ${a - b}`);
+    },
+    "g2-three"() {
+      const a = R(10, 50), b = R(5, 40), m = R(0, 2);
+      if (m === 0) { const c = R(5, 30); return num(eq(`${a} + ${b} + ${c} = ${B}`), a + b + c, `앞에서부터: ${a} + ${b} = ${a + b}, ${a + b} + ${c} = ${a + b + c}`); }
+      if (m === 1) { const c = R(1, a + b - 1); return num(eq(`${a} + ${b} − ${c} = ${B}`), a + b - c, `앞에서부터: ${a} + ${b} = ${a + b}, ${a + b} − ${c} = ${a + b - c}`); }
+      const b2 = R(1, a - 1), c = R(5, 30); return num(eq(`${a} − ${b2} + ${c} = ${B}`), a - b2 + c, `앞에서부터: ${a} − ${b2} = ${a - b2}, ${a - b2} + ${c} = ${a - b2 + c}`);
+    },
+    ...Object.fromEntries([["g2-m25", [2, 5]], ["g2-m36", [3, 6]], ["g2-m48", [4, 8]], ["g2-m79", [7, 9]]].map(([id, set]) => [id, () => {
+      const a = pick(set), b = R(1, 9);
+      if (Math.random() < 0.7) return num(eq(`${a} × ${b} = ${B}`), a * b, `${a}씩 ${b}번 더하면 ${j(a * b, "이에요")}. (${a}단)`);
+      return num(eq(`${a} × ${B} = ${a * b}`), b, `${a}단에서 ${j(a * b, "이가")} 나오는 곳: ${a} × ${b} = ${a * b}`);
+    }])),
+    "g2-m10"() {
+      const n = R(1, 9), m = R(0, 3);
+      if (m === 0) return num(eq(`1 × ${n} = ${B}`), n, `1에 어떤 수를 곱하면 그 수가 돼요.`);
+      if (m === 1) return num(eq(`${n} × 1 = ${B}`), n, `어떤 수에 1을 곱하면 그 수 그대로예요.`);
+      if (m === 2) return num(eq(`0 × ${n} = ${B}`), 0, `0에 어떤 수를 곱해도 0이에요.`);
+      return num(eq(`${n} × 0 = ${B}`), 0, `어떤 수에 0을 곱하면 0이에요.`);
+    },
+
+    /* ---------- 3학년 ---------- */
+    "g3-add3"() { const a = R(105, 899), b = R(105, 899); return num(eq(`${a} + ${b} = ${B}`), a + b, `일의 자리부터 더하고, 10이 넘으면 윗자리로 받아올려요. 답은 ${a + b}`); },
+    "g3-sub3"() { const a = R(300, 999), b = R(101, a - 50); return num(eq(`${a} − ${b} = ${B}`), a - b, `일의 자리부터 빼고, 모자라면 윗자리에서 받아내려요. 답은 ${a - b}`); },
+    "g3-div"() { const b = R(2, 9), q = R(1, 9); return num(eq(`${b * q} ÷ ${b} = ${B}`), q, `${b} × ${q} = ${b * q} 이니까 ${b * q} ÷ ${b} = ${q}`); },
+    "g3-m21"() { const a = R(12, 99), b = R(2, 9); return num(eq(`${a} × ${b} = ${B}`), a * b, `${a - a % 10} × ${b} = ${(a - a % 10) * b}, ${a % 10} × ${b} = ${(a % 10) * b}, 더하면 ${a * b}`); },
+    "g3-m31"() { const a = R(102, 999), b = R(2, 9); return num(eq(`${a} × ${b} = ${B}`), a * b, `일, 십, 백의 자리 순서로 ${j(b, "을를")} 곱하고 받아올림을 더해요. 답은 ${com(a * b)}`); },
+    "g3-m22"() { const a = R(12, 99), b = R(12, 99); return num(eq(`${a} × ${b} = ${B}`), a * b, `${a} × ${b % 10} = ${a * (b % 10)}, ${a} × ${b - b % 10} = ${a * (b - b % 10)}, 더하면 ${com(a * b)}`); },
+    "g3-d21"() {
+      let a, b, q, r; do { b = R(2, 9); q = R(3, 30); r = R(0, b - 1); a = b * q + r; } while (a < 10 || a > 99);
+      return { q: `${eq(`${a} ÷ ${b}`)}몫과 나머지를 구해요.`, type: "qr", ans: [q, r], why: `${b} × ${q} = ${b * q}, ${a} − ${b * q} = ${r}. 몫 ${q}, 나머지 ${r}` };
+    },
+
+    /* ---------- 4학년 ---------- */
+    "g4-big"() {
+      const m = R(0, 3);
+      if (m === 0) { const w = R(1, 9), c = R(1, 9); return num(`10000이 ${w}개, 1000이 ${c}개인 수는?`, w * 10000 + c * 1000, `${com(w * 10000)} + ${com(c * 1000)} = ${com(w * 10000 + c * 1000)}`); }
+      if (m === 1) { const k = R(1, 9); return num(`${k}억은 1000만이 몇 개인 수일까요?`, k * 10, `1억은 1000만이 10개예요. 그래서 ${k}억은 ${k * 10}개`); }
+      if (m === 2) { const k = R(2, 9); return num(`${k}조는 1000억이 몇 개인 수일까요?`, k * 10, `1조는 1000억이 10개예요. 그래서 ${k}조는 ${k * 10}개`); }
+      const d = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]), n = +d.join(""), i = R(0, 4), p = 8 - i, v = d[i] * 10 ** p;
+      const names = ["억", "천만", "백만", "십만", "만"];
+      return num(`${com(n)}에서 숫자 ${j(d[i], "이가")} 나타내는 값은?`, v, `${j(d[i], "은는")} ${names[i]}의 자리 숫자라서 ${j(com(v), "을를")} 나타내요.`);
+    },
+    "g4-m32"() { const a = R(102, 999), b = R(12, 99); return num(eq(`${a} × ${b} = ${B}`), a * b, `${a} × ${b % 10} = ${com(a * (b % 10))}, ${a} × ${b - b % 10} = ${com(a * (b - b % 10))}, 더하면 ${com(a * b)}`); },
+    "g4-d32"() {
+      let a, b, q, r; do { b = R(12, 99); q = R(2, 9); r = R(0, b - 1); a = b * q + r; } while (a < 100 || a > 999);
+      return { q: `${eq(`${a} ÷ ${b}`)}몫과 나머지를 구해요.`, type: "qr", ans: [q, r], why: `${b} × ${q} = ${b * q}, ${a} − ${b * q} = ${r}. 몫 ${q}, 나머지 ${r}` };
+    },
+    "g4-fadd"() {
+      const d = R(3, 12), a = R(1, d - 1), b = R(1, d - 1);
+      return frac(`${eq(`${F(a, d)} + ${F(b, d)} = ${B}`)}`, a + b, d, `분모는 그대로 두고 분자끼리 더해요: ${a} + ${b} = ${a + b} → ${F(a + b, d)}${a + b > d ? ` = ${M(Math.floor((a + b) / d), (a + b) % d, d)}` : ""}`);
+    },
+    "g4-fsub"() {
+      const d = R(3, 12);
+      if (Math.random() < 0.6) { const a = R(2, d - 1), b = R(1, a - 1); return frac(eq(`${F(a, d)} − ${F(b, d)} = ${B}`), a - b, d, `분모는 그대로 두고 분자끼리 빼요: ${a} − ${b} = ${a - b} → ${F(a - b, d)}`); }
+      const w1 = R(2, 5), w2 = R(1, w1 - 1), a = R(2, d - 1), b = R(1, a - 1);
+      return frac(eq(`${M(w1, a, d)} − ${M(w2, b, d)} = ${B}`), (w1 - w2) * d + a - b, d, `자연수끼리 ${w1} − ${w2} = ${w1 - w2}, 분수끼리 ${F(a, d)} − ${F(b, d)} = ${F(a - b, d)} → ${M(w1 - w2, a - b, d)}`);
+    },
+    "g4-dadd"() {
+      let A, B2; do { A = R(101, 999); B2 = R(101, 999); } while (A % 10 === 0 || B2 % 10 === 0);
+      return { q: eq(`${dec(A / 100)} + ${dec(B2 / 100)} = ${B}`), type: "dec", ans: (A + B2) / 100, why: `소수점 자리를 맞추고 자연수처럼 더해요: ${dec((A + B2) / 100)}` };
+    },
+    "g4-dsub"() {
+      let A, B2; do { A = R(150, 999); B2 = R(101, A - 20); } while (A % 10 === 0 || B2 % 10 === 0);
+      return { q: eq(`${dec(A / 100)} − ${dec(B2 / 100)} = ${B}`), type: "dec", ans: (A - B2) / 100, why: `소수점 자리를 맞추고 자연수처럼 빼요: ${dec((A - B2) / 100)}` };
+    },
+
+    /* ---------- 5학년 ---------- */
+    "g5-mix"() {
+      const m = R(0, 3), c = R(2, 9);
+      if (m === 0) { const a = R(5, 40), b = R(2, 9); return num(eq(`${a} + ${b} × ${c} = ${B}`), a + b * c, `곱셈 먼저: ${b} × ${c} = ${b * c}, 그다음 ${a} + ${b * c} = ${a + b * c}`); }
+      if (m === 1) { const a = R(2, 20), b = R(2, 20); return num(eq(`(${a} + ${b}) × ${c} = ${B}`), (a + b) * c, `괄호 먼저: ${a} + ${b} = ${a + b}, 그다음 ${a + b} × ${c} = ${(a + b) * c}`); }
+      if (m === 2) { const k = R(2, 9), a = R(k + 1, 60); return num(eq(`${a} − ${c * k} ÷ ${c} = ${B}`), a - k, `나눗셈 먼저: ${c * k} ÷ ${c} = ${k}, 그다음 ${a} − ${k} = ${a - k}`); }
+      const k = R(2, 9), a = R(1, 30), b = a + c * k; return num(eq(`(${b} − ${a}) ÷ ${c} = ${B}`), k, `괄호 먼저: ${b} − ${a} = ${b - a}, 그다음 ${b - a} ÷ ${c} = ${k}`);
+    },
+    "g5-fact"() {
+      const m = R(0, 2);
+      if (m === 0) {
+        const n = pick([12, 16, 18, 20, 24, 28, 30, 32, 36, 40, 42, 48]), ds = []; for (let i = 1; i <= n; i++) if (n % i === 0) ds.push(i);
+        return num(`${n}의 약수는 모두 몇 개일까요?`, ds.length, `${n}의 약수: ${ds.join(", ")} → ${ds.length}개`);
+      }
+      if (m === 1) { const k = R(3, 9), t = R(3, 9); return num(`${k}의 배수를 작은 수부터 쓸 때 ${t}번째 수는?`, k * t, `${k} × ${t} = ${k * t}`); }
+      const n = pick([18, 24, 30, 36, 40, 42, 48]), ds = [], no = [];
+      for (let i = 2; i < n; i++) (n % i === 0 ? ds : no).push(i);
+      const right = pick(ds), wrong = shuffle(no.filter(x => x < 20)).slice(0, 3);
+      return { q: `다음 중 ${n}의 약수인 것은?`, type: "choice", ans: String(right), choices: shuffle([right, ...wrong].map(String)), why: `${n} ÷ ${right} = ${n / right} 이라서 나누어떨어져요.` };
+    },
+    "g5-gcd"() {
+      let x, y; do { x = R(1, 7); y = R(1, 7); } while (x === y || gcd(x, y) !== 1);
+      const g = R(2, 8), a = g * x, b = g * y;
+      if (Math.random() < 0.5) return num(`${j(a, "과와")} ${b}의 최대공약수는?`, g, `둘을 모두 나누어떨어지게 하는 가장 큰 수: ${a} = ${g} × ${x}, ${b} = ${g} × ${y} → ${g}`);
+      return num(`${j(a, "과와")} ${b}의 최소공배수는?`, lcm(a, b), `${g} × ${x} × ${y} = ${lcm(a, b)}`);
+    },
+    "g5-red"() {
+      if (Math.random() < 0.6) {
+        let n, d; do { d = R(3, 12); n = R(1, d - 1); } while (gcd(n, d) !== 1);
+        const k = R(2, 6);
+        return frac(`${j(F(n * k, d * k), "을를")} 기약분수로 나타내요.`, n, d, `분모와 분자를 ${j(k, "으로")} 나누면 ${F(n, d)}`, true);
+      }
+      let d1, d2; do { d1 = R(2, 12); d2 = R(2, 12); } while (d1 === d2 || lcm(d1, d2) === d1 * d2 && Math.random() < 0.5);
+      return num(`${j(F(1, d1), "과와")} ${j(F(1, d2), "을를")} 가장 작은 공통분모로 통분하면 공통분모는?`, lcm(d1, d2), `${j(d1, "과와")} ${d2}의 최소공배수는 ${lcm(d1, d2)}`);
+    },
+    "g5-fadd"() {
+      let d1, d2; do { d1 = R(2, 10); d2 = R(2, 10); } while (d1 === d2);
+      let n1 = R(1, d1 - 1), n2 = R(1, d2 - 1), L = lcm(d1, d2), a = n1 * L / d1, b = n2 * L / d2;
+      if (Math.random() < 0.5) return frac(eq(`${F(n1, d1)} + ${F(n2, d2)} = ${B}`), a + b, L, `통분하면 ${F(a, L)} + ${F(b, L)} = ${F(a + b, L)} → ${nice(a + b, L)}`);
+      if (a < b) { [n1, n2, d1, d2, a, b] = [n2, n1, d2, d1, b, a]; }
+      if (a === b) return G["g5-fadd"]();
+      return frac(eq(`${F(n1, d1)} − ${F(n2, d2)} = ${B}`), a - b, L, `통분하면 ${F(a, L)} − ${F(b, L)} = ${F(a - b, L)} → ${nice(a - b, L)}`);
+    },
+    "g5-fmul"() {
+      const d = R(2, 9), n = R(1, d - 1);
+      if (Math.random() < 0.5) { const k = R(2, 9); return frac(eq(`${F(n, d)} × ${k} = ${B}`), n * k, d, `분자에 ${j(k, "을를")} 곱해요: ${F(n * k, d)} → ${nice(n * k, d)}`); }
+      const d2 = R(2, 9), n2 = R(1, d2 - 1);
+      return frac(eq(`${F(n, d)} × ${F(n2, d2)} = ${B}`), n * n2, d * d2, `분자끼리, 분모끼리 곱해요: ${F(n * n2, d * d2)} → ${nice(n * n2, d * d2)}`);
+    },
+    "g5-dmul"() {
+      const m = R(0, 2);
+      if (m === 0) { const A = R(11, 99), k = R(2, 9); return { q: eq(`${dec(A / 10)} × ${k} = ${B}`), type: "dec", ans: A * k / 10, why: `${A} × ${k} = ${A * k}, 소수 한 자리라서 ${dec(A * k / 10)}` }; }
+      if (m === 1) { const A = R(11, 49), B2 = R(2, 9); return { q: eq(`${dec(A / 10)} × ${dec(B2 / 10)} = ${B}`), type: "dec", ans: A * B2 / 100, why: `${A} × ${B2} = ${A * B2}, 소수점 아래 자리가 모두 2개라서 ${dec(A * B2 / 100)}` }; }
+      const A = R(101, 499), k = R(2, 9); return { q: eq(`${dec(A / 100)} × ${k} = ${B}`), type: "dec", ans: A * k / 100, why: `${A} × ${k} = ${A * k}, 소수 두 자리라서 ${dec(A * k / 100)}` };
+    },
+    "g5-round"() {
+      let n; do { n = R(1001, 9999); } while (n % 10 === 0);
+      const [pn, p] = pick([["십", 10], ["백", 100], ["천", 1000]]), way = pick(["올림", "버림", "반올림"]);
+      const ans = way === "올림" ? Math.ceil(n / p) * p : way === "버림" ? Math.floor(n / p) * p : Math.round(n / p) * p;
+      const hint = way === "올림" ? `${pn}의 자리 아래 수를 올려요` : way === "버림" ? `${pn}의 자리 아래 수를 버려요` : `${pn}의 자리 바로 아래 숫자가 5 이상이면 올리고, 4 이하면 버려요`;
+      return num(`${j(com(n), "을를")} ${way}하여 ${pn}의 자리까지 나타내면?`, ans, `${hint} → ${com(ans)}`);
+    },
+
+    /* ---------- 6학년 ---------- */
+    "g6-fdiv"() {
+      const d = R(2, 9), n = R(1, d - 1);
+      if (Math.random() < 0.4) { const k = R(2, 6); return frac(eq(`${F(n, d)} ÷ ${k} = ${B}`), n, d * k, `÷ ${j(k, "은는")} × ${j(F(1, k), "과와")} 같아요: ${F(n, d * k)} → ${nice(n, d * k)}`); }
+      const d2 = R(2, 9), n2 = R(1, d2 - 1);
+      return frac(eq(`${F(n, d)} ÷ ${F(n2, d2)} = ${B}`), n * d2, d * n2, `나누는 분수를 뒤집어 곱해요: ${F(n, d)} × ${F(d2, n2)} = ${F(n * d2, d * n2)} → ${nice(n * d2, d * n2)}`);
+    },
+    "g6-ddiv"() {
+      const m = R(0, 2);
+      if (m === 0) { const k = R(2, 9), q = R(11, 99); return { q: eq(`${dec(k * q / 10)} ÷ ${k} = ${B}`), type: "dec", ans: q / 10, why: `${k * q} ÷ ${k} = ${q}, 소수 한 자리라서 ${dec(q / 10)}` }; }
+      if (m === 1) { const b = R(2, 9), q = R(2, 30); return { q: eq(`${dec(b * q / 10)} ÷ ${dec(b / 10)} = ${B}`), type: "dec", ans: q, why: `둘 다 10배 하면 ${b * q} ÷ ${b} = ${q}` }; }
+      const b = R(2, 9), q = R(2, 30); return { q: eq(`${dec(b * q / 100)} ÷ ${dec(b / 100)} = ${B}`), type: "dec", ans: q, why: `둘 다 100배 하면 ${b * q} ÷ ${b} = ${q}` };
+    },
+    "g6-ratio"() {
+      const m = R(0, 2);
+      if (m === 0) { const a = R(1, 9), b = R(2, 12); return frac(`비 ${a} : ${b}의 비율을 분수로 나타내요.`, a, b, `(비교하는 양) ÷ (기준량) = ${a} ÷ ${b} = ${nice(a, b)}`); }
+      if (m === 1) { const d = pick([2, 4, 5, 10, 20, 25, 50]); let n; do { n = R(1, d - 1); } while (gcd(n, d) !== 1); return num(`비율 ${j(F(n, d), "을를")} 백분율로 나타내면 몇 %일까요?`, n * 100 / d, `${F(n, d)} × 100 = ${n * 100 / d} → ${n * 100 / d}%`); }
+      const p = R(1, 99); return num(`비율 ${j(dec(p / 100), "을를")} 백분율로 나타내면 몇 %일까요?`, p, `${dec(p / 100)} × 100 = ${p} → ${p}%`);
+    },
+    "g6-prop"() {
+      let a, b; do { a = R(1, 9); b = R(1, 9); } while (a === b || gcd(a, b) !== 1);
+      const k = R(2, 9), m = R(0, 2);
+      if (m === 0) return num(eq(`${a} : ${b} = ${a * k} : ${B}`), b * k, `앞의 수에 ${j(k, "을를")} 곱했으니 뒤의 수에도 ${j(k, "을를")} 곱해요: ${b * k}`);
+      if (m === 1) return num(eq(`${a} : ${b} = ${B} : ${b * k}`), a * k, `뒤의 수에 ${j(k, "을를")} 곱했으니 앞의 수에도 ${j(k, "을를")} 곱해요: ${a * k}`);
+      const t = (a + b) * k;
+      return num(`사탕 ${t}개를 형과 동생이 ${a} : ${j(b, "으로")} 나누어 가져요. 형은 몇 개일까요?`, a * k, `${t} × ${F(a, a + b)} = ${a * k}`);
+    }
+  };
+
+  // 정답 확인: v = 입력값 { a } / { w, n, d } / { q, r } / { c }
+  function check(p, v) {
+    if (p.type === "num") return +v.a === p.ans;
+    if (p.type === "dec") return Math.abs(parseFloat(v.a) - p.ans) < 1e-9;
+    if (p.type === "qr") return +v.q === p.ans[0] && +v.r === p.ans[1];
+    if (p.type === "choice") return v.c === p.ans;
+    if (p.type === "frac") {
+      const w = +(v.w || 0), n = +(v.n || 0), d = +(v.d || 1);
+      if (!d) return false;
+      if (p.reduced && (w || gcd(n, d) !== 1)) return false;
+      return (w * d + n) * p.ans[1] === p.ans[0] * d;
+    }
+    return false;
+  }
+  // 정답을 보여 줄 때
+  function answerHTML(p) {
+    if (p.type === "frac") return nice(p.ans[0], p.ans[1]);
+    if (p.type === "qr") return `몫 ${p.ans[0]}, 나머지 ${p.ans[1]}`;
+    if (p.type === "dec") return dec(p.ans);
+    return String(p.type === "num" ? com(p.ans) : p.ans);
+  }
+
+  window.SUHAK_GEN = { G, check, answerHTML };
+})();

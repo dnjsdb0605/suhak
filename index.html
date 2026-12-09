@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1you 수학교실</title>
+<meta name="description" content="초등 1~6학년 수학을 학년별로 매일 조금씩! 10문제를 풀 때마다 별이 쌓여요. 무료로 쓸 수 있어요.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="1you의 AI개발월드">
+<meta property="og:title" content="1you 수학교실">
+<meta property="og:description" content="초등 1~6학년 수학을 학년별로 매일 조금씩! 풀수록 별이 쌓여요.">
+<meta property="og:image" content="https://dnjsdb0605.github.io/suhak/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="1you 수학교실 — 1~6학년 학년별 수학 연습">
+<meta property="og:url" content="https://dnjsdb0605.github.io/suhak/">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="1you 수학교실">
+<meta name="twitter:description" content="초등 1~6학년 수학을 학년별로 매일 조금씩! 풀수록 별이 쌓여요.">
+<meta name="twitter:image" content="https://dnjsdb0605.github.io/suhak/og.jpg">
+<meta name="theme-color" content="#F2F5FA">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/" aria-label="1you 수학교실 첫 화면">
+    <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><g fill="none" stroke-width="7" stroke-linecap="round"><path d="M12 30a20 20 0 0 1 16-17" stroke="#4285F4"/><path d="M36 13a20 20 0 0 1 16 17" stroke="#34A853"/><path d="M14 40a20 20 0 0 0 36 0" stroke="#FBBC04"/></g><circle cx="32" cy="31" r="5" fill="#EA4335"/></svg>
+    <span>1you <b>수학교실</b></span>
+  </a>
+  <div class="stats" id="stats" aria-live="polite"></div>
+  <div class="tools">
+    <button type="button" class="icon" id="soundBtn" aria-label="소리 끄기">🔊</button>
+    <div id="acct"></div>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer class="foot">
+  <p>진도는 이 기기에 저장돼요. 구글로 로그인하면 다른 기기에서도 이어서 할 수 있어요.</p>
+  <p>© 2026 <a href="https://www.1you.kr/" target="_blank" rel="noopener">1you</a>, 김원유 · <a href="https://www.1you.kr/privacy/" target="_blank" rel="noopener">개인정보처리방침</a></p>
+</footer>
+
+<dialog id="loginDlg" aria-labelledby="loginTitle">
+  <h2 id="loginTitle">구글로 로그인</h2>
+  <p>로그인하면 별과 푼 문제 수가 저장돼서 <b>다른 기기에서도 이어서</b> 할 수 있어요. 로그인하지 않아도 공부는 그대로 할 수 있어요.</p>
+  <p class="warn">14세 미만 학생은 <b>보호자의 동의를 받고</b> 로그인해 주세요.</p>
+  <p class="small">저장하는 것: 이메일, 이름, 학습 기록(별, 푼 문제 수, 공부한 날). <a href="https://www.1you.kr/privacy/" target="_blank" rel="noopener">개인정보처리방침</a></p>
+  <p class="small" id="loginMsg" role="alert"></p>
+  <div class="row">
+    <button type="button" class="btn fill" id="loginGo">구글로 로그인</button>
+    <button type="button" class="btn line" id="loginClose">닫기</button>
+  </div>
+</dialog>
+
+<script src="js/curriculum.js"></script>
+<script src="js/gen.js"></script>
+<script src="js/app.js"></script>
+<script src="js/auth.js"></script>
+</body>
+</html>

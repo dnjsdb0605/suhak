@@ -1,0 +1,108 @@
+/* 1you 수학교실 — 구글 로그인 + 진도 올리기 (Supabase)
+   로그인하지 않아도 공부할 수 있어요. 로그인하면 진도를 서버에 올려 다른 기기에서도 이어서 해요. */
+(() => {
+  const SB_URL = "https://hnhbaagqvzgjndaxskua.supabase.co";
+  const SB_KEY = "sb_publishable_IrqcaCntBiv-XGecc3NqYw_f0rvHfdL"; // 공개용 키 (RLS로 본인 데이터만 접근)
+  const SKEY = "suhak_session";
+  const store = window.SUHAK_STORE;
+  const $ = s => document.querySelector(s);
+  const acct = $("#acct"), dlg = $("#loginDlg");
+
+  const sessGet = () => { try { return JSON.parse(localStorage.getItem(SKEY)); } catch { return null; } };
+  const sessSet = s => { try { s ? localStorage.setItem(SKEY, JSON.stringify(s)) : localStorage.removeItem(SKEY); } catch {} };
+  function jwt(t) {
+    try {
+      const b = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(decodeURIComponent(escape(atob(b + "===".slice((b.length + 3) % 4)))));
+    } catch { return {}; }
+  }
+
+  // 로그인하고 돌아왔을 때 주소 뒤 #access_token=… 읽기
+  let loginError = "";
+  if (location.hash.includes("access_token=") || location.hash.includes("error_description=")) {
+    const h = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+    if (h.access_token) sessSet({ access_token: h.access_token, refresh_token: h.refresh_token || "", expires_at: Math.floor(Date.now() / 1000) + (+h.expires_in || 3600) });
+    else if (h.error_description) loginError = h.error_description.replace(/\+/g, " ");
+    const back = sessionStorage.getItem("suhak_back") || "";
+    sessionStorage.removeItem("suhak_back");
+    history.replaceState(null, "", location.pathname + location.search + back);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }
+
+  async function token() {
+    const s = sessGet();
+    if (!s || !s.access_token) return null;
+    if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
+    if (!s.refresh_token) { sessSet(null); return null; }
+    try {
+      const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, {
+        method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: s.refresh_token })
+      });
+      if (!r.ok) throw 0;
+      const d = await r.json();
+      sessSet({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600) });
+      return d.access_token;
+    } catch { sessSet(null); render(); return null; }
+  }
+  async function api(path, opt = {}) {
+    const t = await token();
+    if (!t) throw new Error("login");
+    const r = await fetch(`${SB_URL}/rest/v1/${path}`, { ...opt, headers: { apikey: SB_KEY, Authorization: "Bearer " + t, "Content-Type": "application/json", ...(opt.headers || {}) } });
+    if (!r.ok) throw new Error("fail " + r.status);
+    return r.status === 204 || r.status === 201 ? null : r.json();
+  }
+
+  /* ---------- 올리기·받기 ---------- */
+  let state = "", timer;
+  async function push() {
+    const t = await token(); if (!t) return;
+    try {
+      state = "saving"; render();
+      await api("suhak_progress?on_conflict=user_id", {
+        method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ user_id: jwt(t).sub, data: store.get() })
+      });
+      state = "saved";
+    } catch { state = "error"; }
+    render();
+  }
+  const pushSoon = () => { clearTimeout(timer); timer = setTimeout(push, 800); };
+  async function pull() {
+    try {
+      state = "saving"; render();
+      const rows = await api("suhak_progress?select=data");
+      if (rows && rows[0]) store.merge(rows[0].data);
+      await push();
+    } catch { state = "error"; render(); }
+  }
+  store.onSave(() => { if (sessGet()) pushSoon(); });
+
+  /* ---------- 화면 ---------- */
+  function render() {
+    const s = sessGet();
+    if (!s) { acct.innerHTML = `<button type="button" class="btn line sm" id="loginOpen">구글 로그인</button>`; return; }
+    const u = jwt(s.access_token), meta = u.user_metadata || {};
+    const name = meta.full_name || meta.name || (u.email || "").split("@")[0] || "나";
+    const tip = { saving: "올리는 중…", saved: "진도를 저장했어요", error: "저장하지 못했어요. 잠시 뒤 다시 해 볼게요." }[state] || "로그인했어요";
+    acct.innerHTML = `<span class="who" title="${tip}">${state === "error" ? "⚠️" : state === "saving" ? "⏳" : "☁️"} ${name.replace(/[<>&"]/g, "")}님</span><button type="button" class="btn line sm" id="logoutBtn">로그아웃</button>`;
+  }
+  acct.addEventListener("click", e => {
+    if (e.target.id === "loginOpen") dlg.showModal();
+    if (e.target.id === "logoutBtn") {
+      const t = sessGet() && sessGet().access_token;
+      sessSet(null); state = ""; render();
+      if (t) fetch(`${SB_URL}/auth/v1/logout`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + t } }).catch(() => {});
+    }
+  });
+  $("#loginGo").addEventListener("click", () => {
+    sessionStorage.setItem("suhak_back", location.hash.startsWith("#/") ? location.hash : "");
+    const back = location.origin + location.pathname;
+    location.href = `${SB_URL}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(back)}`;
+  });
+  $("#loginClose").addEventListener("click", () => dlg.close());
+
+  render();
+  if (loginError) { dlg.showModal(); $("#loginMsg").textContent = "로그인하지 못했어요: " + loginError; }
+  if (sessGet()) pull();
+})();
