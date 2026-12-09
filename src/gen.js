@@ -84,6 +84,195 @@
       const a = R(11, 18), o = a - 10, b = R(o + 1, 9);
       return num(eq(`${a} − ${b} = ${B}`), a - b, `${a}에서 ${j(o, "을를")} 먼저 빼면 10, 10에서 ${j(b - o, "을를")} 더 빼면 ${j(a - b, "이에요")}.`);
     },
+    "g1-pattern"() {
+      if (Math.random() < 0.5) {
+        const pool = shuffle(["🔴", "🔵", "🟡", "🟢", "⭐", "🌸", "🐶", "🍀"]);
+        const kind = pick(["AB", "AAB", "ABB", "ABC"]);
+        const unit = kind === "AB" ? [pool[0], pool[1]]
+          : kind === "AAB" ? [pool[0], pool[0], pool[1]]
+          : kind === "ABB" ? [pool[0], pool[1], pool[1]]
+          : [pool[0], pool[1], pool[2]];
+        const len = R(8, 10);
+        const seq = Array.from({ length: len }, (_, i) => unit[i % unit.length]);
+        const pos = Math.random() < 0.45 ? len - 1 : R(unit.length + 1, len - 2);
+        const ans = seq[pos];
+        const opts = new Set(unit);
+        for (const e of pool) { if (opts.size >= 4) break; opts.add(e); }
+        const row = seq.map((e, i) => (i === pos ? "❓" : e)).join("");
+        return {
+          q: `<div class="emo" style="white-space:nowrap;font-size:clamp(18px,6vw,34px);letter-spacing:2px">${row}</div>규칙을 찾아 ❓에 알맞은 것을 고르세요.`,
+          type: "choice",
+          ans,
+          choices: shuffle([...opts]),
+          why: `${unit.join(" ")} 모양이 차례대로 반복돼요. 그래서 ❓에는 ${ans} 모양이 와요.`
+        };
+      }
+      const d = pick([1, 2, 5, 10]);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const len = pick([5, 6]);
+      const start = dir === 1 ? R(1, 100 - d * (len - 1)) : R(1 + d * (len - 1), 100);
+      const seq = Array.from({ length: len }, (_, i) => start + dir * d * i);
+      const pos = Math.random() < 0.4 ? len - 1 : R(1, len - 2);
+      const ans = seq[pos];
+      const disp = seq.map((n, i) => (i === pos ? B : n)).join(", ");
+      const why = dir === 1
+        ? `${d}씩 커지는 규칙이에요. ${seq[pos - 1]}보다 ${d} 큰 수는 ${j(ans, "이에요")}.`
+        : `${d}씩 작아지는 규칙이에요. ${seq[pos - 1]}보다 ${d} 작은 수는 ${j(ans, "이에요")}.`;
+      return num(`규칙을 찾아 □에 알맞은 수를 쓰세요.${eq(disp)}`, ans, why);
+    },
+    "g1-shape"() {
+      const m = R(0, 2);
+      if (m === 0) {
+        const groups = [
+          ["상자 모양", [["📦", "택배 상자"], ["🎁", "선물 상자"], ["🧊", "얼음 조각"], ["🧱", "벽돌"], ["🎲", "주사위"]], "평평한 면이 있고 뾰족한 부분이 있는 상자 모양이에요."],
+          ["둥근기둥 모양", [["🥫", "통조림 캔"], ["🧻", "두루마리 휴지"], ["🔋", "건전지"], ["🥁", "북"], ["🕯️", "초"]], "위아래는 평평하고 옆은 둥글게 굴러가는 둥근기둥 모양이에요."],
+          ["공 모양", [["⚽", "축구공"], ["🏀", "농구공"], ["⚾", "야구공"], ["🎾", "테니스공"], ["🍊", "귤"]], "어느 쪽으로나 데굴데굴 잘 굴러가는 공 모양이에요."]
+        ];
+        const [ans, items, desc] = pick(groups);
+        const [emo, label] = pick(items);
+        const svg = `<svg viewBox="0 0 140 112" width="140" height="112" style="display:block;margin:0 auto 8px;max-width:100%" role="img" aria-label="${label}">` +
+          `<text x="70" y="60" font-size="76" text-anchor="middle" dominant-baseline="central">${emo}</text></svg>`;
+        return {
+          q: `${svg}어떤 모양일까요?`,
+          type: "choice",
+          ans,
+          choices: shuffle(["상자 모양", "둥근기둥 모양", "공 모양"]),
+          why: `${j(label, "은는")} ${desc}`
+        };
+      }
+      if (m === 1) {
+        const total = R(6, 10);
+        const target = pick(["sq", "tri", "cir"]);
+        const others = ["sq", "tri", "cir"].filter(k => k !== target);
+        const cnt = R(1, Math.min(5, total - 2));
+        const kinds = shuffle([...Array(cnt).fill(target), ...Array.from({ length: total - cnt }, () => pick(others))]);
+        const slots = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, total);
+        const colors = ["#4285F4", "#34A853", "#EA4335", "#FBBC04", "#9C5BF5", "#19A5A0"];
+        const shapes = slots.map((sl, idx) => {
+          const cx = 36 + (sl % 5) * 52 + R(-6, 6);
+          const cy = 48 + Math.floor(sl / 5) * 84 + R(-7, 7);
+          const r = R(15, 21), col = pick(colors), k = kinds[idx];
+          if (k === "cir") {
+            return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" stroke="#1B2433" stroke-width="2.2"/>`;
+          }
+          if (k === "sq") {
+            const w = Math.round(r * 1.75), h = Math.round(r * pick([1.3, 1.65, 1.85]));
+            const rot = R(-20, 20);
+            return `<rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="2" fill="${col}" stroke="#1B2433" stroke-width="2.2" transform="rotate(${rot} ${cx} ${cy})"/>`;
+          }
+          const rot = pick([0, -20, 20, -35, 35, 180]);
+          const pts = `${cx},${cy - r - 2} ${cx - r - 1},${cy + r} ${cx + r + 1},${cy + r}`;
+          return `<polygon points="${pts}" fill="${col}" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round" transform="rotate(${rot} ${cx} ${cy})"/>`;
+        }).join("");
+        const sym = { sq: "■", tri: "▲", cir: "●" }[target];
+        const svg = `<svg viewBox="0 0 280 180" width="280" height="180" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="여러 가지 모양 그림">` +
+          `<rect x="4" y="4" width="272" height="172" rx="14" fill="#F8FAFD" stroke="#D8E1EE" stroke-width="2"/>${shapes}</svg>`;
+        return num(`${svg}${sym} 모양은 모두 몇 개일까요?`, cnt, `그림에서 ${sym} 모양을 하나씩 세어 보면 모두 ${cnt}개예요.`);
+      }
+      const [q, ans, why] = pick([
+        ["뾰족한 부분이 4군데인 모양은?", "■ 모양", "■ 모양은 뾰족한 부분이 4군데예요."],
+        ["뾰족한 부분이 4군데이고 곧은 선이 4개인 모양은?", "■ 모양", "■ 모양은 뾰족한 부분이 4군데, 곧은 선이 4개예요."],
+        ["뾰족한 부분이 3군데인 모양은?", "▲ 모양", "▲ 모양은 뾰족한 부분이 3군데예요."],
+        ["뾰족한 부분이 3군데이고 곧은 선이 3개인 모양은?", "▲ 모양", "▲ 모양은 뾰족한 부분이 3군데, 곧은 선이 3개예요."],
+        ["뾰족한 부분이 없는 둥근 모양은?", "● 모양", "● 모양은 뾰족한 부분이 없고 둥글어요."],
+        ["뾰족한 부분과 곧은 선이 모두 없는 모양은?", "● 모양", "● 모양은 뾰족한 부분도 없고 곧은 선도 없어요."]
+      ]);
+      return { q, type: "choice", ans, choices: shuffle(["■ 모양", "▲ 모양", "● 모양"]), why };
+    },
+    "g1-compare"() {
+      const m = R(0, 3);
+      if (m === 0) {
+        const cnt = Math.random() < 0.65 ? 3 : 2;
+        const labels = cnt === 3 ? ["가", "나", "다"] : ["가", "나"];
+        const lens = shuffle(cnt === 3 ? [72, 134, 198] : [82, 192]);
+        const cols = shuffle(["#4285F4", "#34A853", "#EA4335", "#FBBC04"]);
+        const pencil = Math.random() < 0.5;
+        const ys = cnt === 3 ? [42, 92, 142] : [62, 122];
+        const bars = labels.map((lb, i) => {
+          const y = ys[i], L = lens[i], col = cols[i];
+          const txt = `<text x="26" y="${y}" font-size="20" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${lb}</text>`;
+          if (pencil) {
+            const bx = 54, bw = L - 22;
+            return txt +
+              `<rect x="${bx}" y="${y - 11}" width="${bw}" height="22" rx="3" fill="${col}" stroke="#1B2433" stroke-width="2"/>` +
+              `<polygon points="${bx + bw},${y - 11} ${bx + L},${y} ${bx + bw},${y + 11}" fill="#F6D7A7" stroke="#1B2433" stroke-width="2" stroke-linejoin="round"/>` +
+              `<polygon points="${bx + L - 8},${y - 4} ${bx + L},${y} ${bx + L - 8},${y + 4}" fill="#1B2433"/>`;
+          }
+          return txt + `<rect x="54" y="${y - 12}" width="${L}" height="24" rx="7" fill="${col}" stroke="#1B2433" stroke-width="2"/>`;
+        }).join("");
+        const svg = `<svg viewBox="0 0 280 180" width="280" height="180" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="길이 비교 그림">` +
+          `<line x1="54" y1="16" x2="54" y2="164" stroke="#8C99AC" stroke-width="2" stroke-dasharray="5 4"/>${bars}</svg>`;
+        const wantLong = Math.random() < 0.5;
+        const idx = wantLong ? lens.indexOf(Math.max(...lens)) : lens.indexOf(Math.min(...lens));
+        const ans = labels[idx];
+        const q = cnt === 3 ? (wantLong ? "가장 긴 것은?" : "가장 짧은 것은?") : (wantLong ? "더 긴 것은?" : "더 짧은 것은?");
+        const why = cnt === 3
+          ? `왼쪽 끝을 맞추어 보면 ${j(ans, "이가")} 가장 ${wantLong ? "길어요" : "짧아요"}.`
+          : `왼쪽 끝을 맞추어 보면 ${j(ans, "이가")} 더 ${wantLong ? "길어요" : "짧아요"}.`;
+        return { q: `${svg}${q}`, type: "choice", ans, choices: labels, why };
+      }
+      if (m === 1) {
+        const heavyIdx = R(0, 1);
+        const angle = heavyIdx === 0 ? -13 : 13;
+        const cols = shuffle(["#4285F4", "#EA4335", "#34A853", "#9C5BF5"]);
+        const svg = `<svg viewBox="0 0 280 180" width="280" height="180" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="시소 무게 비교 그림">` +
+          `<line x1="20" y1="162" x2="260" y2="162" stroke="#8C99AC" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<polygon points="140,118 118,162 162,162" fill="#D8E1EE" stroke="#1B2433" stroke-width="2.5" stroke-linejoin="round"/>` +
+          `<g transform="rotate(${angle} 140 118)">` +
+            `<rect x="34" y="112" width="212" height="12" rx="5" fill="#F4C542" stroke="#1B2433" stroke-width="2.2"/>` +
+            `<rect x="46" y="68" width="46" height="44" rx="8" fill="${cols[0]}" stroke="#1B2433" stroke-width="2.2"/>` +
+            `<text x="69" y="91" font-size="22" font-weight="900" fill="#fff" text-anchor="middle" dominant-baseline="central">가</text>` +
+            `<rect x="188" y="68" width="46" height="44" rx="8" fill="${cols[1]}" stroke="#1B2433" stroke-width="2.2"/>` +
+            `<text x="211" y="91" font-size="22" font-weight="900" fill="#fff" text-anchor="middle" dominant-baseline="central">나</text>` +
+          `</g><circle cx="140" cy="118" r="5" fill="#1B2433"/></svg>`;
+        const wantHeavy = Math.random() < 0.5;
+        const ans = wantHeavy ? (heavyIdx === 0 ? "가" : "나") : (heavyIdx === 0 ? "나" : "가");
+        const q = wantHeavy ? "더 무거운 것은?" : "더 가벼운 것은?";
+        const why = wantHeavy
+          ? `시소에서 아래로 내려간 쪽이 더 무거워요. 그래서 ${j(ans, "이가")} 더 무거워요.`
+          : `시소에서 위로 올라간 쪽이 더 가벼워요. 그래서 ${j(ans, "이가")} 더 가벼워요.`;
+        return { q: `${svg}${q}`, type: "choice", ans, choices: ["가", "나"], why };
+      }
+      if (m === 2) {
+        const bigIdx = R(0, 1);
+        const bigLb = bigIdx === 0 ? "가" : "나", smLb = bigIdx === 0 ? "나" : "가";
+        const [c1, c2] = shuffle([["#D6E7FF", "#2B6CE4"], ["#FFE8C2", "#D97706"], ["#D7F5E3", "#1E9E52"], ["#FFD8D6", "#D93025"]]);
+        const svg = `<svg viewBox="0 0 280 180" width="280" height="180" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="넓이 비교 그림">` +
+          `<rect x="44" y="22" width="192" height="136" rx="6" fill="${c1[0]}" stroke="${c1[1]}" stroke-width="3"/>` +
+          `<rect x="44" y="72" width="106" height="86" rx="6" fill="${c2[0]}" stroke="${c2[1]}" stroke-width="3"/>` +
+          `<text x="97" y="116" font-size="24" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${smLb}</text>` +
+          `<text x="192" y="68" font-size="24" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${bigLb}</text></svg>`;
+        const wantWide = Math.random() < 0.5;
+        const ans = wantWide ? bigLb : smLb;
+        const q = wantWide ? "더 넓은 것은?" : "더 좁은 것은?";
+        const why = wantWide
+          ? `두 사각형을 맞대어 겹쳤을 때 밖으로 더 크게 남는 ${j(ans, "이가")} 더 넓어요.`
+          : `두 사각형을 맞대어 겹쳤을 때 안쪽에 쏙 들어가는 ${j(ans, "이가")} 더 좁아요.`;
+        return { q: `${svg}${q}`, type: "choice", ans, choices: ["가", "나"], why };
+      }
+      const cnt = Math.random() < 0.5 ? 2 : 3;
+      const labels = cnt === 3 ? ["가", "나", "다"] : ["가", "나"];
+      const hs = shuffle(cnt === 3 ? [22, 56, 92] : [26, 88]);
+      const xs = cnt === 3 ? [24, 110, 196] : [58, 162];
+      const cups = labels.map((lb, i) => {
+        const x = xs[i], h = hs[i], y = 136 - h;
+        return `<rect x="${x + 2}" y="${y}" width="56" height="${h}" fill="#7CC0FA"/>` +
+          `<line x1="${x + 2}" y1="${y}" x2="${x + 58}" y2="${y}" stroke="#1E78D6" stroke-width="2.5"/>` +
+          `<path d="M${x},28 L${x},136 L${x + 60},136 L${x + 60},28" fill="none" stroke="#1B2433" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>` +
+          `<text x="${x + 30}" y="160" font-size="20" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${lb}</text>`;
+      }).join("");
+      const svg = `<svg viewBox="0 0 280 180" width="280" height="180" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="들이 비교 그림">${cups}</svg>`;
+      const wantMore = Math.random() < 0.5;
+      const idx = wantMore ? hs.indexOf(Math.max(...hs)) : hs.indexOf(Math.min(...hs));
+      const ans = labels[idx];
+      const q = cnt === 3
+        ? (wantMore ? "물이 가장 많이 담긴 것은?" : "물이 가장 적게 담긴 것은?")
+        : (wantMore ? "물이 더 많이 담긴 것은?" : "물이 더 적게 담긴 것은?");
+      const why = cnt === 3
+        ? `모양과 크기가 같은 그릇에서는 물의 높이가 가장 ${wantMore ? "높은" : "낮은"} 쪽이 가장 ${wantMore ? "많아요" : "적어요"}. 그래서 ${j(ans, "이가")} 가장 ${wantMore ? "많아요" : "적어요"}.`
+        : `모양과 크기가 같은 그릇에서는 물의 높이가 더 ${wantMore ? "높은" : "낮은"} 쪽이 더 ${wantMore ? "많아요" : "적어요"}. 그래서 ${j(ans, "이가")} 더 ${wantMore ? "많아요" : "적어요"}.`;
+      return { q: `${svg}${q}`, type: "choice", ans, choices: labels, why };
+    },
     "g1-clock"() {
       const h = R(1, 12), half = Math.random() < 0.5;
       const nextH = (h % 12) + 1, prevH = ((h + 10) % 12) + 1;
