@@ -50,7 +50,8 @@
     if (!t) throw new Error("login");
     const r = await fetch(`${SB_URL}/rest/v1/${path}`, { ...opt, headers: { apikey: SB_KEY, Authorization: "Bearer " + t, "Content-Type": "application/json", ...(opt.headers || {}) } });
     if (!r.ok) throw new Error("fail " + r.status);
-    return r.status === 204 || r.status === 201 ? null : r.json();
+    const text = await r.text(); // 덮어쓰기(200)나 새로 만들기(201)는 빈 응답이에요
+    return text ? JSON.parse(text) : null;
   }
 
   /* ---------- 올리기·받기 ---------- */
