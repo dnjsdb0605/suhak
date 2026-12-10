@@ -355,6 +355,42 @@
       if (m === 2) return num(eq(`0 × ${n} = ${B}`), 0, `0에 어떤 수를 곱해도 0이에요.`);
       return num(eq(`${n} × 0 = ${B}`), 0, `어떤 수에 0을 곱하면 0이에요.`);
     },
+    "g2-clock"() {
+      const h = R(1, 12), k = R(1, 11), m = k * 5;
+      const nextH = (h % 12) + 1;
+      const pt = (deg, r) => {
+        const a = (deg - 90) * Math.PI / 180;
+        return [+(108 + r * Math.cos(a)).toFixed(1), +(108 + r * Math.sin(a)).toFixed(1)];
+      };
+      let marks = "";
+      for (let i = 1; i <= 12; i++) {
+        const deg = i * 30, major = i % 3 === 0;
+        const [x1, y1] = pt(deg, major ? 89 : 91), [x2, y2] = pt(deg, 97);
+        const [tx, ty] = pt(deg, 76);
+        marks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${major ? "#1B2433" : "#556072"}" stroke-width="${major ? 2.6 : 1.6}" stroke-linecap="round"/>`;
+        marks += `<text x="${tx}" y="${ty}" font-size="19" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${i}</text>`;
+      }
+      const [mx, my] = pt(m * 6, 64);
+      const [hx, hy] = pt((h % 12) * 30 + m * 0.5, 44);
+      const svg = `<svg viewBox="0 0 216 216" width="216" height="216" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="시계 그림">` +
+        `<circle cx="108" cy="108" r="100" fill="#fff" stroke="#1B2433" stroke-width="4"/>${marks}` +
+        `<line x1="108" y1="108" x2="${mx}" y2="${my}" stroke="#4285F4" stroke-width="4.5" stroke-linecap="round"/>` +
+        `<line x1="108" y1="108" x2="${hx}" y2="${hy}" stroke="#EA4335" stroke-width="7.5" stroke-linecap="round"/>` +
+        `<circle cx="108" cy="108" r="6" fill="#1B2433"/><circle cx="108" cy="108" r="2" fill="#fff"/></svg>`;
+      const fmt = (hh, mm) => `${hh}시 ${mm}분`;
+      const ans = fmt(h, m);
+      const opts = new Set([ans]);
+      if (k !== m) opts.add(fmt(h, k));
+      opts.add(fmt(nextH, m));
+      const pmList = shuffle([m - 5, m + 5].filter(x => x >= 5 && x <= 55));
+      for (const pm of pmList) {
+        if (opts.size >= 4) break;
+        opts.add(fmt(h, pm));
+      }
+      while (opts.size < 4) opts.add(fmt(R(1, 12), R(1, 11) * 5));
+      const why = `짧은바늘이 ${j(h, "과와")} ${nextH} 사이라 ${h}시, 긴바늘이 ${j(k, "을를")} 가리켜 5 × ${k} = ${m}분이에요.`;
+      return { q: `${svg}몇 시 몇 분일까요?`, type: "choice", ans, choices: shuffle([...opts]), why };
+    },
 
     /* ---------- 3학년 ---------- */
     "g3-add3"() { const a = R(105, 899), b = R(105, 899); return num(eq(`${a} + ${b} = ${B}`), a + b, `일의 자리부터 더하고, 10이 넘으면 윗자리로 받아올려요. 답은 ${a + b}`); },
