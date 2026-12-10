@@ -70,6 +70,10 @@
     const vals = Object.values((S.games && S.games.match) || {}).map(v => +v || 0).filter(v => v > 0);
     return vals.length ? Math.min(...vals) : 0;
   };
+  const balloonBest = id => (S.games.balloon && S.games.balloon[id]) || 0;
+  const maxBalloonBest = () => Math.max(0, ...Object.values((S.games && S.games.balloon) || {}).map(v => +v || 0));
+  const lineBest = g => (S.games.line && S.games.line["g" + g]) || 0;
+  const maxLineBest = () => Math.max(0, ...Object.values((S.games && S.games.line) || {}).map(v => +v || 0));
   window.SUHAK_STORE = { get: () => S, merge, onSave: f => listeners.push(f) };
 
   function renderStats() {
@@ -157,8 +161,11 @@
   let P = null; // 지금 풀고 있는 연습
   let TA = null; // 지금 하고 있는 60초 타임어택
   let M = null; // 지금 하고 있는 짝 맞추기
-  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null;
-  let taGrade = 0, matchGrade = 0; // 게임에서 고른 학년
+  let B = null; // 지금 하고 있는 정답 풍선 터뜨리기
+  let TM = null; // 지금 하고 있는 두 팀 대결
+  let LN = null; // 지금 하고 있는 수직선 점프
+  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null;
+  let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10; // 게임에서 고른 학년·목표 점수
 
   function stopTimers() {
     clearTimeout(pTimer); pTimer = null;
@@ -166,6 +173,16 @@
     clearTimeout(taNextTimer); taNextTimer = null;
     clearInterval(mTick); mTick = null;
     clearTimeout(mFlipTimer); mFlipTimer = null;
+    clearTimeout(blTimer); blTimer = null;
+    clearTimeout(tmCdTimer); tmCdTimer = null;
+    clearTimeout(lnTimer); lnTimer = null;
+    if (lnRaf) { cancelAnimationFrame(lnRaf); lnRaf = null; }
+    if (TM && TM.teams) {
+      TM.teams.forEach(t => {
+        clearTimeout(t.lockTimer); t.lockTimer = null;
+        clearTimeout(t.flashTimer); t.flashTimer = null;
+      });
+    }
   }
   const activeInput = () => (P && P.state !== "done" ? P : TA && TA.state !== "done" ? TA : null);
 
@@ -186,6 +203,9 @@
     P = null;
     TA = null;
     M = null;
+    B = null;
+    TM = null;
+    LN = null;
     if (h === "#/daily") { setTab("daily"); return dailyPage(); }
     if ((m = h.match(/^#\/daily\/s\/([^/]+?)(\/v)?$/))) { setTab("daily"); return dailySheetPage(decodeURIComponent(m[1]), !!m[2]); }
     if ((m = h.match(/^#\/daily\/a\/([^/]+)$/))) { setTab("daily"); return dailyAnswerPage(decodeURIComponent(m[1])); }
@@ -194,6 +214,12 @@
     if ((m = h.match(/^#\/game\/time\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on) { setTab("games"); return startTimeAttack(m[1]); }
     if (h === "#/game/match") { setTab("games"); return matchPickerPage(); }
     if ((m = h.match(/^#\/game\/match\/([\w-]+)$/)) && SKILLS[m[1]] && isMatchSkill(m[1])) { setTab("games"); return startMatch(m[1]); }
+    if (h === "#/game/balloon") { setTab("games"); return balloonPickerPage(); }
+    if ((m = h.match(/^#\/game\/balloon\/([\w-]+)$/)) && SKILLS[m[1]] && isBalloonSkill(m[1])) { setTab("games"); return startBalloon(m[1]); }
+    if (h === "#/game/team") { setTab("games"); return teamPickerPage(); }
+    if ((m = h.match(/^#\/game\/team\/([\w-]+)$/)) && SKILLS[m[1]] && isBalloonSkill(m[1])) { setTab("games"); return startTeam(m[1]); }
+    if (h === "#/game/line") { setTab("games"); return linePickerPage(); }
+    if ((m = h.match(/^#\/game\/line\/([1-6])$/))) { setTab("games"); return startLine(+m[1]); }
     if (h === "#/sheet") { setTab("sheet"); return sheetPage(); }
     if (h === "#/notes") { setTab("notes"); return notesPage(); }
     if ((m = h.match(/^#\/note\/([\w-]+)$/)) && SKILLS[m[1]] && NOTES[m[1]]) { setTab("notes"); return noteDetailPage(m[1]); }
@@ -363,7 +389,7 @@
   /* ---------- 수학 게임 목록 ---------- */
   function gamesPage() {
     document.title = "수학 게임 · 1you 수학교실";
-    const best = maxTimeBest(), mBest = minMatchBest();
+    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest();
     app.innerHTML = `
       <section class="hero">
         <h1>수학 게임</h1>
@@ -384,6 +410,30 @@
             <b>짝 맞추기</b>
             <small>카드 12장 속에서 문제와 답의 짝을 모두 찾아 보세요. 적게 누를수록 좋아요.</small>
             <span class="gcard-tag">${mBest > 0 ? `내 최소 기록 ${mBest}번` : "바로 도전하기 →"}</span>
+          </span>
+        </a>
+        <a class="gcard red" href="#/game/balloon">
+          <span class="gcard-ico" aria-hidden="true">🎈</span>
+          <span class="gcard-body">
+            <b>정답 풍선 터뜨리기</b>
+            <small>떠오르는 풍선 중 정답 풍선을 터뜨려요</small>
+            <span class="gcard-tag">${bBest > 0 ? `내 최고 기록 ${bBest}점` : "바로 도전하기 →"}</span>
+          </span>
+        </a>
+        <a class="gcard purple" href="#/game/team">
+          <span class="gcard-ico" aria-hidden="true">⚔️</span>
+          <span class="gcard-body">
+            <b>두 팀 대결</b>
+            <small>전자칠판에서 두 팀이 나란히 풀어요</small>
+            <span class="gcard-tag">바로 대결하기 →</span>
+          </span>
+        </a>
+        <a class="gcard teal" href="#/game/line">
+          <span class="gcard-ico" aria-hidden="true">🐸</span>
+          <span class="gcard-body">
+            <b>수직선 점프</b>
+            <small>개구리를 수직선의 알맞은 자리로 점프시켜요</small>
+            <span class="gcard-tag">${lBest > 0 ? `내 최고 기록 ${lBest}점` : "바로 도전하기 →"}</span>
           </span>
         </a>
       </div>
@@ -804,6 +854,1221 @@
       </section>`;
     app.querySelector("[data-magain]").addEventListener("click", () => startMatch(sk.id));
     confetti();
+  }
+
+  /* ---------- 정답 풍선 터뜨리기 ---------- */
+  const BALLOON_TOTAL = 15;
+  const BALLOON_LIVES = 3;
+  const balloonSupport = {};
+  function isBalloonSkill(id) {
+    if (id in balloonSupport) return balloonSupport[id];
+    if (!G[id]) return (balloonSupport[id] = false);
+    for (let i = 0; i < 40; i++) {
+      const p = G[id]();
+      if (p && (p.type === "num" || p.type === "dec")) return (balloonSupport[id] = true);
+    }
+    return (balloonSupport[id] = false);
+  }
+
+  function swapDigits(n) {
+    const s = String(n);
+    const out = [];
+    if (s.length >= 2) {
+      const a = s.split("");
+      [a[a.length - 2], a[a.length - 1]] = [a[a.length - 1], a[a.length - 2]];
+      const v1 = +a.join("");
+      if (v1 !== n) out.push(v1);
+      if (s.length >= 3) {
+        const b = s.split("");
+        [b[0], b[1]] = [b[1], b[0]];
+        if (b[0] !== "0") {
+          const v2 = +b.join("");
+          if (v2 !== n) out.push(v2);
+        }
+      }
+    }
+    return out;
+  }
+
+  function makeBalloonChoices(p) {
+    const ansText = answerHTML(p);
+    const wrongs = [];
+    const seen = new Set([ansText]);
+    const pushVal = (t) => {
+      if (wrongs.length < 4 && !seen.has(t)) { seen.add(t); wrongs.push(t); return true; }
+      return false;
+    };
+
+    if (p.type === "dec") {
+      const ansStr = String(+p.ans.toFixed(6));
+      const dot = ansStr.indexOf(".");
+      const dp = dot >= 0 ? ansStr.length - dot - 1 : 0;
+      const pow = 10 ** dp;
+      const scaled = Math.round(p.ans * pow);
+      const fmt = s => (dp > 0 ? (s / pow).toFixed(dp) : String(s));
+      // 최소 2개는 마지막 자리 ±1 (또는 ±1·±2)
+      const tight = shuffleArr([scaled + 1, scaled - 1].filter(s => s >= 0 && s !== scaled));
+      for (const s of tight) pushVal(fmt(s));
+      const near = [
+        scaled + 2, scaled - 2, scaled + 10, scaled - 10,
+        scaled + 3, scaled - 3, scaled + 5, scaled - 5,
+        scaled + 20, scaled - 20, ...swapDigits(scaled)
+      ];
+      if (dp >= 2) near.push(scaled + 100, scaled - 100);
+      const clean = shuffleArr([...new Set(near.filter(s => Number.isInteger(s) && s >= 0 && s !== scaled))]);
+      const prefer = clean.filter(s => dp === 0 || s % 10 !== 0);
+      const rest = clean.filter(s => dp > 0 && s % 10 === 0);
+      for (const s of [...prefer, ...rest]) {
+        if (wrongs.length >= 4) break;
+        pushVal(fmt(s));
+      }
+      for (let k = 1; wrongs.length < 4 && k < 50; k++) {
+        for (const s of [scaled + k, scaled - k]) {
+          if (s >= 0 && s !== scaled && pushVal(fmt(s))) break;
+        }
+      }
+    } else {
+      const ans = p.ans;
+      const fmt = n => n.toLocaleString("ko-KR");
+      if (ans <= 20) {
+        // 작은 수(20 이하): ±1·±2·±3 안에서 먼저 고르기
+        const close = shuffleArr([ans + 1, ans - 1, ans + 2, ans - 2, ans + 3, ans - 3].filter(x => x >= 0 && x !== ans));
+        for (const x of close) pushVal(fmt(x));
+        for (const x of [ans + 4, ans - 4, ans + 5, ans - 5, ans + 6]) {
+          if (x >= 0 && x !== ans) pushVal(fmt(x));
+        }
+      } else {
+        // 20보다 큰 수: 최소 2개는 ±1(가장 작은 자리 ±1)
+        for (const x of shuffleArr([ans + 1, ans - 1])) pushVal(fmt(x));
+        const raw = [ans + 2, ans - 2, ans + 10, ans - 10, ...swapDigits(ans)];
+        if (ans >= 1000) {
+          let u = 10;
+          while (ans % (u * 10) === 0 && u * 10 <= ans) u *= 10;
+          raw.push(ans + u, ans - u, ans + u * 2, ans - u * 2, ans + 100, ans - 100);
+        }
+        raw.push(ans + 3, ans - 3, ans + 5, ans - 5, ans + 20, ans - 20);
+        const clean = shuffleArr([...new Set(raw.filter(x => Number.isInteger(x) && x >= 0 && x !== ans))]);
+        for (const x of clean) {
+          if (wrongs.length >= 4) break;
+          pushVal(fmt(x));
+        }
+      }
+      for (let k = 1; wrongs.length < 4 && k < 50; k++) {
+        for (const x of [ans + k, ans - k]) {
+          if (x >= 0 && x !== ans && pushVal(fmt(x))) break;
+        }
+      }
+    }
+    return shuffleArr([{ text: ansText, ok: true }, ...wrongs.slice(0, 4).map(text => ({ text, ok: false }))]);
+  }
+
+  function balloonPickerPage(g) {
+    document.title = "정답 풍선 터뜨리기 · 1you 수학교실";
+    blGrade = g || blGrade || S.grade || 1;
+    const on = gradeSkills(blGrade).filter(s => isBalloonSkill(s.id));
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero">
+        <h1>🎈 정답 풍선 터뜨리기</h1>
+        <p>학년과 배울 내용을 고르면 떠오르는 풍선 속에서 정답을 찾는 게임이 시작돼요.</p>
+      </section>
+      <div class="gpicks" role="tablist" aria-label="학년 고르기">
+        ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === blGrade ? " on" : ""}" data-bgrade="${n}" role="tab" aria-selected="${n === blGrade}">${n}학년</button>`).join("")}
+      </div>
+      ${AREAS.map(a => {
+        const list = on.filter(s => s.area === a.id);
+        if (!list.length) return "";
+        return `<section class="area c-${a.color}">
+          <h2>${a.name}</h2>
+          <div class="skills">
+            ${list.map(s => {
+              const best = balloonBest(s.id);
+              return `<a class="skill tskill" href="#/game/balloon/${s.id}">
+                <span class="sname">${s.name}</span>
+                ${best > 0 ? `<span class="tbest">🏆 최고 ${best}점</span>` : ""}
+                <span class="smeta">${best > 0 ? "기록 깨기에 도전해요" : "처음 도전해요"}</span>
+              </a>`;
+            }).join("")}
+          </div>
+        </section>`;
+      }).join("")}`;
+    app.querySelectorAll("[data-bgrade]").forEach(b => b.addEventListener("click", () => balloonPickerPage(+b.dataset.bgrade)));
+  }
+
+  function startBalloon(id) {
+    stopTimers();
+    const sk = SKILLS[id];
+    blGrade = sk.grade;
+    document.title = `정답 풍선 터뜨리기 · ${sk.name} · 1you 수학교실`;
+    B = { sk, idx: 0, score: 0, lives: BALLOON_LIVES, wrongs: [], p: null, lastQ: "", locked: false, done: false, round: 0 };
+    drawBalloonShell();
+    nextBalloonProblem();
+    setTimeout(() => {
+      if (!B || B.done) return;
+      const qc = $("#bl-qcard");
+      if (qc) qc.scrollIntoView({ behavior: "auto", block: "start" });
+    }, 80);
+  }
+
+  function drawBalloonShell() {
+    const sk = B.sk;
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/balloon" data-bback>← 배울 내용 고르기</a></nav>
+      <div class="thud">
+        <div class="thud-top">
+          <span class="thud-title">🎈 ${sk.grade}학년 · ${sk.name}</span>
+          <div class="thud-nums">
+            <span class="tchip" id="bl-prog">1 / ${BALLOON_TOTAL}</span>
+            <span class="tchip score" id="bl-score">점수 0</span>
+            <span class="tchip lives" id="bl-lives" aria-label="남은 목숨 ${BALLOON_LIVES}개">${"❤️".repeat(BALLOON_LIVES)}</span>
+          </div>
+        </div>
+      </div>
+      <section class="bl-qcard" id="bl-qcard"></section>
+      <div class="bl-sky" id="bl-sky" aria-label="떠오르는 풍선 영역"></div>`;
+    app.querySelector("[data-bback]").addEventListener("click", e => {
+      e.preventDefault();
+      stopTimers();
+      B = null;
+      if (location.hash !== "#/game/balloon") location.hash = "#/game/balloon";
+      else balloonPickerPage(sk.grade);
+    });
+  }
+
+  function updateBalloonHud() {
+    if (!B) return;
+    const pr = $("#bl-prog"), sc = $("#bl-score"), lv = $("#bl-lives");
+    if (pr) pr.textContent = `${Math.min(B.idx + 1, BALLOON_TOTAL)} / ${BALLOON_TOTAL}`;
+    if (sc) sc.textContent = `점수 ${B.score}`;
+    if (lv) {
+      lv.textContent = "❤️".repeat(Math.max(0, B.lives)) + "🤍".repeat(Math.max(0, BALLOON_LIVES - B.lives));
+      lv.setAttribute("aria-label", `남은 목숨 ${Math.max(0, B.lives)}개`);
+    }
+  }
+
+  function nextBalloonProblem() {
+    if (!B || B.done) return;
+    if (B.idx >= BALLOON_TOTAL || B.lives <= 0) return finishBalloon();
+    let p = null;
+    for (let tries = 0; tries < 80; tries++) {
+      const cand = G[B.sk.id]();
+      if (!cand || (cand.type !== "num" && cand.type !== "dec")) continue;
+      p = cand;
+      if (cand.q !== B.lastQ || tries > 20) break;
+    }
+    if (!p) return finishBalloon();
+    B.p = p;
+    B.lastQ = p.q;
+    B.locked = false;
+    B.round++;
+    const round = B.round;
+    updateBalloonHud();
+
+    const qcard = $("#bl-qcard"), sky = $("#bl-sky");
+    if (!qcard || !sky) return;
+    qcard.innerHTML = `<div class="q">${p.q}</div>`;
+
+    const choices = makeBalloonChoices(p);
+    const colors = shuffleArr(["c-blue", "c-green", "c-red", "c-yellow", "c-purple", "c-teal"]).slice(0, 5);
+    const lanes = shuffleArr([0.02, 0.25, 0.5, 0.75, 0.98]).map(v => Math.max(0.01, Math.min(0.99, +(v + (Math.random() * 0.06 - 0.03)).toFixed(3))));
+    const baseDur = Math.max(4.8, 9.2 - B.score * 0.28);
+    const delays = shuffleArr([0, 0.42, 0.85, 1.28, 1.7]).map(d => +(d * (baseDur / 9.2)).toFixed(2));
+
+    sky.classList.remove("paused");
+    sky.style.setProperty("--dist", `${Math.max(360, sky.clientHeight) + 170}px`);
+    sky.innerHTML = `<div class="bl-toast" id="bl-toast" hidden role="status" aria-live="polite"></div>`;
+
+    let recordedWrong = false;
+    const recordWrong = () => {
+      if (!recordedWrong) {
+        recordedWrong = true;
+        B.wrongs.push({ q: p.q, ans: answerHTML(p), why: p.why });
+      }
+    };
+
+    choices.forEach((ch, i) => {
+      const lane = document.createElement("div");
+      lane.className = "bl-lane";
+      const dur = +(baseDur * (0.88 + Math.random() * 0.26)).toFixed(2);
+      lane.style.setProperty("--lane", String(lanes[i]));
+      lane.style.setProperty("--dur", `${dur}s`);
+      lane.style.setProperty("--delay", `${delays[i]}s`);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const sz = ch.text.length >= 7 ? " sz-xs" : ch.text.length >= 5 ? " sz-sm" : "";
+      btn.className = `bl-btn ${colors[i]}${sz}`;
+      btn.textContent = ch.text;
+      btn.setAttribute("aria-label", `풍선 ${ch.text}`);
+
+      const str = document.createElement("span");
+      str.className = "bl-str";
+      str.setAttribute("aria-hidden", "true");
+
+      lane.append(btn, str);
+      sky.appendChild(lane);
+
+      btn.addEventListener("click", () => {
+        if (!B || B.done || B.locked || B.round !== round || btn.disabled) return;
+        if (ch.ok) {
+          B.locked = true;
+          B.score++;
+          S.days[today()] = (S.days[today()] || 0) + 1;
+          save(true);
+          beep(true);
+          sky.classList.add("paused");
+          lane.classList.add("popping");
+          btn.classList.add("pop");
+          updateBalloonHud();
+          blTimer = setTimeout(() => {
+            if (!B || B.done || B.round !== round) return;
+            B.idx++;
+            if (B.idx >= BALLOON_TOTAL) finishBalloon();
+            else nextBalloonProblem();
+          }, 420);
+        } else {
+          btn.disabled = true;
+          btn.classList.add("shake-b", "wrong");
+          B.lives--;
+          recordWrong();
+          beep(false);
+          updateBalloonHud();
+          if (B.lives <= 0) {
+            B.locked = true;
+            sky.classList.add("paused");
+            const toast = $("#bl-toast");
+            if (toast) {
+              toast.className = "bl-toast bad";
+              toast.innerHTML = `정답은 ${answerHTML(p)}예요!`;
+              toast.hidden = false;
+            }
+            blTimer = setTimeout(() => {
+              if (!B || B.done || B.round !== round) return;
+              finishBalloon();
+            }, 1150);
+          }
+        }
+      });
+
+      if (ch.ok) {
+        lane.addEventListener("animationend", e => {
+          if (e.target !== lane || !B || B.done || B.locked || B.round !== round) return;
+          B.locked = true;
+          B.lives--;
+          recordWrong();
+          beep(false);
+          sky.classList.add("paused");
+          updateBalloonHud();
+          const toast = $("#bl-toast");
+          if (toast) {
+            toast.className = "bl-toast bad";
+            toast.innerHTML = `풍선을 놓쳤어요! 정답은 ${answerHTML(p)}`;
+            toast.hidden = false;
+          }
+          blTimer = setTimeout(() => {
+            if (!B || B.done || B.round !== round) return;
+            B.idx++;
+            if (B.lives <= 0 || B.idx >= BALLOON_TOTAL) finishBalloon();
+            else nextBalloonProblem();
+          }, 1200);
+        });
+      }
+    });
+  }
+
+  function finishBalloon() {
+    if (!B || B.done) return;
+    stopTimers();
+    B.done = true;
+    const sk = B.sk, score = B.score, wrongs = B.wrongs;
+    if (!S.games || typeof S.games !== "object") S.games = {};
+    if (!S.games.balloon || typeof S.games.balloon !== "object") S.games.balloon = {};
+    const prevBest = S.games.balloon[sk.id] || 0;
+    const isNewBest = score > prevBest;
+    if (isNewBest) {
+      S.games.balloon[sk.id] = score;
+      save(true);
+    }
+    const best = S.games.balloon[sk.id] || 0;
+    const msg = score === BALLOON_TOTAL
+      ? "15문제를 모두 맞혔어요! 정말 대단해요!"
+      : isNewBest && score > 0
+        ? "최고 기록을 새로 세웠어요! 멋져요!"
+        : score > 0
+          ? "잘했어요! 다시 도전해서 더 많은 풍선을 터뜨려 보세요."
+          : "괜찮아요! 차근차근 다시 도전해 봐요.";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/balloon">← 배울 내용 고르기</a></nav>
+      <section class="result">
+        <p class="rname">🎈 정답 풍선 터뜨리기 · ${sk.grade}학년 ${sk.name}</p>
+        <div class="bigscore">${score}점</div>
+        ${isNewBest && score > 0 ? `<div class="newbest">🎉 새 최고 기록!</div>` : ""}
+        <h1>최고 기록 ${best}점</h1>
+        <p>${BALLOON_TOTAL}문제 중 ${score}문제를 맞혔어요.</p>
+        <p>${msg}</p>
+        ${wrongs.length ? `
+          <div class="bl-wrongs">
+            <h2>틀린 문제 다시 보기 (${wrongs.length}개)</h2>
+            ${wrongs.map(w => `
+              <article class="bl-witem">
+                <div class="bl-wq">${w.q}</div>
+                <div class="bl-wans">정답: ${w.ans}</div>
+                <p class="bl-wwhy">${w.why}</p>
+              </article>`).join("")}
+          </div>` : ""}
+        <div class="row">
+          <button type="button" class="btn fill" data-bagain>다시 하기</button>
+          <a class="btn line" href="#/game/balloon">다른 내용 고르기</a>
+          <a class="btn line" href="#/games">수학 게임 목록</a>
+        </div>
+      </section>`;
+    app.querySelector("[data-bagain]").addEventListener("click", () => startBalloon(sk.id));
+    if (score === BALLOON_TOTAL || (isNewBest && score > 0)) confetti();
+  }
+
+  /* ---------- 두 팀 대결 ---------- */
+  function teamPickerPage(g) {
+    document.title = "두 팀 대결 · 1you 수학교실";
+    tmGrade = g || tmGrade || S.grade || 1;
+    const on = gradeSkills(tmGrade).filter(s => isBalloonSkill(s.id));
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero">
+        <h1>⚔️ 두 팀 대결</h1>
+        <p>교실 전자칠판에서 🔵 파랑 팀과 🔴 빨강 팀이 나란히 서서 먼저 목표 점수에 도전해요.</p>
+      </section>
+      <div class="gpicks" role="tablist" aria-label="학년 고르기">
+        ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === tmGrade ? " on" : ""}" data-tmgrade="${n}" role="tab" aria-selected="${n === tmGrade}">${n}학년</button>`).join("")}
+      </div>
+      <div class="tm-goal-row">
+        <span class="tm-goal-lbl">목표 점수</span>
+        <div class="gpicks" role="radiogroup" aria-label="목표 점수 고르기">
+          ${[5, 10, 15].map(n => `<button type="button" class="gpick${n === tmGoal ? " on" : ""}" data-tmgoal="${n}" role="radio" aria-checked="${n === tmGoal}">${n}점</button>`).join("")}
+        </div>
+      </div>
+      ${AREAS.map(a => {
+        const list = on.filter(s => s.area === a.id);
+        if (!list.length) return "";
+        return `<section class="area c-${a.color}">
+          <h2>${a.name}</h2>
+          <div class="skills">
+            ${list.map(s => `<a class="skill tskill" href="#/game/team/${s.id}">
+              <span class="sname">${s.name}</span>
+              <span class="smeta">목표 ${tmGoal}점 대결 시작 →</span>
+            </a>`).join("")}
+          </div>
+        </section>`;
+      }).join("")}`;
+    app.querySelectorAll("[data-tmgrade]").forEach(b => b.addEventListener("click", () => teamPickerPage(+b.dataset.tmgrade)));
+    app.querySelectorAll("[data-tmgoal]").forEach(b => b.addEventListener("click", () => {
+      tmGoal = +b.dataset.tmgoal;
+      teamPickerPage(tmGrade);
+    }));
+  }
+
+  function makeTeamProblem(skId, lastQ) {
+    let p = null;
+    for (let tries = 0; tries < 80; tries++) {
+      const cand = G[skId]();
+      if (!cand || (cand.type !== "num" && cand.type !== "dec")) continue;
+      p = cand;
+      if (cand.q !== lastQ || tries > 20) break;
+    }
+    return p;
+  }
+
+  const decSupport = {};
+  function skillHasDec(id) {
+    if (id in decSupport) return decSupport[id];
+    if (!G[id]) return (decSupport[id] = false);
+    for (let i = 0; i < 40; i++) {
+      const p = G[id]();
+      if (p && p.type === "dec") return (decSupport[id] = true);
+    }
+    return (decSupport[id] = false);
+  }
+
+  function teamPanelHTML(idx, cls, name, allowDec) {
+    const keys = ["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0", "⌫"];
+    return `
+      <section class="tm-side ${cls}" id="tm-side-${idx}" aria-label="${name}">
+        <div class="tm-side-head">
+          <span class="tm-badge">${name}</span>
+          <span class="tm-fb" id="tm-fb-${idx}" aria-live="polite"></span>
+        </div>
+        <div class="tm-qbox">
+          <div class="tm-q" id="tm-q-${idx}">준비하세요!</div>
+        </div>
+        <div class="tm-ans empty" id="tm-ans-${idx}" aria-live="polite"></div>
+        <div class="tm-pad" id="tm-pad-${idx}">
+          ${keys.map(k => `<button type="button" data-tk="${k}"${k === "." ? ` data-tdot="${idx}"${allowDec ? "" : " disabled"}` : ""} aria-label="${k === "⌫" ? "지우기" : k === "." ? "소수점" : k}">${k}</button>`).join("")}
+          <button type="button" class="tm-ok" data-tk="ok">확인</button>
+        </div>
+      </section>`;
+  }
+
+  function startTeam(id) {
+    stopTimers();
+    const sk = SKILLS[id];
+    const allowDec = skillHasDec(id);
+    tmGrade = sk.grade;
+    document.title = `두 팀 대결 · ${sk.name} · 1you 수학교실`;
+    TM = {
+      sk, goal: tmGoal, phase: "countdown", allowDec,
+      teams: [
+        { id: 0, cls: "blue", name: "🔵 파랑 팀", score: 0, p: null, val: "", lastQ: "", locked: false, lockTimer: null, flashTimer: null },
+        { id: 1, cls: "red", name: "🔴 빨강 팀", score: 0, p: null, val: "", lastQ: "", locked: false, lockTimer: null, flashTimer: null }
+      ]
+    };
+
+    app.innerHTML = `
+      <div class="tm-stage tm-play" id="tm-stage">
+        <div class="tm-top">
+          <nav class="crumb"><a href="#/game/team" data-tmback>← 배울 내용 고르기</a></nav>
+          <span class="tm-title-tag">⚔️ ${sk.grade}학년 · ${sk.name}</span>
+        </div>
+        <div class="tm-hud">
+          <div class="tm-scores">
+            <div class="tm-sc blue"><span class="tm-sc-name">🔵 파랑 팀</span><span class="tm-sc-num" id="tm-sc-0">0</span></div>
+            <span class="tm-goal-badge">목표 ${TM.goal}점</span>
+            <div class="tm-sc red"><span class="tm-sc-num" id="tm-sc-1">0</span><span class="tm-sc-name">🔴 빨강 팀</span></div>
+          </div>
+          <div class="tm-tug" aria-label="줄다리기 진행 막대">
+            <div class="tm-tug-blue" id="tm-tug-blue"></div>
+            <div class="tm-tug-mid"></div>
+            <div class="tm-tug-knot" id="tm-tug-knot" aria-hidden="true">⚔️</div>
+          </div>
+        </div>
+        <div class="tm-board-wrap">
+          <div class="tm-board">
+            ${teamPanelHTML(0, "blue", "🔵 파랑 팀", allowDec)}
+            ${teamPanelHTML(1, "red", "🔴 빨강 팀", allowDec)}
+          </div>
+          <div class="tm-cd" id="tm-cd" role="status" aria-live="assertive">
+            <div class="tm-cd-num" id="tm-cd-num">3</div>
+            <div class="tm-cd-sub">두 팀 모두 준비하세요!</div>
+          </div>
+        </div>
+      </div>`;
+
+    app.querySelector("[data-tmback]").addEventListener("click", e => {
+      e.preventDefault();
+      stopTimers();
+      TM = null;
+      if (location.hash !== "#/game/team") location.hash = "#/game/team";
+      else teamPickerPage(sk.grade);
+    });
+
+    [0, 1].forEach(tid => {
+      const pad = $(`#tm-pad-${tid}`);
+      if (!pad) return;
+      pad.addEventListener("pointerdown", e => {
+        const btn = e.target.closest("button[data-tk]");
+        if (!btn || btn.disabled) return;
+        e.preventDefault();
+        btn.classList.add("hit");
+        setTimeout(() => btn.classList.remove("hit"), 110);
+        handleTeamKey(tid, btn.dataset.tk);
+      });
+    });
+
+    const syncTeamTop = () => {
+      const st = $("#tm-stage");
+      if (!st) return;
+      const topEl = document.querySelector(".top");
+      const h = topEl ? Math.ceil(topEl.getBoundingClientRect().height) : 60;
+      st.style.setProperty("--tm-top-h", `${h}px`);
+    };
+    syncTeamTop();
+    if (!window._tmResizeBound) {
+      window._tmResizeBound = true;
+      window.addEventListener("resize", () => {
+        const st = $("#tm-stage");
+        if (!st) return;
+        const topEl = document.querySelector(".top");
+        const h = topEl ? Math.ceil(topEl.getBoundingClientRect().height) : 60;
+        st.style.setProperty("--tm-top-h", `${h}px`);
+      });
+    }
+
+    setTimeout(() => {
+      if (!TM || TM.phase === "done") return;
+      syncTeamTop();
+      const st = $("#tm-stage");
+      if (st) st.scrollIntoView({ behavior: "auto", block: "start" });
+    }, 80);
+    runTeamCountdown(3);
+  }
+
+  function runTeamCountdown(n) {
+    if (!TM || TM.phase !== "countdown") return;
+    const cd = $("#tm-cd"), numEl = $("#tm-cd-num");
+    if (n > 0) {
+      if (numEl) {
+        numEl.textContent = String(n);
+        numEl.style.animation = "none";
+        void numEl.offsetWidth;
+        numEl.style.animation = "";
+      }
+      tmCdTimer = setTimeout(() => runTeamCountdown(n - 1), 750);
+    } else {
+      TM.phase = "play";
+      if (cd) cd.hidden = true;
+      beep(true);
+      nextTeamProblem(0);
+      nextTeamProblem(1);
+    }
+  }
+
+  function updateTeamHud() {
+    if (!TM) return;
+    const b = TM.teams[0].score, r = TM.teams[1].score;
+    const s0 = $("#tm-sc-0"), s1 = $("#tm-sc-1");
+    if (s0) s0.textContent = String(b);
+    if (s1) s1.textContent = String(r);
+    const pct = b >= TM.goal ? 96 : r >= TM.goal ? 4 : Math.max(8, Math.min(92, 50 + ((b - r) / TM.goal) * 42));
+    const bar = $("#tm-tug-blue"), knot = $("#tm-tug-knot");
+    if (bar) bar.style.width = `${pct}%`;
+    if (knot) knot.style.left = `${pct}%`;
+  }
+
+  function renderTeamAns(tid) {
+    if (!TM) return;
+    const t = TM.teams[tid];
+    const el = $(`#tm-ans-${tid}`);
+    if (!el) return;
+    el.textContent = t.val;
+    el.classList.toggle("empty", !t.val);
+  }
+
+  function nextTeamProblem(tid) {
+    if (!TM || TM.phase !== "play") return;
+    const t = TM.teams[tid];
+    const p = makeTeamProblem(TM.sk.id, t.lastQ);
+    if (!p) return;
+    t.p = p;
+    t.lastQ = p.q;
+    t.val = "";
+    const qEl = $(`#tm-q-${tid}`);
+    if (qEl) qEl.innerHTML = p.q;
+    const dot = app.querySelector(`[data-tdot="${tid}"]`);
+    if (dot) dot.disabled = !(TM.allowDec && p.type === "dec");
+    renderTeamAns(tid);
+  }
+
+  function handleTeamKey(tid, k) {
+    if (!TM || TM.phase !== "play") return;
+    const t = TM.teams[tid];
+    if (!t || !t.p || t.locked) return;
+    if (k === "ok") return submitTeam(tid);
+    if (k === "⌫") {
+      t.val = t.val.slice(0, -1);
+      return renderTeamAns(tid);
+    }
+    if (k === ".") {
+      if (t.p.type === "dec" && !t.val.includes(".")) {
+        t.val = (t.val || "0") + ".";
+        renderTeamAns(tid);
+      }
+      return;
+    }
+    if (/^\d$/.test(k) && t.val.replace(".", "").length < 10) {
+      t.val = t.val === "0" ? k : t.val + k;
+      renderTeamAns(tid);
+    }
+  }
+
+  function submitTeam(tid) {
+    if (!TM || TM.phase !== "play") return;
+    const t = TM.teams[tid];
+    if (!t || !t.p || t.locked) return;
+    const ansEl = $(`#tm-ans-${tid}`);
+    const ready = t.val && t.val !== "." && !t.val.endsWith(".");
+    if (!ready) {
+      if (ansEl) { ansEl.classList.remove("shake-a"); void ansEl.offsetWidth; ansEl.classList.add("shake-a"); }
+      return;
+    }
+    const side = $(`#tm-side-${tid}`), fb = $(`#tm-fb-${tid}`), pad = $(`#tm-pad-${tid}`);
+    const ok = check(t.p, { a: t.val });
+    if (ok) {
+      t.score++;
+      updateTeamHud();
+      beep(true);
+      if (fb) { fb.className = "tm-fb ok"; fb.textContent = "+1점! 정답!"; }
+      if (side) {
+        side.classList.remove("flash-ok");
+        void side.offsetWidth;
+        side.classList.add("flash-ok");
+      }
+      clearTimeout(t.flashTimer);
+      t.flashTimer = setTimeout(() => {
+        if (side) side.classList.remove("flash-ok");
+        if (fb && fb.classList.contains("ok")) fb.textContent = "";
+      }, 450);
+      if (t.score >= TM.goal) return finishTeam(tid);
+      nextTeamProblem(tid);
+    } else {
+      t.locked = true;
+      t.val = "";
+      renderTeamAns(tid);
+      beep(false);
+      if (pad) pad.classList.add("locked");
+      if (side) { side.classList.remove("shake-ng"); void side.offsetWidth; side.classList.add("shake-ng"); }
+      if (fb) { fb.className = "tm-fb ng"; fb.textContent = "틀렸어요! 잠시 멈춤"; }
+      clearTimeout(t.lockTimer);
+      t.lockTimer = setTimeout(() => {
+        if (!TM || TM.phase !== "play") return;
+        t.locked = false;
+        if (pad) pad.classList.remove("locked");
+        if (side) side.classList.remove("shake-ng");
+        if (fb && fb.classList.contains("ng")) fb.textContent = "";
+      }, 1500);
+    }
+  }
+
+  function finishTeam(winIdx) {
+    if (!TM || TM.phase === "done") return;
+    stopTimers();
+    TM.phase = "done";
+    const sk = TM.sk, w = TM.teams[winIdx], b = TM.teams[0].score, r = TM.teams[1].score;
+    app.innerHTML = `
+      <div class="tm-stage">
+        <nav class="crumb"><a href="#/game/team">← 배울 내용 고르기</a></nav>
+        <section class="tm-win ${w.cls}">
+          <p class="rname">⚔️ 두 팀 대결 · ${sk.grade}학년 ${sk.name}</p>
+          <h1>${w.name} 승리!</h1>
+          <div class="tm-win-score">
+            <span class="b">🔵 ${b}</span>
+            <span>:</span>
+            <span class="r">${r} 🔴</span>
+          </div>
+          <div class="row">
+            <button type="button" class="btn fill" data-tmagain>다시 하기</button>
+            <a class="btn line" href="#/game/team">다른 내용 고르기</a>
+            <a class="btn line" href="#/games">수학 게임 목록</a>
+          </div>
+        </section>
+      </div>`;
+    app.querySelector("[data-tmagain]").addEventListener("click", () => startTeam(sk.id));
+    confetti();
+  }
+
+  /* ---------- 수직선 점프 ---------- */
+  const LINE_TOTAL = 10;
+  const LINE_DESC = {
+    1: "0~20 자연수 (1씩 눈금)",
+    2: "0~100 5씩 뛰기 (5의 배수)",
+    3: "분수(0~1)와 소수 한 자리",
+    4: "진분수·가분수·대분수와 소수 두 자리",
+    5: "0이 아닌 시작점 · 같은 크기의 분수와 소수",
+    6: "분수·소수 바꾸어 수직선에서 찾기"
+  };
+  const lnR = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const lnPick = a => a[Math.floor(Math.random() * a.length)];
+  const lnF = (n, d) => `<span class="fr"><span>${n}</span><span>${d}</span></span>`;
+  const lnM = (w, n, d) => (w ? `${w}${lnF(n, d)}` : lnF(n, d));
+  const lnGcd = (a, b) => (b ? lnGcd(b, a % b) : Math.abs(a));
+  const LN_DIG = "영일이삼사오육칠팔구";
+  const j = (x, t) => {
+    const s = String(x), fr = [...s.matchAll(/class="fr"><span>(\d+)<\/span>/g)].pop();
+    const plain = fr ? fr[1] : s.replace(/<[^>]*>/g, "").replace(/[□\s]/g, "");
+    const last = plain.slice(-1);
+    let syl = last;
+    if (/\d/.test(last)) syl = /0$/.test(plain) && !plain.includes(".") && plain !== "0" ? "십" : LN_DIG[+last];
+    const k = syl.charCodeAt(0) - 0xac00, jong = k >= 0 && k < 11172 ? k % 28 : 0, has = jong > 0;
+    const P = { 은는: has ? "은" : "는", 이가: has ? "이" : "가", 을를: has ? "을" : "를", 과와: has ? "과" : "와",
+      으로: has && jong !== 8 ? "으로" : "로", 이에요: has ? "이에요" : "예요", 이라서: has ? "이라서" : "라서" };
+    return s + P[t];
+  };
+  const lnFracRead = (n, d) => `${d}분의 ${n}`;
+  const lnMixRead = (w, n, d) => (w ? `${j(w, "과와")} ${d}분의 ${n}` : `${d}분의 ${n}`);
+
+  function makeLineProblem(grade, lastKey) {
+    for (let tries = 0; tries < 25; tries++) {
+      const p = buildLineProblem(grade);
+      if (p.key !== lastKey || tries > 15) return p;
+    }
+    return buildLineProblem(grade);
+  }
+
+  function buildLineProblem(grade) {
+    if (grade === 1) {
+      const k = lnPick(Array.from({ length: 19 }, (_, i) => i + 1).filter(n => n !== 10));
+      return {
+        min: 0, max: 20, steps: 20,
+        isMajor: i => i === 0 || i === 10 || i === 20,
+        labels: { 0: "0", 10: "10", 20: "20" },
+        targetVal: k, targetHTML: String(k), targetPlain: String(k),
+        tickHTML: i => String(i), tickPlain: i => String(i),
+        key: `1-${k}`
+      };
+    }
+    if (grade === 2) {
+      const idx = lnPick(Array.from({ length: 19 }, (_, i) => i + 1).filter(i => i !== 10));
+      const val = idx * 5;
+      return {
+        min: 0, max: 100, steps: 20,
+        isMajor: i => i % 2 === 0,
+        labels: { 0: "0", 10: "50", 20: "100" },
+        targetVal: val, targetHTML: String(val), targetPlain: String(val),
+        tickHTML: i => String(i * 5), tickPlain: i => String(i * 5),
+        key: `2-${val}`
+      };
+    }
+    const makeFrac01 = () => {
+      const d = lnR(2, 10), k = lnR(1, d - 1);
+      return {
+        min: 0, max: 1, steps: d,
+        isMajor: i => i === 0 || i === d,
+        labels: { 0: "0", [d]: "1" },
+        targetVal: k / d, targetHTML: lnF(k, d), targetPlain: lnFracRead(k, d),
+        tickHTML: i => (i === 0 ? "0" : i === d ? "1" : lnF(i, d)),
+        tickPlain: i => (i === 0 ? "0" : i === d ? "1" : lnFracRead(i, d)),
+        key: `f01-${k}/${d}`
+      };
+    };
+    const makeDec01 = (start) => {
+      const k = lnR(1, 9), val = +(start + k * 0.1).toFixed(1);
+      return {
+        min: start, max: start + 1, steps: 10,
+        isMajor: i => i === 0 || i === 5 || i === 10,
+        labels: { 0: String(start), 10: String(start + 1) },
+        targetVal: val, targetHTML: val.toFixed(1), targetPlain: val.toFixed(1),
+        tickHTML: i => (i === 0 ? String(start) : i === 10 ? String(start + 1) : (start + i * 0.1).toFixed(1)),
+        tickPlain: i => (i === 0 ? String(start) : i === 10 ? String(start + 1) : (start + i * 0.1).toFixed(1)),
+        key: `d1-${start}-${k}`
+      };
+    };
+    const makeFracMulti = (start, span) => {
+      const d = lnR(2, 6), steps = span * d;
+      const labels = {};
+      for (let w = 0; w <= span; w++) labels[w * d] = String(start + w);
+      const valid = [];
+      for (let i = 1; i < steps; i++) if (i % d !== 0) valid.push(i);
+      const idx = lnPick(valid);
+      const totalNum = start * d + idx;
+      const w = Math.floor(totalNum / d), rem = totalNum % d;
+      const asImp = w > 0 && Math.random() < 0.45;
+      const targetHTML = w === 0 || asImp ? lnF(totalNum, d) : lnM(w, rem, d);
+      const targetPlain = w === 0 || asImp ? lnFracRead(totalNum, d) : lnMixRead(w, rem, d);
+      return {
+        min: start, max: start + span, steps,
+        isMajor: i => i % d === 0,
+        labels,
+        targetVal: totalNum / d, targetHTML, targetPlain,
+        tickHTML: i => {
+          const tn = start * d + i;
+          if (tn % d === 0) return String(tn / d);
+          const ww = Math.floor(tn / d), rr = tn % d;
+          return ww ? lnM(ww, rr, d) : lnF(rr, d);
+        },
+        tickPlain: i => {
+          const tn = start * d + i;
+          if (tn % d === 0) return String(tn / d);
+          const ww = Math.floor(tn / d), rr = tn % d;
+          return ww ? lnMixRead(ww, rr, d) : lnFracRead(rr, d);
+        },
+        key: `fm-${start}-${span}-${d}-${idx}-${asImp}`
+      };
+    };
+    const makeDec2 = (minBase, maxBase) => {
+      const base = lnR(minBase, maxBase);
+      const min = +(base / 10).toFixed(1), max = +((base + 1) / 10).toFixed(1);
+      const k = lnR(1, 9), val = +(min + k * 0.01).toFixed(2);
+      const lb0 = min % 1 === 0 ? String(min) : min.toFixed(1);
+      const lb1 = max % 1 === 0 ? String(max) : max.toFixed(1);
+      return {
+        min, max, steps: 10,
+        isMajor: i => i === 0 || i === 5 || i === 10,
+        labels: { 0: lb0, 10: lb1 },
+        targetVal: val, targetHTML: val.toFixed(2), targetPlain: val.toFixed(2),
+        tickHTML: i => (i === 0 ? lb0 : i === 10 ? lb1 : (min + i * 0.01).toFixed(2)),
+        tickPlain: i => (i === 0 ? lb0 : i === 10 ? lb1 : (min + i * 0.01).toFixed(2)),
+        key: `d2-${base}-${k}`
+      };
+    };
+    const makeEquiv = () => {
+      const mode = lnR(0, 2);
+      if (mode === 0) {
+        // 0.1 눈금 위에 분수 목표(1/2, 1/5, 2/5, 3/5, 4/5 또는 대분수)
+        const start = lnPick([0, 0, 1, 2]);
+        const [n, d, idx] = lnPick([[1, 2, 5], [1, 5, 2], [2, 5, 4], [3, 5, 6], [4, 5, 8], [2, 4, 5], [3, 6, 5]]);
+        const val = start + idx / 10;
+        const targetHTML = start ? lnM(start, n, d) : lnF(n, d);
+        const targetPlain = start ? lnMixRead(start, n, d) : lnFracRead(n, d);
+        return {
+          min: start, max: start + 1, steps: 10,
+          isMajor: i => i === 0 || i === 5 || i === 10,
+          labels: { 0: String(start), 10: String(start + 1) },
+          targetVal: val, targetHTML, targetPlain,
+          tickHTML: i => (i === 0 ? String(start) : i === 10 ? String(start + 1) : (start + i * 0.1).toFixed(1)),
+          tickPlain: i => (i === 0 ? String(start) : i === 10 ? String(start + 1) : (start + i * 0.1).toFixed(1)),
+          key: `eqfd-${start}-${n}/${d}`
+        };
+      }
+      if (mode === 1) {
+        // 분수 눈금(2, 4, 5, 8칸) 위에 소수 목표
+        const start = lnPick([0, 0, 1, 2]);
+        const spec = lnPick([
+          [2, 1, "0.5"],
+          [4, 1, "0.25"], [4, 2, "0.5"], [4, 3, "0.75"],
+          [5, 1, "0.2"], [5, 2, "0.4"], [5, 3, "0.6"], [5, 4, "0.8"],
+          [8, 2, "0.25"], [8, 4, "0.5"], [8, 6, "0.75"]
+        ]);
+        const [steps, idx, decPart] = spec;
+        const val = start + idx / steps;
+        const decStr = start ? String(+(start + +decPart).toFixed(2)) : decPart;
+        return {
+          min: start, max: start + 1, steps,
+          isMajor: i => i === 0 || i === steps,
+          labels: { 0: String(start), [steps]: String(start + 1) },
+          targetVal: val, targetHTML: decStr, targetPlain: decStr,
+          tickHTML: i => (i === 0 ? String(start) : i === steps ? String(start + 1) : start ? lnM(start, i, steps) : lnF(i, steps)),
+          tickPlain: i => (i === 0 ? String(start) : i === steps ? String(start + 1) : start ? lnMixRead(start, i, steps) : lnFracRead(i, steps)),
+          key: `eqdf-${start}-${steps}-${idx}`
+        };
+      }
+      // 눈금 분모와 다른 동치 분수 (예: 6칸 눈금에 1/2, 2/3; 8칸 눈금에 3/4; 4칸 눈금에 1/2 또는 3/6)
+      const start = lnPick([0, 0, 1, 2]);
+      const spec = lnPick([
+        [4, 2, 1, 2], [4, 2, 3, 6],
+        [6, 3, 1, 2], [6, 2, 1, 3], [6, 4, 2, 3],
+        [8, 2, 1, 4], [8, 4, 1, 2], [8, 6, 3, 4],
+        [9, 3, 1, 3], [9, 6, 2, 3],
+        [10, 5, 1, 2], [10, 2, 1, 5], [10, 4, 2, 5], [10, 6, 3, 5], [10, 8, 4, 5],
+        [2, 1, 2, 4], [2, 1, 3, 6], [3, 1, 2, 6], [3, 2, 4, 6]
+      ]);
+      const [steps, idx, tn, td] = spec;
+      const g = lnGcd(tn, td);
+      const val = start + idx / steps;
+      const targetHTML = start ? lnM(start, tn, td) : lnF(tn, td);
+      const targetPlain = start ? lnMixRead(start, tn, td) : lnFracRead(tn, td);
+      return {
+        min: start, max: start + 1, steps,
+        isMajor: i => i === 0 || i === steps,
+        labels: { 0: String(start), [steps]: String(start + 1) },
+        targetVal: val, targetHTML, targetPlain,
+        tickHTML: i => (i === 0 ? String(start) : i === steps ? String(start + 1) : start ? lnM(start, i, steps) : lnF(i, steps)),
+        tickPlain: i => (i === 0 ? String(start) : i === steps ? String(start + 1) : start ? lnMixRead(start, i, steps) : lnFracRead(i, steps)),
+        key: `eqff-${start}-${steps}-${tn}/${td}-${g}`
+      };
+    };
+
+    if (grade === 3) return Math.random() < 0.5 ? makeFrac01() : makeDec01(0);
+    if (grade === 4) return Math.random() < 0.5 ? makeFracMulti(0, lnPick([2, 3])) : makeDec2(0, 19);
+    // 5·6학년
+    const r = Math.random();
+    if (grade === 5) {
+      if (r < 0.35) return makeEquiv();
+      if (r < 0.55) return makeDec01(lnR(1, 8));
+      if (r < 0.75) return makeFracMulti(lnR(1, 4), lnPick([1, 2]));
+      if (r < 0.88) return makeDec2(10, 39);
+      return makeFracMulti(0, lnPick([2, 3]));
+    }
+    if (r < 0.52) return makeEquiv();
+    if (r < 0.7) return makeFracMulti(lnR(1, 5), lnPick([1, 2]));
+    if (r < 0.85) return makeDec01(lnR(2, 9));
+    return makeDec2(15, 49);
+  }
+
+  function linePickerPage() {
+    document.title = "수직선 점프 · 1you 수학교실";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero">
+        <h1>🐸 수직선 점프</h1>
+        <p>학년을 고르면 10문제 도전이 시작돼요. 개구리가 알맞은 눈금으로 점프하게 눌러 주세요!</p>
+      </section>
+      <div class="ln-grades">
+        ${[1, 2, 3, 4, 5, 6].map(g => {
+          const best = lineBest(g);
+          return `<a class="ln-gcard g${g}" href="#/game/line/${g}">
+            <div class="ln-gtop">
+              <span class="ln-gnum">${g}학년</span>
+              ${best > 0 ? `<span class="tbest">🏆 최고 ${best}점</span>` : ""}
+            </div>
+            <span class="ln-gdesc">${LINE_DESC[g]}</span>
+            <span class="smeta">${best > 0 ? "10점 만점에 도전해요" : "10문제 시작하기 →"}</span>
+          </a>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function lineLabelWidth(lbl, fs) {
+    let w = 0;
+    for (const ch of lbl) w += /[가-힣]/.test(ch) ? fs * 1.05 : ch === " " ? fs * 0.42 : fs * 0.65;
+    return Math.max(54, Math.ceil(w + 22));
+  }
+
+  function lineResultMarksSVG(prob, geo, idx, ok) {
+    const { vw, X0, Y, tickX, frogY, flagFs } = geo;
+    const xPick = tickX(idx);
+    let out = "";
+    if (idx > 0) {
+      const arc = Math.max(40, Math.min(76, Math.abs(xPick - X0) * 0.24));
+      const xm = +((X0 + xPick) / 2).toFixed(1);
+      const yc = +(frogY - arc * 2).toFixed(1);
+      out += `<path d="M${X0},${frogY} Q${xm},${yc} ${xPick},${frogY}" fill="none" stroke="#34A853" stroke-width="3" stroke-dasharray="6 6" opacity="0.72"/>`;
+    }
+    if (ok) {
+      out += `<circle cx="${xPick}" cy="${Y}" r="10" fill="#34A853" stroke="#fff" stroke-width="3"/>`;
+    } else {
+      const ansIdx = Math.max(0, Math.min(prob.steps, Math.round(((prob.targetVal - prob.min) / (prob.max - prob.min)) * prob.steps)));
+      const xAns = tickX(ansIdx);
+      const lbl = prob.targetPlain;
+      const bw = Math.min(vw - 8, lineLabelWidth(lbl, flagFs));
+      const bx = Math.max(bw / 2 + 4, Math.min(vw - bw / 2 - 4, xAns));
+      const pillH = Math.max(28, flagFs + 12);
+      out +=
+        `<circle cx="${xPick}" cy="${Y}" r="9" fill="#EA4335" stroke="#fff" stroke-width="3"/>` +
+        `<circle cx="${xAns}" cy="${Y}" r="9" fill="#34A853" stroke="#fff" stroke-width="3"/>` +
+        `<line x1="${xAns}" y1="${Y - 9}" x2="${xAns}" y2="${Y - 58}" stroke="#1D7A3A" stroke-width="3.5" stroke-linecap="round"/>` +
+        `<polygon points="${xAns},${Y - 58} ${xAns + 22},${Y - 49} ${xAns},${Y - 40}" fill="#34A853" stroke="#1D7A3A" stroke-width="1.5" stroke-linejoin="round"/>` +
+        `<rect x="${(bx - bw / 2).toFixed(1)}" y="${Y - 62 - pillH}" width="${bw}" height="${pillH}" rx="9" fill="#34A853"/>` +
+        `<text x="${bx.toFixed(1)}" y="${Y - 62 - pillH / 2}" font-size="${flagFs}" font-weight="900" fill="#fff" text-anchor="middle" dominant-baseline="central">${lbl}</text>`;
+    }
+    return out;
+  }
+
+  function drawLineSVG() {
+    if (!LN || LN.done || !LN.prob) return null;
+    const board = $("#ln-board");
+    if (!board) return null;
+    const prob = LN.prob;
+    const cs = getComputedStyle(board);
+    const padLR = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    const rawW = board.clientWidth - padLR;
+    const vw = Math.max(260, Math.round(rawW > 0 ? rawW : Math.min(880, window.innerWidth - 76)));
+    const narrow = vw < 480;
+    const numFs = narrow ? 16 : Math.min(22, Math.max(17, Math.round(vw / 32)));
+    const frogFs = narrow ? 32 : Math.min(40, Math.max(34, Math.round(vw / 18)));
+    const flagFs = narrow ? 15 : 16;
+    const padX = Math.max(22, Math.min(40, Math.round(vw * 0.06)));
+    const X0 = padX, X1 = vw - padX, W = X1 - X0;
+    const Y = 124, vh = 178;
+    const frogY = Y - Math.round(frogFs * 0.72);
+    const tickX = i => +(X0 + (W * i) / prob.steps).toFixed(2);
+    const lineW = narrow ? 4 : 4.5;
+    const majorW = 3.5;
+    const minorW = 3;
+
+    let ticksSVG = "";
+    for (let i = 0; i <= prob.steps; i++) {
+      const x = tickX(i);
+      const major = prob.isMajor(i);
+      const dy = major ? 15 : 9;
+      ticksSVG += `<line x1="${x}" y1="${Y - dy}" x2="${x}" y2="${Y + dy}" stroke="#1B2433" stroke-width="${major ? majorW : minorW}" stroke-linecap="round"/>`;
+      if (i in prob.labels) {
+        ticksSVG += `<text x="${x}" y="${Y + 38}" font-size="${numFs}" font-weight="900" fill="#1B2433" text-anchor="middle">${prob.labels[i]}</text>`;
+      }
+    }
+
+    const geo = { vw, vh, X0, X1, W, Y, tickX, frogY, frogFs, flagFs };
+    LN.geo = geo;
+    const frogX = LN.graded && LN.pickedIdx !== null ? tickX(LN.pickedIdx) : X0;
+    const marksHTML = LN.graded && LN.pickedIdx !== null ? lineResultMarksSVG(prob, geo, LN.pickedIdx, LN.ok) : "";
+
+    board.innerHTML = `
+      <svg id="ln-svg" viewBox="0 0 ${vw} ${vh}" aria-hidden="true">
+        <line x1="${X0}" y1="${Y}" x2="${X1}" y2="${Y}" stroke="#1B2433" stroke-width="${lineW}" stroke-linecap="round"/>
+        ${ticksSVG}
+        <g id="ln-marks">${marksHTML}</g>
+        <g id="ln-frog" transform="translate(${frogX}, ${frogY})">
+          <text x="0" y="0" font-size="${frogFs}" text-anchor="middle" dominant-baseline="central">🐸</text>
+        </g>
+      </svg>`;
+    return geo;
+  }
+
+  function startLine(grade) {
+    stopTimers();
+    document.title = `수직선 점프 · ${grade}학년 · 1you 수학교실`;
+    LN = { grade, idx: 0, score: 0, locked: false, done: false, lastKey: "", prob: null, round: 0, geo: null, pickedIdx: null, graded: false, ok: false };
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/line" data-lnback>← 학년 고르기</a></nav>
+      <div class="thud">
+        <div class="thud-top">
+          <span class="thud-title">🐸 수직선 점프 · ${grade}학년</span>
+          <div class="thud-nums">
+            <span class="tchip" id="ln-prog">1 / ${LINE_TOTAL}</span>
+            <span class="tchip score" id="ln-score">점수 0</span>
+          </div>
+        </div>
+      </div>
+      <div id="ln-stage"></div>`;
+    app.querySelector("[data-lnback]").addEventListener("click", e => {
+      e.preventDefault();
+      stopTimers();
+      LN = null;
+      if (location.hash !== "#/game/line") location.hash = "#/game/line";
+      else linePickerPage();
+    });
+    if (!window._lnResizeBound) {
+      window._lnResizeBound = true;
+      let lnResizeRaf = 0;
+      window.addEventListener("resize", () => {
+        if (!LN || LN.done || !LN.prob || lnRaf) return;
+        cancelAnimationFrame(lnResizeRaf);
+        lnResizeRaf = requestAnimationFrame(() => {
+          if (LN && !LN.done && LN.prob && !lnRaf) drawLineSVG();
+        });
+      });
+    }
+    renderLineProblem();
+  }
+
+  function renderLineProblem() {
+    if (!LN || LN.done) return;
+    if (LN.idx >= LINE_TOTAL) return finishLine();
+    const prob = makeLineProblem(LN.grade, LN.lastKey);
+    LN.prob = prob;
+    LN.lastKey = prob.key;
+    LN.locked = false;
+    LN.pickedIdx = null;
+    LN.graded = false;
+    LN.ok = false;
+    LN.round++;
+    const round = LN.round;
+
+    const pr = $("#ln-prog"), sc = $("#ln-score");
+    if (pr) pr.textContent = `${LN.idx + 1} / ${LINE_TOTAL}`;
+    if (sc) sc.textContent = `점수 ${LN.score}`;
+
+    const stage = $("#ln-stage");
+    if (!stage) return;
+    stage.innerHTML = `
+      <section class="ln-card">
+        <div class="ln-prompt">
+          <span>이 수로 점프해요:</span>
+          <span class="ln-target">${prob.targetHTML}</span>
+        </div>
+        <p class="ln-hint">수직선에서 알맞은 눈금을 눌러 주세요!</p>
+        <div class="ln-board" id="ln-board" role="application" aria-label="수직선 눈금 고르기"></div>
+        <div class="ln-fb" id="ln-fb" role="status" aria-live="polite"></div>
+      </section>`;
+
+    drawLineSVG();
+    const board = $("#ln-board");
+    if (!board) return;
+    board.addEventListener("pointerdown", e => {
+      if (!LN || LN.done || LN.locked || LN.round !== round || !LN.geo) return;
+      const svg = $("#ln-svg");
+      if (!svg) return;
+      e.preventDefault();
+      const geo = LN.geo;
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      const svgX = ((e.clientX - rect.left) / rect.width) * geo.vw;
+      const idx = Math.max(0, Math.min(prob.steps, Math.round(((svgX - geo.X0) / geo.W) * prob.steps)));
+      LN.locked = true;
+      LN.pickedIdx = idx;
+      board.classList.add("locked");
+
+      const xEnd = geo.tickX(idx);
+      const frog = $("#ln-frog"), marks = $("#ln-marks");
+      const arc = Math.max(40, Math.min(76, Math.abs(xEnd - geo.X0) * 0.24));
+      if (marks && idx > 0) {
+        const xm = +((geo.X0 + xEnd) / 2).toFixed(1);
+        const yc = +(geo.frogY - arc * 2).toFixed(1);
+        marks.innerHTML = `<path d="M${geo.X0},${geo.frogY} Q${xm},${yc} ${xEnd},${geo.frogY}" fill="none" stroke="#34A853" stroke-width="3" stroke-dasharray="6 6" opacity="0.72"/>`;
+      }
+
+      const t0 = performance.now(), dur = 420;
+      const step = now => {
+        if (!LN || LN.done || LN.round !== round) return;
+        const t = Math.min(1, (now - t0) / dur);
+        const cx = +(geo.X0 + (xEnd - geo.X0) * t).toFixed(2);
+        const cy = +(geo.frogY - 4 * arc * t * (1 - t)).toFixed(2);
+        if (frog) frog.setAttribute("transform", `translate(${cx}, ${cy})`);
+        if (t < 1) {
+          lnRaf = requestAnimationFrame(step);
+        } else {
+          lnRaf = null;
+          gradeLineJump(idx, round, geo);
+        }
+      };
+      lnRaf = requestAnimationFrame(step);
+    });
+  }
+
+  function gradeLineJump(idx, round, geo) {
+    if (!LN || LN.done || LN.round !== round) return;
+    const prob = LN.prob;
+    const pickedVal = prob.min + (prob.max - prob.min) * (idx / prob.steps);
+    const ok = Math.abs(pickedVal - prob.targetVal) < 1e-9;
+    LN.graded = true;
+    LN.ok = ok;
+    const marks = $("#ln-marks"), fb = $("#ln-fb");
+
+    if (ok) {
+      LN.score++;
+      S.days[today()] = (S.days[today()] || 0) + 1;
+      save(true);
+      beep(true);
+      const sc = $("#ln-score");
+      if (sc) sc.textContent = `점수 ${LN.score}`;
+      if (marks) marks.innerHTML = lineResultMarksSVG(prob, geo, idx, true);
+      if (fb) {
+        fb.className = "ln-fb good";
+        fb.innerHTML = `<div class="ln-fb-row">🎉 맞았어요!</div>`;
+      }
+    } else {
+      beep(false);
+      if (marks) marks.innerHTML = lineResultMarksSVG(prob, geo, idx, false);
+      if (fb) {
+        fb.className = "ln-fb bad";
+        fb.innerHTML =
+          `<div class="ln-fb-row">초록 깃발이 정답 자리예요.</div>` +
+          `<div class="ln-fb-row ln-fb-sub"><span>누른 눈금:</span> <b>${prob.tickHTML(idx)}</b> <span class="ln-fb-sep">·</span> <span>정답:</span> <b class="ln-fb-ans">${prob.targetHTML}</b></div>`;
+      }
+    }
+
+    lnTimer = setTimeout(() => {
+      if (!LN || LN.done || LN.round !== round) return;
+      LN.idx++;
+      if (LN.idx >= LINE_TOTAL) finishLine();
+      else renderLineProblem();
+    }, 1500);
+  }
+
+  function finishLine() {
+    if (!LN || LN.done) return;
+    stopTimers();
+    LN.done = true;
+    const g = LN.grade, score = LN.score, key = "g" + g;
+    if (!S.games || typeof S.games !== "object") S.games = {};
+    if (!S.games.line || typeof S.games.line !== "object") S.games.line = {};
+    const prevBest = S.games.line[key] || 0;
+    const isNewBest = score > prevBest;
+    if (isNewBest) {
+      S.games.line[key] = score;
+      save(true);
+    }
+    const best = S.games.line[key] || 0;
+    const msg = score === LINE_TOTAL
+      ? "10문제를 모두 맞혔어요! 수직선 박사예요!"
+      : isNewBest && score > 0
+        ? "최고 기록을 새로 세웠어요! 정말 멋져요!"
+        : score > 0
+          ? "잘했어요! 한 번 더 도전하면 더 높은 점수를 받을 수 있어요."
+          : "괜찮아요! 눈금 하나가 얼마인지 차근차근 세어 보고 다시 도전해 봐요.";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/line">← 학년 고르기</a></nav>
+      <section class="result">
+        <p class="rname">🐸 수직선 점프 · ${g}학년</p>
+        <div class="bigscore">${score}점</div>
+        ${isNewBest && score > 0 ? `<div class="newbest">🎉 새 최고 기록!</div>` : ""}
+        <h1>최고 기록 ${best}점</h1>
+        <p>${LINE_TOTAL}문제 중 ${score}문제를 맞혔어요.</p>
+        <p>${msg}</p>
+        <div class="row">
+          <button type="button" class="btn fill" data-lnagain>다시 하기</button>
+          <a class="btn line" href="#/game/line">다른 학년 고르기</a>
+          <a class="btn line" href="#/games">수학 게임 목록</a>
+        </div>
+      </section>`;
+    app.querySelector("[data-lnagain]").addEventListener("click", () => startLine(g));
+    if (score === LINE_TOTAL || (isNewBest && score > 0)) confetti();
   }
 
   /* ---------- 학습지 만들기 ---------- */
