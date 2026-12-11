@@ -41,7 +41,7 @@
         const gloc = S.games[gk] && typeof S.games[gk] === "object" ? S.games[gk] : (S.games[gk] = {});
         for (const [id, val] of Object.entries(grem)) {
           if (typeof val !== "number" || !Number.isFinite(val)) continue;
-          if (gk === "match") {
+          if (gk === "match" || gk === "bingo") {
             if (val > 0) gloc[id] = gloc[id] > 0 ? Math.min(gloc[id], val) : val;
           } else {
             gloc[id] = Math.max(gloc[id] || 0, val);
@@ -74,6 +74,11 @@
   const maxBalloonBest = () => Math.max(0, ...Object.values((S.games && S.games.balloon) || {}).map(v => +v || 0));
   const lineBest = g => (S.games.line && S.games.line["g" + g]) || 0;
   const maxLineBest = () => Math.max(0, ...Object.values((S.games && S.games.line) || {}).map(v => +v || 0));
+  const bingoBest = id => (S.games.bingo && S.games.bingo[id]) || 0;
+  const minBingoBest = () => {
+    const vals = Object.values((S.games && S.games.bingo) || {}).map(v => +v || 0).filter(v => v > 0);
+    return vals.length ? Math.min(...vals) : 0;
+  };
   window.SUHAK_STORE = { get: () => S, merge, onSave: f => listeners.push(f) };
 
   function renderStats() {
@@ -164,8 +169,9 @@
   let B = null; // 지금 하고 있는 정답 풍선 터뜨리기
   let TM = null; // 지금 하고 있는 두 팀 대결
   let LN = null; // 지금 하고 있는 수직선 점프
-  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null;
-  let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10; // 게임에서 고른 학년·목표 점수
+  let BG = null; // 지금 하고 있는 수 빙고
+  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null;
+  let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10, bgGrade = 0; // 게임에서 고른 학년·목표 점수
 
   function stopTimers() {
     clearTimeout(pTimer); pTimer = null;
@@ -177,6 +183,10 @@
     clearTimeout(tmCdTimer); tmCdTimer = null;
     clearTimeout(lnTimer); lnTimer = null;
     if (lnRaf) { cancelAnimationFrame(lnRaf); lnRaf = null; }
+    clearInterval(bgTick); bgTick = null;
+    clearTimeout(bgWinTimer); bgWinTimer = null;
+    clearTimeout(bgMsgTimer); bgMsgTimer = null;
+    clearTimeout(bgShoutTimer); bgShoutTimer = null;
     if (TM && TM.teams) {
       TM.teams.forEach(t => {
         clearTimeout(t.lockTimer); t.lockTimer = null;
@@ -206,6 +216,7 @@
     B = null;
     TM = null;
     LN = null;
+    BG = null;
     if (h === "#/daily") { setTab("daily"); return dailyPage(); }
     if ((m = h.match(/^#\/daily\/s\/([^/]+?)(\/v)?$/))) { setTab("daily"); return dailySheetPage(decodeURIComponent(m[1]), !!m[2]); }
     if ((m = h.match(/^#\/daily\/a\/([^/]+)$/))) { setTab("daily"); return dailyAnswerPage(decodeURIComponent(m[1])); }
@@ -220,9 +231,14 @@
     if ((m = h.match(/^#\/game\/team\/([\w-]+)$/)) && SKILLS[m[1]] && isBalloonSkill(m[1])) { setTab("games"); return startTeam(m[1]); }
     if (h === "#/game/line") { setTab("games"); return linePickerPage(); }
     if ((m = h.match(/^#\/game\/line\/([1-6])$/))) { setTab("games"); return startLine(+m[1]); }
+    if (h === "#/game/bingo") { setTab("games"); return bingoPickerPage(); }
+    if ((m = h.match(/^#\/game\/bingo\/([\w-]+)$/)) && SKILLS[m[1]] && isBingoSkill(m[1])) { setTab("games"); return startBingo(m[1]); }
     if (h === "#/sheet") { setTab("sheet"); return sheetPage(); }
     if (h === "#/notes") { setTab("notes"); return notesPage(); }
     if ((m = h.match(/^#\/note\/([\w-]+)$/)) && SKILLS[m[1]] && NOTES[m[1]]) { setTab("notes"); return noteDetailPage(m[1]); }
+    if (h === "#/tools") { setTab("tools"); return window.SUHAK_TOOLS.list(app); }
+    if (h === "#/tools/blocks") { setTab("tools"); return window.SUHAK_TOOLS.blocks(app); }
+    if (h === "#/tools/frac") { setTab("tools"); return window.SUHAK_TOOLS.frac(app); }
     if ((m = h.match(/^#\/g\/([1-6])$/))) { setTab("practice"); return gradePage(+m[1]); }
     if ((m = h.match(/^#\/p\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on) { setTab("practice"); return startPractice(m[1]); }
     setTab("practice");
@@ -389,7 +405,7 @@
   /* ---------- 수학 게임 목록 ---------- */
   function gamesPage() {
     document.title = "수학 게임 · 1you 수학교실";
-    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest();
+    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest(), bgBest = minBingoBest();
     app.innerHTML = `
       <section class="hero">
         <h1>수학 게임</h1>
@@ -434,6 +450,14 @@
             <b>수직선 점프</b>
             <small>개구리를 수직선의 알맞은 자리로 점프시켜요</small>
             <span class="gcard-tag">${lBest > 0 ? `내 최고 기록 ${lBest}점` : "바로 도전하기 →"}</span>
+          </span>
+        </a>
+        <a class="gcard yellow" href="#/game/bingo">
+          <span class="gcard-ico" aria-hidden="true">🎯</span>
+          <span class="gcard-body">
+            <b>수 빙고</b>
+            <small>문제의 답을 빙고판에서 찾아 가로·세로·대각선 줄을 완성해요</small>
+            <span class="gcard-tag">${bgBest > 0 ? `내 최고 기록 ${bgBest}초` : "바로 도전하기 →"}</span>
           </span>
         </a>
       </div>
@@ -2069,6 +2093,352 @@
       </section>`;
     app.querySelector("[data-lnagain]").addEventListener("click", () => startLine(g));
     if (score === LINE_TOTAL || (isNewBest && score > 0)) confetti();
+  }
+
+  /* ---------- 수 빙고 ---------- */
+  const bingoSupport = {};
+  function isBingoSkill(id) {
+    if (id in bingoSupport) return bingoSupport[id];
+    if (!SKILLS[id] || !SKILLS[id].on || !G[id]) return (bingoSupport[id] = false);
+    const seen = new Set();
+    for (let i = 0; i < 220; i++) {
+      const p = G[id]();
+      if (p && p.type === "num" && Number.isFinite(p.ans)) {
+        seen.add(p.ans);
+        if (seen.size >= 9) return (bingoSupport[id] = true);
+      }
+    }
+    return (bingoSupport[id] = false);
+  }
+
+  function bingoPickerPage(g) {
+    document.title = "수 빙고 · 1you 수학교실";
+    bgGrade = g || bgGrade || S.grade || 1;
+    const on = gradeSkills(bgGrade).filter(s => isBingoSkill(s.id));
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero">
+        <h1>🎯 수 빙고</h1>
+        <p>학년과 배울 내용을 고르면 빙고판이 열려요. 문제의 답을 찾아 가로·세로·대각선 빙고를 완성해 보세요!</p>
+      </section>
+      <div class="gpicks" role="tablist" aria-label="학년 고르기">
+        ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === bgGrade ? " on" : ""}" data-bggrade="${n}" role="tab" aria-selected="${n === bgGrade}">${n}학년</button>`).join("")}
+      </div>
+      ${AREAS.map(a => {
+        const list = on.filter(s => s.area === a.id);
+        if (!list.length) return "";
+        return `<section class="area c-${a.color}">
+          <h2>${a.name}</h2>
+          <div class="skills">
+            ${list.map(s => {
+              const best = bingoBest(s.id);
+              return `<a class="skill tskill" href="#/game/bingo/${s.id}">
+                <span class="sname">${s.name}</span>
+                <span class="smeta">${best > 0 ? `🏆 최고 ${best}초` : "빙고 시작 →"}</span>
+              </a>`;
+            }).join("")}
+          </div>
+        </section>`;
+      }).join("")}`;
+    app.querySelectorAll("[data-bggrade]").forEach(b => b.addEventListener("click", () => bingoPickerPage(+b.dataset.bggrade)));
+  }
+
+  function makeBingoBoard(skId) {
+    const byAns = new Map();
+    for (let tries = 0; tries < 450 && byAns.size < 16; tries++) {
+      const p = G[skId]();
+      if (!p || p.type !== "num" || !Number.isFinite(p.ans)) continue;
+      if (!byAns.has(p.ans)) byAns.set(p.ans, p);
+    }
+    const all = [...byAns.values()];
+    const size = all.length >= 16 ? 4 : 3;
+    const goal = size === 4 ? 3 : 2;
+    const picked = all.slice(0, size * size);
+    const cells = shuffleArr(picked).map(p => ({ ans: p.ans, marked: false }));
+    const queue = shuffleArr(picked);
+    return { size, goal, cells, queue };
+  }
+
+  function bingoLines(size, cells) {
+    const lines = [];
+    for (let r = 0; r < size; r++) {
+      const idxs = [];
+      for (let c = 0; c < size; c++) idxs.push(r * size + c);
+      if (idxs.every(i => cells[i].marked)) lines.push({ kind: "r", idx: r, idxs });
+    }
+    for (let c = 0; c < size; c++) {
+      const idxs = [];
+      for (let r = 0; r < size; r++) idxs.push(r * size + c);
+      if (idxs.every(i => cells[i].marked)) lines.push({ kind: "c", idx: c, idxs });
+    }
+    const d1 = [], d2 = [];
+    for (let i = 0; i < size; i++) {
+      d1.push(i * size + i);
+      d2.push(i * size + (size - 1 - i));
+    }
+    if (d1.every(i => cells[i].marked)) lines.push({ kind: "d1", idx: 0, idxs: d1 });
+    if (d2.every(i => cells[i].marked)) lines.push({ kind: "d2", idx: 1, idxs: d2 });
+    return lines;
+  }
+
+  function bingoLinesSVG(size, lines) {
+    const S1 = size * 100;
+    return lines.map(ln => {
+      let x1, y1, x2, y2;
+      if (ln.kind === "r") { x1 = 22; y1 = ln.idx * 100 + 50; x2 = S1 - 22; y2 = y1; }
+      else if (ln.kind === "c") { x1 = ln.idx * 100 + 50; y1 = 22; x2 = x1; y2 = S1 - 22; }
+      else if (ln.kind === "d1") { x1 = 26; y1 = 26; x2 = S1 - 26; y2 = S1 - 26; }
+      else { x1 = S1 - 26; y1 = 26; x2 = 26; y2 = S1 - 26; }
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,.78)" stroke-width="18" stroke-linecap="round"/>` +
+        `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1E8E3E" stroke-width="10" stroke-linecap="round"/>`;
+    }).join("");
+  }
+
+  function startBingo(id) {
+    stopTimers();
+    const sk = SKILLS[id];
+    bgGrade = sk.grade;
+    document.title = `수 빙고 · ${sk.name} · 1you 수학교실`;
+    const board = makeBingoBoard(id);
+    BG = {
+      sk,
+      size: board.size,
+      goal: board.goal,
+      cells: board.cells,
+      queue: board.queue,
+      qIdx: 0,
+      solved: 0,
+      misses: 0,
+      lines: [],
+      wrongs: [],
+      wrongSet: new Set(),
+      startAt: Date.now(),
+      locked: false,
+      done: false
+    };
+
+    const fmtCell = n => n.toLocaleString("ko-KR");
+    const cellCls = n => {
+      const len = fmtCell(n).length;
+      return len >= 9 ? " xs" : len >= 6 ? " sm" : "";
+    };
+
+    app.innerHTML = `
+      <div class="bg-stage" id="bg-stage">
+        <div class="bg-top">
+          <div class="bg-top-left">
+            <nav class="crumb"><a href="#/game/bingo" data-bgback>← 배울 내용 고르기</a></nav>
+            <span class="bg-title">🎯 ${sk.grade}학년 · ${sk.name}</span>
+          </div>
+          <div class="bg-chips">
+            <span class="tchip score" id="bg-lines-chip">빙고 0 / ${BG.goal}</span>
+            <span class="tchip" id="bg-time">⏱ 0초</span>
+            <span class="tchip" id="bg-miss">틀림 0</span>
+          </div>
+        </div>
+        <section class="bg-qcard" id="bg-qcard">
+          <div class="bg-q" id="bg-q"></div>
+          <div class="bg-msg" id="bg-msg" role="status" aria-live="polite"></div>
+        </section>
+        <div class="bg-board-wrap">
+          <div class="bg-board" id="bg-board" style="--n:${BG.size}">
+            <div class="bg-grid" id="bg-grid">
+              ${BG.cells.map((c, i) => `<button type="button" class="bg-cell${cellCls(c.ans)}" data-bgcell="${i}">${fmtCell(c.ans)}</button>`).join("")}
+            </div>
+            <svg class="bg-lines" id="bg-svg" viewBox="0 0 ${BG.size * 100} ${BG.size * 100}" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="bg-shout" id="bg-shout" hidden>🎉 빙고!</div>
+          </div>
+        </div>
+      </div>`;
+
+    app.querySelector("[data-bgback]").addEventListener("click", e => {
+      e.preventDefault();
+      stopTimers();
+      BG = null;
+      if (location.hash !== "#/game/bingo") location.hash = "#/game/bingo";
+      else bingoPickerPage(sk.grade);
+    });
+
+    $("#bg-grid").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-bgcell]");
+      if (!btn || !BG || BG.done || BG.locked) return;
+      handleBingoTap(+btn.dataset.bgcell, btn);
+    });
+
+    const syncBgTop = () => {
+      const st = $("#bg-stage");
+      if (!st) return;
+      const topEl = document.querySelector(".top");
+      const h = topEl ? Math.ceil(topEl.getBoundingClientRect().height) : 60;
+      st.style.setProperty("--bg-top-h", `${h}px`);
+    };
+    syncBgTop();
+    if (!window._bgResizeBound) {
+      window._bgResizeBound = true;
+      window.addEventListener("resize", () => {
+        const st = $("#bg-stage");
+        if (!st) return;
+        const topEl = document.querySelector(".top");
+        const h = topEl ? Math.ceil(topEl.getBoundingClientRect().height) : 60;
+        st.style.setProperty("--bg-top-h", `${h}px`);
+      });
+    }
+
+    renderBingoQuestion();
+    bgTick = setInterval(() => {
+      if (!BG || BG.done) return;
+      const tEl = $("#bg-time");
+      if (tEl) tEl.textContent = `⏱ ${Math.floor((Date.now() - BG.startAt) / 1000)}초`;
+    }, 250);
+
+    setTimeout(() => {
+      if (!BG || BG.done) return;
+      syncBgTop();
+      const st = $("#bg-stage");
+      if (st) st.scrollIntoView({ behavior: "auto", block: "start" });
+    }, 80);
+  }
+
+  function renderBingoQuestion() {
+    if (!BG || BG.done) return;
+    const p = BG.queue[BG.qIdx];
+    const qEl = $("#bg-q");
+    if (qEl && p) qEl.innerHTML = p.q;
+  }
+
+  function setBingoMsg(text, cls) {
+    const el = $("#bg-msg");
+    if (!el) return;
+    el.className = `bg-msg${cls ? " " + cls : ""}`;
+    el.textContent = text;
+    clearTimeout(bgMsgTimer);
+    if (text) {
+      bgMsgTimer = setTimeout(() => {
+        if (!BG || BG.done) return;
+        const cur = $("#bg-msg");
+        if (cur && cur.textContent === text) { cur.textContent = ""; cur.className = "bg-msg"; }
+      }, 1100);
+    }
+  }
+
+  function handleBingoTap(idx, btn) {
+    const cell = BG.cells[idx];
+    const cur = BG.queue[BG.qIdx];
+    if (!cell || !cur || cell.marked) return;
+
+    if (cell.ans === cur.ans) {
+      cell.marked = true;
+      btn.classList.add("on");
+      btn.disabled = true;
+      BG.solved++;
+      S.days[today()] = (S.days[today()] || 0) + 1;
+      save(true);
+      beep(true);
+
+      const prevCount = BG.lines.length;
+      BG.lines = bingoLines(BG.size, BG.cells);
+      const svg = $("#bg-svg");
+      if (svg) svg.innerHTML = bingoLinesSVG(BG.size, BG.lines);
+
+      const inLine = new Set(BG.lines.flatMap(l => l.idxs));
+      app.querySelectorAll("button[data-bgcell]").forEach(b => {
+        b.classList.toggle("in-bingo", inLine.has(+b.dataset.bgcell));
+      });
+
+      const lc = $("#bg-lines-chip");
+      if (lc) lc.textContent = `빙고 ${BG.lines.length} / ${BG.goal}`;
+
+      if (BG.lines.length > prevCount) {
+        setBingoMsg(`🎉 빙고! (${BG.lines.length}줄 완성)`, "bingo");
+        const sh = $("#bg-shout");
+        if (sh) {
+          sh.textContent = `🎉 ${BG.lines.length}빙고!`;
+          sh.hidden = false;
+          sh.classList.remove("pop");
+          void sh.offsetWidth;
+          sh.classList.add("pop");
+          clearTimeout(bgShoutTimer);
+          bgShoutTimer = setTimeout(() => { if (sh) sh.hidden = true; }, 800);
+        }
+      } else {
+        setBingoMsg("정답이에요!", "ok");
+      }
+
+      BG.qIdx++;
+      if (BG.lines.length >= BG.goal || BG.qIdx >= BG.queue.length) {
+        BG.locked = true;
+        clearInterval(bgTick); bgTick = null;
+        const finalSec = Math.max(1, Math.round((Date.now() - BG.startAt) / 1000));
+        bgWinTimer = setTimeout(() => finishBingo(finalSec), 680);
+      } else {
+        renderBingoQuestion();
+      }
+    } else {
+      BG.misses++;
+      beep(false);
+      const mEl = $("#bg-miss");
+      if (mEl) mEl.textContent = `틀림 ${BG.misses}`;
+      if (!BG.wrongSet.has(cur.ans)) {
+        BG.wrongSet.add(cur.ans);
+        BG.wrongs.push({ q: cur.q, ans: answerHTML(cur), why: cur.why });
+      }
+      btn.classList.remove("shake");
+      void btn.offsetWidth;
+      btn.classList.add("shake");
+      setBingoMsg("다시 찾아봐요!", "ng");
+    }
+  }
+
+  function finishBingo(sec) {
+    if (!BG || BG.done) return;
+    stopTimers();
+    BG.done = true;
+    const sk = BG.sk, solved = BG.solved, misses = BG.misses, lines = BG.lines.length, wrongs = BG.wrongs;
+    if (!S.games || typeof S.games !== "object") S.games = {};
+    if (!S.games.bingo || typeof S.games.bingo !== "object") S.games.bingo = {};
+    const prev = S.games.bingo[sk.id] || 0;
+    const isNewBest = !prev || sec < prev;
+    if (isNewBest) {
+      S.games.bingo[sk.id] = sec;
+      save(true);
+    }
+    const best = S.games.bingo[sk.id] || sec;
+    const msg = misses === 0
+      ? "한 번도 틀리지 않고 빙고를 완성했어요! 대단해요!"
+      : isNewBest
+        ? "가장 빠른 기록을 새로 세웠어요! 정말 멋져요!"
+        : "잘했어요! 다시 도전해서 기록을 줄여 보세요.";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/bingo">← 배울 내용 고르기</a></nav>
+      <section class="result">
+        <p class="rname">🎯 수 빙고 · ${sk.grade}학년 ${sk.name}</p>
+        <div class="bigscore">${sec}초</div>
+        ${isNewBest ? `<div class="newbest">🎉 새 최고 기록!</div>` : ""}
+        <h1>${lines}빙고 완성! (최고 ${best}초)</h1>
+        <div class="bg-res-stats">
+          <span>푼 문제 <b>${solved}문제</b></span>
+          <span>걸린 시간 <b>${sec}초</b></span>
+          <span>틀린 수 <b>${misses}번</b></span>
+        </div>
+        <p>${msg}</p>
+        ${wrongs.length ? `
+          <div class="bl-wrongs">
+            <h2>틀렸던 문제 (${wrongs.length}개)</h2>
+            ${wrongs.map(w => `
+              <article class="bl-witem">
+                <div class="bl-wq">${w.q}</div>
+                <div class="bl-wans">정답: ${w.ans}</div>
+                <p class="bl-wwhy">${w.why}</p>
+              </article>`).join("")}
+          </div>` : ""}
+        <div class="row">
+          <button type="button" class="btn fill" data-bgagain>다시 하기</button>
+          <a class="btn line" href="#/game/bingo">다른 내용 고르기</a>
+          <a class="btn line" href="#/games">수학 게임 목록</a>
+        </div>
+      </section>`;
+    app.querySelector("[data-bgagain]").addEventListener("click", () => startBingo(sk.id));
+    confetti();
   }
 
   /* ---------- 학습지 만들기 ---------- */

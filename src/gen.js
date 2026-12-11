@@ -355,6 +355,39 @@
       if (m === 2) return num(eq(`0 × ${n} = ${B}`), 0, `0에 어떤 수를 곱해도 0이에요.`);
       return num(eq(`${n} × 0 = ${B}`), 0, `어떤 수에 0을 곱하면 0이에요.`);
     },
+    "g2-length"() {
+      const m = R(0, 3);
+      if (m === 0) {
+        const mt = R(1, 9), cm = R(0, 99), ans = mt * 100 + cm;
+        if (cm === 0) return num(eq(`${mt} m = ${B} cm`), ans, `1 m = 100 cm이므로 ${mt} m = ${ans} cm예요.`);
+        return num(eq(`${mt} m ${cm} cm = ${B} cm`), ans, `1 m = 100 cm이므로 ${mt} m는 ${mt * 100} cm예요. ${mt * 100} + ${cm} = ${ans} cm예요.`);
+      }
+      if (m === 1) {
+        const mt = R(1, 9), cm = R(1, 99), tot = mt * 100 + cm;
+        if (Math.random() < 0.5) {
+          return num(eq(`${tot} cm = ${mt} m ${B} cm`), cm, `100 cm = 1 m이므로 ${tot} cm에서 ${mt * 100} cm는 ${mt} m이고, 남은 길이는 ${cm} cm예요.`);
+        }
+        return num(eq(`${tot} cm = ${B} m ${cm} cm`), mt, `100 cm = 1 m이므로 ${mt * 100} cm는 ${mt} m예요. 그래서 ${tot} cm = ${mt} m ${cm} cm예요.`);
+      }
+      if (m === 2) {
+        const m1 = R(1, 4), m2 = R(1, 4);
+        const carry = Math.random() < 0.5;
+        const c1 = carry ? R(20, 95) : R(5, 85);
+        const c2 = carry ? R(100 - c1, 95) : R(5, 95 - c1);
+        const t1 = m1 * 100 + c1, t2 = m2 * 100 + c2, ans = t1 + t2;
+        const why = carry
+          ? `${m1} m ${c1} cm = ${t1} cm, ${m2} m ${c2} cm = ${t2} cm이므로 더하면 ${ans} cm예요. (${c1} + ${c2} = ${c1 + c2} cm에서 100 cm를 1 m로 받아올려요.)`
+          : `${m1} m ${c1} cm = ${t1} cm, ${m2} m ${c2} cm = ${t2} cm예요. 두 길이를 더하면 ${t1} + ${t2} = ${ans} cm예요.`;
+        return num(eq(`${m1} m ${c1} cm + ${m2} m ${c2} cm = ${B} cm`), ans, why);
+      }
+      const m1 = R(2, 9), m2 = R(1, m1 - 1);
+      const borrow = Math.random() < 0.5;
+      let c1, c2;
+      if (borrow) { c1 = R(5, 85); c2 = R(c1 + 5, 95); }
+      else { c2 = R(5, 85); c1 = R(c2, 95); }
+      const t1 = m1 * 100 + c1, t2 = m2 * 100 + c2, ans = t1 - t2;
+      return num(eq(`${m1} m ${c1} cm − ${m2} m ${c2} cm = ${B} cm`), ans, `${m1} m ${c1} cm = ${t1} cm, ${m2} m ${c2} cm = ${t2} cm예요. ${t1} − ${t2} = ${ans} cm예요.`);
+    },
     "g2-clock"() {
       const h = R(1, 12), k = R(1, 11), m = k * 5;
       const nextH = (h % 12) + 1;
@@ -402,6 +435,105 @@
     "g3-d21"() {
       let a, b, q, r; do { b = R(2, 9); q = R(3, 30); r = R(0, b - 1); a = b * q + r; } while (a < 10 || a > 99);
       return { q: `${eq(`${a} ÷ ${b}`)}몫과 나머지를 구해요.`, type: "qr", ans: [q, r], why: `${b} × ${q} = ${b * q}, ${a} − ${b * q} = ${r}. 몫 ${q}, 나머지 ${r}` };
+    },
+    "g3-frac"() {
+      if (Math.random() < 0.6) {
+        const d = R(2, 8), n = R(1, d - 1);
+        const col = pick(["#6FA8F8", "#59C173", "#FFD15C", "#F27B72"]);
+        let svg;
+        if (Math.random() < 0.5) {
+          const cw = 200 / d;
+          let cells = "";
+          for (let i = 0; i < d; i++) {
+            const x0 = +(10 + i * cw).toFixed(2), w = +(10 + (i + 1) * cw - x0).toFixed(2);
+            cells += `<rect x="${x0}" y="12" width="${w}" height="48" fill="${i < n ? col : "#fff"}" stroke="#1B2433" stroke-width="2.2"/>`;
+          }
+          svg = `<svg viewBox="0 0 220 72" width="220" height="72" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="똑같이 나눈 막대 그림">${cells}<rect x="10" y="12" width="200" height="48" fill="none" stroke="#1B2433" stroke-width="2.6"/></svg>`;
+        } else {
+          const r = 76;
+          let slices = "";
+          for (let i = 0; i < d; i++) {
+            const a0 = (-90 + (360 * i) / d) * Math.PI / 180;
+            const a1 = (-90 + (360 * (i + 1)) / d) * Math.PI / 180;
+            const x0 = +(90 + r * Math.cos(a0)).toFixed(2), y0 = +(90 + r * Math.sin(a0)).toFixed(2);
+            const x1 = +(90 + r * Math.cos(a1)).toFixed(2), y1 = +(90 + r * Math.sin(a1)).toFixed(2);
+            slices += `<path d="M 90 90 L ${x0} ${y0} A ${r} ${r} 0 0 1 ${x1} ${y1} Z" fill="${i < n ? col : "#fff"}" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>`;
+          }
+          svg = `<svg viewBox="0 0 180 180" width="180" height="180" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="똑같이 나눈 원 그림">${slices}<circle cx="90" cy="90" r="${r}" fill="none" stroke="#1B2433" stroke-width="2.8"/></svg>`;
+        }
+        return { q: `${svg}색칠한 부분은 전체의 얼마인지 분수로 나타내세요.`, type: "frac", ans: [n, d], noReduce: true, why: `전체를 똑같이 ${d}칸으로 나눈 것 중 ${n}칸을 색칠했으므로 ${j(F(n, d), "이에요")}.` };
+      }
+      if (Math.random() < 0.5) {
+        const d = R(3, 9), a = R(1, d - 1);
+        let b; do { b = R(1, d - 1); } while (b === a);
+        const [n1, n2] = shuffle([a, b]);
+        const big = Math.max(n1, n2), small = Math.min(n1, n2);
+        return {
+          q: `두 분수 중 더 큰 분수는?${eq(`${F(n1, d)} , &nbsp; ${F(n2, d)}`)}`,
+          type: "choice",
+          ans: `${d}분의 ${big}`,
+          choices: [`${d}분의 ${n1}`, `${d}분의 ${n2}`],
+          why: `분모가 ${j(d, "으로")} 같을 때는 분자가 큰 분수가 더 커요. ${big} > ${small}이므로 ${j(F(big, d), "이가")} 더 커요.`
+        };
+      }
+      const d1 = R(2, 9);
+      let d2; do { d2 = R(2, 9); } while (d2 === d1);
+      const [da, db] = shuffle([d1, d2]);
+      const smallD = Math.min(da, db), bigD = Math.max(da, db);
+      return {
+        q: `두 분수 중 더 큰 분수는?${eq(`${F(1, da)} , &nbsp; ${F(1, db)}`)}`,
+        type: "choice",
+        ans: `${smallD}분의 1`,
+        choices: [`${da}분의 1`, `${db}분의 1`],
+        why: `단위분수는 분모가 작을수록 한 조각이 더 커요. ${smallD} < ${bigD}이므로 ${j(F(1, smallD), "이가")} 더 커요.`
+      };
+    },
+    "g3-dec"() {
+      const m = R(0, 4);
+      if (m === 0) {
+        const k = pick([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+        const val = k / 10;
+        const why = k < 10
+          ? `0.1이 ${k}개면 ${j(dec(val), "이에요")}.`
+          : `0.1이 10개면 1이고, ${k - 10}개 더 있으면 ${j(dec(val), "이에요")}.`;
+        return { q: `0.1이 ${k}개면 ${B}`, type: "dec", ans: val, why };
+      }
+      if (m === 1) {
+        const k = pick([2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25]);
+        const val = dec(k / 10);
+        const why = k < 10
+          ? `${j(val, "은는")} 0.1이 ${k}개인 수예요.`
+          : `1은 0.1이 10개이므로 ${j(val, "은는")} 0.1이 ${k}개예요.`;
+        return num(`${j(val, "은는")} 0.1이 ${B}개예요.`, k, why);
+      }
+      if (m === 2) {
+        if (Math.random() < 0.65) {
+          const mm = R(1, 9);
+          return { q: eq(`${mm} mm = ${B} cm`), type: "dec", ans: mm / 10, why: `1 mm = 0.1 cm이므로 ${mm} mm는 0.1 cm가 ${mm}개인 ${dec(mm / 10)} cm예요.` };
+        }
+        const cm = R(1, 5), mm = R(1, 9), val = (cm * 10 + mm) / 10;
+        return { q: eq(`${cm} cm ${mm} mm = ${B} cm`), type: "dec", ans: val, why: `${mm} mm = ${dec(mm / 10)} cm이므로 ${cm} cm와 합치면 ${dec(val)} cm예요.` };
+      }
+      if (m === 4 && Math.random() < 0.5) {
+        return { q: `0.1을 10개 모으면 ${B}`, type: "dec", ans: 1, why: `0.1이 10개 모이면 1이 돼요.` };
+      }
+      const start = pick([0, 1]), end = start + 1, k = R(1, 9), val = (start * 10 + k) / 10;
+      let ticks = "";
+      for (let i = 0; i <= 10; i++) {
+        const x = +(18 + (184 * i) / 10).toFixed(1);
+        const dy = i === 0 || i === 10 ? 11 : i === 5 ? 8 : 5;
+        const sw = i === 0 || i === 10 ? 2.6 : i === 5 ? 2 : 1.6;
+        ticks += `<line x1="${x}" y1="${56 - dy}" x2="${x}" y2="${56 + dy}" stroke="#1B2433" stroke-width="${sw}" stroke-linecap="round"/>`;
+      }
+      const ax = +(18 + (184 * k) / 10).toFixed(1);
+      const svg = `<svg viewBox="0 0 220 96" width="220" height="96" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="소수 수직선 그림">` +
+        `<line x1="18" y1="56" x2="202" y2="56" stroke="#1B2433" stroke-width="2.8" stroke-linecap="round"/>${ticks}` +
+        `<text x="18" y="84" font-size="17" font-weight="800" fill="#1B2433" text-anchor="middle">${start}</text>` +
+        `<text x="202" y="84" font-size="17" font-weight="800" fill="#1B2433" text-anchor="middle">${end}</text>` +
+        `<line x1="${ax}" y1="12" x2="${ax}" y2="39" stroke="#EA4335" stroke-width="3.2" stroke-linecap="round"/>` +
+        `<polygon points="${ax},47 ${+(ax - 6).toFixed(1)},36 ${+(ax + 6).toFixed(1)},36" fill="#EA4335"/>` +
+        `<circle cx="${ax}" cy="56" r="4" fill="#EA4335"/></svg>`;
+      return { q: `${svg}화살표가 가리키는 수는 얼마일까요?`, type: "dec", ans: val, why: `${j(start, "과와")} ${end} 사이를 똑같이 10칸으로 나눈 것 중 ${start}에서 ${k}칸 갔으므로 ${j(dec(val), "이에요")}.` };
     },
 
     /* ---------- 4학년 ---------- */

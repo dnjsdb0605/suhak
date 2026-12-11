@@ -4,5 +4,6 @@ import "./curriculum.js";
 import "./notes.js";
 import "./gen.js";
 import "./drill.js";
+import "./tools.js";
 import "./app.js";
 import "./auth.js";
