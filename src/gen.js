@@ -424,6 +424,308 @@
       const why = `짧은바늘이 ${j(h, "과와")} ${nextH} 사이라 ${h}시, 긴바늘이 ${j(k, "을를")} 가리켜 5 × ${k} = ${m}분이에요.`;
       return { q: `${svg}몇 시 몇 분일까요?`, type: "choice", ans, choices: shuffle([...opts]), why };
     },
+    "g2-pattern"() {
+      const m = R(0, 3);
+      const tStyle = 'margin:10px auto;border-collapse:collapse;font-size:clamp(14px,4vw,18px);font-weight:800;max-width:100%;font-variant-numeric:tabular-nums';
+      const tdBase = 'min-width:clamp(38px,11vw,52px);padding:6px 5px;border:1.5px solid #CDD5E1;text-align:center';
+      if (m === 0) {
+        // 덧셈표 일부 (3x3 ~ 4x4)
+        const sz = pick([3, 4]);
+        const r0 = R(1, 12), c0 = R(1, 12);
+        const rows = Array.from({ length: sz }, (_, i) => r0 + i);
+        const cols = Array.from({ length: sz }, (_, i) => c0 + i);
+        const br = R(0, sz - 1), bc = R(0, sz - 1);
+        const ans = rows[br] + cols[bc];
+        const head = `<tr><th style="${tdBase};background:#D6E4FC;color:#1B2433;font-weight:900">+</th>` +
+          cols.map(c => `<th style="${tdBase};background:#E3EDFE;color:#1a56c4">${c}</th>`).join("") + `</tr>`;
+        const body = rows.map((rv, r) =>
+          `<tr><th style="${tdBase};background:#E3EDFE;color:#1a56c4">${rv}</th>` +
+          cols.map((cv, c) => r === br && c === bc
+            ? `<td style="${tdBase};background:#FFF4D6;color:#4285F4;font-weight:900">□</td>`
+            : `<td style="${tdBase};background:#fff">${rv + cv}</td>`
+          ).join("") + `</tr>`
+        ).join("");
+        const tbl = `<table style="${tStyle}" aria-label="덧셈표">${head}${body}</table>`;
+        return num(`덧셈표의 규칙을 찾아 □에 알맞은 수를 쓰세요.${tbl}`, ans, `가로 ${rows[br]} 줄과 세로 ${cols[bc]} 줄이 만나는 칸이에요. ${rows[br]} + ${cols[bc]} = ${j(ans, "이에요")}.`);
+      }
+      if (m === 1) {
+        // 곱셈표 (2~9단) 일부
+        const sz = pick([3, 4]);
+        const r0 = R(2, 10 - sz), c0 = R(2, 10 - sz);
+        const rows = Array.from({ length: sz }, (_, i) => r0 + i);
+        const cols = Array.from({ length: sz }, (_, i) => c0 + i);
+        const br = R(0, sz - 1), bc = R(0, sz - 1);
+        const ans = rows[br] * cols[bc];
+        const head = `<tr><th style="${tdBase};background:#C9EBD2;color:#1B2433;font-weight:900">×</th>` +
+          cols.map(c => `<th style="${tdBase};background:#E2F4E7;color:#1d7a3a">${c}</th>`).join("") + `</tr>`;
+        const body = rows.map((rv, r) =>
+          `<tr><th style="${tdBase};background:#E2F4E7;color:#1d7a3a">${rv}</th>` +
+          cols.map((cv, c) => r === br && c === bc
+            ? `<td style="${tdBase};background:#FFF4D6;color:#4285F4;font-weight:900">□</td>`
+            : `<td style="${tdBase};background:#fff">${rv * cv}</td>`
+          ).join("") + `</tr>`
+        ).join("");
+        const tbl = `<table style="${tStyle}" aria-label="곱셈표">${head}${body}</table>`;
+        return num(`곱셈표의 규칙을 찾아 □에 알맞은 수를 쓰세요.${tbl}`, ans, `가로 ${rows[br]} 줄과 세로 ${cols[bc]} 줄이 만나는 칸이에요. ${rows[br]} × ${cols[bc]} = ${j(ans, "이에요")}.`);
+      }
+      if (m === 2) {
+        // 일정하게 커지거나 작아지는 수 배열 (2~10씩)
+        const d = R(2, 10);
+        const dir = Math.random() < 0.55 ? 1 : -1;
+        const len = pick([5, 6]);
+        const start = dir === 1 ? R(1, 50) : R(1 + d * (len - 1), 99);
+        const seq = Array.from({ length: len }, (_, i) => start + dir * d * i);
+        const pos = R(2, len - 1);
+        const ans = seq[pos];
+        const disp = seq.map((n, i) => (i === pos ? B : n)).join(", ");
+        const why = dir === 1
+          ? `${d}씩 커지는 규칙이에요. ${seq[pos - 1]} + ${d} = ${j(ans, "이에요")}.`
+          : `${d}씩 작아지는 규칙이에요. ${seq[pos - 1]} − ${d} = ${j(ans, "이에요")}.`;
+        return num(`규칙을 찾아 □에 알맞은 수를 쓰세요.${eq(disp)}`, ans, why);
+      }
+      // 무늬 규칙 (색과 모양이 다른 도형 SVG 반복, 보기 3개 글로)
+      const cols = shuffle([
+        { label: "빨간", hex: "#EA4335" },
+        { label: "파란", hex: "#4285F4" },
+        { label: "초록", hex: "#34A853" },
+        { label: "노란", hex: "#FBBC04" }
+      ]).slice(0, 3);
+      const kinds = shuffle(["원", "세모", "네모"]);
+      const shapes = kinds.map((k, i) => ({ kind: k, hex: cols[i].hex, name: `${cols[i].label} ${k}` }));
+      const patKind = pick(["AB", "AAB", "ABB", "ABC"]);
+      const unit = patKind === "AB" ? [shapes[0], shapes[1]]
+        : patKind === "AAB" ? [shapes[0], shapes[0], shapes[1]]
+        : patKind === "ABB" ? [shapes[0], shapes[1], shapes[1]]
+        : [shapes[0], shapes[1], shapes[2]];
+      const len = patKind === "AB" ? 7 : 8;
+      const seq = Array.from({ length: len }, (_, i) => unit[i % unit.length]);
+      const pos = patKind === "AB" ? pick([4, 5, 6]) : pick([5, 6, 7]);
+      const ans = seq[pos].name;
+      const cellW = 40, padX = 10, vw = padX * 2 + cellW * len, vh = 56;
+      const drawItem = (item, cx, cy, isBlank) => {
+        if (isBlank) {
+          return `<rect x="${cx - 15}" y="${cy - 15}" width="30" height="30" rx="6" fill="#FFF4D6" stroke="#4285F4" stroke-width="2.2" stroke-dasharray="4 3"/>` +
+            `<text x="${cx}" y="${cy + 1}" font-size="18" font-weight="900" fill="#4285F4" text-anchor="middle" dominant-baseline="central">□</text>`;
+        }
+        if (item.kind === "원") {
+          return `<circle cx="${cx}" cy="${cy}" r="13.5" fill="${item.hex}" stroke="#1B2433" stroke-width="2"/>`;
+        }
+        if (item.kind === "네모") {
+          return `<rect x="${cx - 13}" y="${cy - 13}" width="26" height="26" rx="2.5" fill="${item.hex}" stroke="#1B2433" stroke-width="2"/>`;
+        }
+        const pts = `${cx},${cy - 14} ${cx - 14.5},${cy + 12} ${cx + 14.5},${cy + 12}`;
+        return `<polygon points="${pts}" fill="${item.hex}" stroke="#1B2433" stroke-width="2" stroke-linejoin="round"/>`;
+      };
+      const itemsSVG = seq.map((it, i) => drawItem(it, padX + cellW * i + cellW / 2, vh / 2, i === pos)).join("");
+      const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:8px auto 10px;max-width:100%;height:auto" role="img" aria-label="무늬 규칙 그림">` +
+        `<rect x="2" y="2" width="${vw - 4}" height="${vh - 4}" rx="12" fill="#F8FAFD" stroke="#D8E1EE" stroke-width="1.8"/>${itemsSVG}</svg>`;
+      return {
+        q: `${svg}규칙을 찾아 □ 자리에 알맞은 모양을 고르세요.`,
+        type: "choice",
+        ans,
+        choices: shuffle(shapes.map(s => s.name)),
+        why: `${unit.map(s => s.name).join(", ")} 순서로 반복돼요. 그래서 □ 자리에는 ${j(ans, "이가")} 와요.`
+      };
+    },
+    "g2-shape"() {
+      const m = R(0, 3);
+      const regPoly = (cx, cy, r, sides, rotDeg) => {
+        const pts = [];
+        for (let i = 0; i < sides; i++) {
+          const a = ((rotDeg - 90) + (360 * i) / sides) * Math.PI / 180;
+          pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+        }
+        return pts.join(" ");
+      };
+      const drawShapeEl = (kind, cx, cy, r, col) => {
+        if (kind === "원") {
+          return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${col}" stroke="#1B2433" stroke-width="2.6"/>`;
+        }
+        if (kind === "삼각형") {
+          const rot = R(-40, 40) + pick([0, 90, 180, 270]);
+          const variant = R(0, 2);
+          let pts;
+          if (variant === 0) pts = regPoly(cx, cy, r * 1.12, 3, rot);
+          else if (variant === 1) pts = `${cx},${cy - r * 1.15} ${cx - r * 0.85},${cy + r * 0.9} ${cx + r * 0.85},${cy + r * 0.9}`;
+          else pts = `${cx - r * 0.9},${cy - r * 0.9} ${cx - r * 0.9},${cy + r * 0.9} ${cx + r * 1.05},${cy + r * 0.9}`;
+          const tf = variant === 0 ? "" : ` transform="rotate(${R(-35, 35) + pick([0, 90, 180])} ${cx} ${cy})"`;
+          return `<polygon points="${pts}" fill="${col}" stroke="#1B2433" stroke-width="2.6" stroke-linejoin="round"${tf}/>`;
+        }
+        if (kind === "사각형") {
+          const rot = R(-30, 30) + pick([0, 90]);
+          const variant = R(0, 3);
+          if (variant === 0) {
+            const s = Math.round(r * 1.65);
+            return `<rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" fill="${col}" stroke="#1B2433" stroke-width="2.6" transform="rotate(${rot} ${cx} ${cy})"/>`;
+          }
+          if (variant === 1) {
+            const w = Math.round(r * 1.95), h = Math.round(r * 1.25);
+            return `<rect x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" fill="${col}" stroke="#1B2433" stroke-width="2.6" transform="rotate(${rot} ${cx} ${cy})"/>`;
+          }
+          if (variant === 2) {
+            const w = r * 0.95, h = r * 0.72, sk = r * 0.38;
+            const pts = `${(cx - w + sk).toFixed(1)},${(cy - h).toFixed(1)} ${(cx + w + sk).toFixed(1)},${(cy - h).toFixed(1)} ${(cx + w - sk).toFixed(1)},${(cy + h).toFixed(1)} ${(cx - w - sk).toFixed(1)},${(cy + h).toFixed(1)}`;
+            return `<polygon points="${pts}" fill="${col}" stroke="#1B2433" stroke-width="2.6" stroke-linejoin="round" transform="rotate(${R(-25, 25)} ${cx} ${cy})"/>`;
+          }
+          const wt = r * 0.58, wb = r * 1.02, h = r * 0.78;
+          const pts = `${(cx - wt).toFixed(1)},${(cy - h).toFixed(1)} ${(cx + wt).toFixed(1)},${(cy - h).toFixed(1)} ${(cx + wb).toFixed(1)},${(cy + h).toFixed(1)} ${(cx - wb).toFixed(1)},${(cy + h).toFixed(1)}`;
+          return `<polygon points="${pts}" fill="${col}" stroke="#1B2433" stroke-width="2.6" stroke-linejoin="round" transform="rotate(${R(-30, 30) + pick([0, 180])} ${cx} ${cy})"/>`;
+        }
+        const sides = kind === "오각형" ? 5 : 6;
+        return `<polygon points="${regPoly(cx, cy, r * 1.05, sides, R(0, 72))}" fill="${col}" stroke="#1B2433" stroke-width="2.6" stroke-linejoin="round"/>`;
+      };
+
+      if (m === 0) {
+        // 도형 SVG 하나를 보고 이름 고르기
+        const allNames = ["삼각형", "사각형", "원", "오각형", "육각형"];
+        const ans = Math.random() < 0.75 ? pick(["삼각형", "사각형", "원"]) : pick(["오각형", "육각형"]);
+        const col = pick(["#6AA5F8", "#52BC6E", "#FFCA28", "#F47267", "#B585F7"]);
+        const svg = `<svg viewBox="0 0 180 150" width="180" height="150" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="도형 그림">` +
+          `<rect x="4" y="4" width="172" height="142" rx="14" fill="#F8FAFD" stroke="#D8E1EE" stroke-width="2"/>` +
+          `${drawShapeEl(ans, 90, 75, 44, col)}</svg>`;
+        const opts = shuffle([ans, ...shuffle(allNames.filter(n => n !== ans)).slice(0, 3)]);
+        const whyMap = {
+          삼각형: "변이 3개이고 꼭짓점이 3개인 도형은 삼각형이에요.",
+          사각형: "변이 4개이고 꼭짓점이 4개인 도형은 사각형이에요.",
+          원: "곧은 선과 꼭짓점이 없고 동그란 도형은 원이에요.",
+          오각형: "변이 5개이고 꼭짓점이 5개인 도형은 오각형이에요.",
+          육각형: "변이 6개이고 꼭짓점이 6개인 도형은 육각형이에요."
+        };
+        return { q: `${svg}이 도형의 이름은 무엇일까요?`, type: "choice", ans, choices: opts, why: whyMap[ans] };
+      }
+      if (m === 1) {
+        // 꼭짓점·변 개수 묻기
+        const [name, cnt] = pick([["삼각형", 3], ["사각형", 4], ["오각형", 5], ["육각형", 6]]);
+        const part = pick(["꼭짓점", "변"]);
+        return num(`${name}의 ${j(part, "은는")} 몇 개예요?`, cnt, `${j(name, "은는")} 변이 ${cnt}개, 꼭짓점이 ${cnt}개예요.`);
+      }
+      if (m === 2) {
+        // 도형의 성질 묻기 (보기 4개)
+        const [q, ans, others, why] = pick([
+          ["원에 대한 설명으로 알맞은 것은 어느 것일까요?", "꼭짓점과 곧은 선이 없어요.", ["꼭짓점이 3개예요.", "변이 4개예요.", "뾰족한 부분이 있어요."], "원은 둥근 모양이라 꼭짓점과 곧은 선(변)이 없어요."],
+          ["변과 꼭짓점이 모두 없는 도형은 어느 것일까요?", "원", ["삼각형", "사각형", "오각형"], "원은 곧은 선(변)과 꼭짓점이 모두 없어요."],
+          ["변이 3개이고 꼭짓점이 3개인 도형은 어느 것일까요?", "삼각형", ["사각형", "원", "오각형"], "변 3개, 꼭짓점 3개로 이루어진 도형은 삼각형이에요."],
+          ["변이 4개이고 꼭짓점이 4개인 도형은 어느 것일까요?", "사각형", ["삼각형", "원", "오각형"], "변 4개, 꼭짓점 4개로 이루어진 도형은 사각형이에요."],
+          ["변이 5개이고 꼭짓점이 5개인 도형은 어느 것일까요?", "오각형", ["삼각형", "사각형", "육각형"], "변 5개, 꼭짓점 5개로 이루어진 도형은 오각형이에요."],
+          ["변이 6개이고 꼭짓점이 6개인 도형은 어느 것일까요?", "육각형", ["삼각형", "사각형", "오각형"], "변 6개, 꼭짓점 6개로 이루어진 도형은 육각형이에요."],
+          ["삼각형에 대한 설명으로 알맞은 것은 어느 것일까요?", "변이 3개이고 꼭짓점이 3개예요.", ["변이 4개이고 꼭짓점이 4개예요.", "꼭짓점이 없어요.", "변이 5개예요."], "삼각형은 곧은 선(변)이 3개, 꼭짓점이 3개예요."],
+          ["사각형에 대한 설명으로 알맞은 것은 어느 것일까요?", "변이 4개이고 꼭짓점이 4개예요.", ["변이 3개이고 꼭짓점이 3개예요.", "변이 5개이고 꼭짓점이 5개예요.", "꼭짓점이 없어요."], "사각형은 곧은 선(변)이 4개, 꼭짓점이 4개예요."],
+          ["다음 중 꼭짓점이 가장 많은 도형은 어느 것일까요?", "육각형", ["원", "삼각형", "사각형"], "원은 0개, 삼각형은 3개, 사각형은 4개, 육각형은 6개라서 육각형이 가장 많아요."]
+        ]);
+        return { q, type: "choice", ans, choices: shuffle([ans, ...others]), why };
+      }
+      // 여러 도형이 섞인 그림에서 삼각형 또는 사각형 개수 세기 (겹치지 않게 3~7개)
+      const total = R(4, 7);
+      const target = pick(["삼각형", "사각형"]);
+      const others = ["삼각형", "사각형", "원"].filter(k => k !== target);
+      const cnt = R(1, Math.min(5, total - 1));
+      const kinds = shuffle([...Array(cnt).fill(target), ...Array.from({ length: total - cnt }, () => pick(others))]);
+      const slots = shuffle([0, 1, 2, 3, 4, 5, 6, 7]).slice(0, total);
+      const cols = ["#4285F4", "#34A853", "#EA4335", "#FBBC04", "#9C5BF5", "#19A5A0"];
+      const body = slots.map((sl, i) => {
+        const cx = 38 + (sl % 4) * 68 + R(-3, 3);
+        const cy = 42 + Math.floor(sl / 4) * 72 + R(-3, 3);
+        return drawShapeEl(kinds[i], cx, cy, 18, pick(cols));
+      }).join("");
+      const svg = `<svg viewBox="0 0 280 156" width="280" height="156" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="여러 도형이 섞인 그림">` +
+        `<rect x="4" y="4" width="272" height="148" rx="14" fill="#F8FAFD" stroke="#D8E1EE" stroke-width="2"/>${body}</svg>`;
+      return num(`${svg}그림에서 ${j(target, "은는")} 모두 몇 개일까요?`, cnt, `변과 꼭짓점의 개수를 살펴보며 ${j(target, "을를")} 세어 보면 모두 ${cnt}개예요.`);
+    },
+    "g2-table"() {
+      const themes = [
+        { title: "좋아하는 과일", head: "과일", items: ["사과", "딸기", "수박", "포도", "귤"] },
+        { title: "좋아하는 운동", head: "운동", items: ["축구", "피구", "줄넘기", "수영", "달리기"] },
+        { title: "좋아하는 계절", head: "계절", items: ["봄", "여름", "가을", "겨울"] },
+        { title: "좋아하는 동물", head: "동물", items: ["강아지", "고양이", "토끼", "판다", "햄스터"] },
+        { title: "좋아하는 간식", head: "간식", items: ["떡볶이", "김밥", "빵", "우유", "과자"] }
+      ];
+      const th = pick(themes);
+      const cnt = pick([3, 4]);
+      const items = shuffle([...th.items]).slice(0, cnt);
+      const m = R(0, 3);
+
+      const makeTableHTML = (vals, blankIdx, sumBlank) => {
+        const sum = vals.reduce((a, b) => a + b, 0);
+        const tStyle = 'margin:8px auto 10px;border-collapse:collapse;font-size:clamp(13px,3.6vw,16px);font-weight:800;width:min(100%,340px);table-layout:fixed;font-variant-numeric:tabular-nums';
+        const cell = 'padding:6px 3px;border:1.5px solid #CDD5E1;text-align:center;word-break:keep-all';
+        const r1 = `<tr><th style="${cell};background:#E3EDFE;color:#1a56c4">${th.head}</th>` +
+          items.map(it => `<th style="${cell};background:#F2F5FA">${it}</th>`).join("") +
+          `<th style="${cell};background:#FFF4D6;color:#8a6100">합계</th></tr>`;
+        const r2 = `<tr><th style="${cell};background:#E3EDFE;color:#1a56c4">학생 수(명)</th>` +
+          vals.map((v, i) => i === blankIdx
+            ? `<td style="${cell};background:#FFF4D6;color:#4285F4;font-weight:900">□</td>`
+            : `<td style="${cell};background:#fff">${v}</td>`
+          ).join("") +
+          (sumBlank
+            ? `<td style="${cell};background:#FFF4D6;color:#4285F4;font-weight:900">□</td>`
+            : `<td style="${cell};background:#FFFDF5;font-weight:900">${sum}</td>`) +
+          `</tr>`;
+        return `<div style="font-size:clamp(13px,3.5vw,15px);font-weight:800;color:#556072;margin-bottom:2px">&lt;${th.title}&gt;</div><table style="${tStyle}" aria-label="${th.title} 표">${r1}${r2}</table>`;
+      };
+
+      if (m === 0) {
+        // 합계 구하기
+        const vals = items.map(() => R(2, 10));
+        const sum = vals.reduce((a, b) => a + b, 0);
+        return num(`${makeTableHTML(vals, -1, true)}표를 보고 □에 알맞은 합계를 구하세요.`, sum, `학생 수를 모두 더해요. ${vals.join(" + ")} = ${j(sum, "이에요")}.`);
+      }
+      if (m === 1) {
+        // 가장 많은 / 가장 적은 항목 고르기 (같은 수 없음)
+        const vals = shuffle([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).slice(0, cnt);
+        const wantMax = Math.random() < 0.5;
+        const targetVal = wantMax ? Math.max(...vals) : Math.min(...vals);
+        const ans = items[vals.indexOf(targetVal)];
+        return {
+          q: `${makeTableHTML(vals, -1, false)}표에서 학생 수가 가장 ${wantMax ? "많은" : "적은"} ${j(th.head, "은는")} 무엇일까요?`,
+          type: "choice",
+          ans,
+          choices: shuffle([...items]),
+          why: `${j(ans, "이가")} ${targetVal}명으로 가장 ${wantMax ? "많아요" : "적어요"}.`
+        };
+      }
+      if (m === 2) {
+        // 한 항목이 □인 표에서 합계를 보고 □ 구하기
+        const vals = items.map(() => R(2, 10));
+        const sum = vals.reduce((a, b) => a + b, 0);
+        const bi = R(0, cnt - 1);
+        const ans = vals[bi], rest = sum - ans;
+        return num(`${makeTableHTML(vals, bi, false)}표를 보고 ${j(items[bi], "을를")} 좋아하는 학생 수(□)를 구하세요.`, ans, `합계 ${sum}명에서 나머지 항목의 합 ${j(rest, "을를")} 빼요. ${sum} − ${rest} = ${j(ans, "이에요")}.`);
+      }
+      // ○로 나타낸 그래프 읽기 (아래에서 위로 쌓기, 각 1~8개)
+      const vals = shuffle([1, 2, 3, 4, 5, 6, 7, 8]).slice(0, cnt);
+      const maxRow = Math.max(5, Math.max(...vals));
+      const leftW = 34, colW = cnt === 3 ? 72 : 58, rowH = 22, topPad = 14, botH = 30;
+      const vw = leftW + colW * cnt + 10, vh = topPad + maxRow * rowH + botH;
+      let grid = `<rect x="${leftW}" y="${topPad}" width="${colW * cnt}" height="${maxRow * rowH}" fill="#fff" stroke="#1B2433" stroke-width="1.8"/>`;
+      for (let r = 1; r <= maxRow; r++) {
+        const y = topPad + (maxRow - r) * rowH;
+        if (r < maxRow) grid += `<line x1="${leftW}" y1="${y}" x2="${leftW + colW * cnt}" y2="${y}" stroke="#D8E1EE" stroke-width="1.2"/>`;
+        grid += `<text x="${leftW - 7}" y="${y + rowH / 2 + 1}" font-size="12" font-weight="800" fill="#556072" text-anchor="end" dominant-baseline="central">${r}</text>`;
+      }
+      for (let c = 1; c < cnt; c++) {
+        const x = leftW + c * colW;
+        grid += `<line x1="${x}" y1="${topPad}" x2="${x}" y2="${topPad + maxRow * rowH}" stroke="#D8E1EE" stroke-width="1.2"/>`;
+      }
+      let dots = "", labels = "";
+      vals.forEach((v, c) => {
+        const cx = leftW + c * colW + colW / 2;
+        labels += `<text x="${cx}" y="${topPad + maxRow * rowH + 17}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="middle">${items[c]}</text>`;
+        for (let r = 1; r <= v; r++) {
+          const cy = topPad + (maxRow - r) * rowH + rowH / 2;
+          dots += `<circle cx="${cx}" cy="${cy}" r="7.2" fill="#E3EDFE" stroke="#2B6CE4" stroke-width="2.4"/>`;
+        }
+      });
+      const svg = `<div style="font-size:clamp(13px,3.5vw,15px);font-weight:800;color:#556072;margin-bottom:2px">&lt;${th.title}&gt; (○ = 1명)</div>` +
+        `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;max-width:100%;height:auto" role="img" aria-label="그래프 그림">${grid}${dots}${labels}</svg>`;
+      if (Math.random() < 0.5) {
+        const i = R(0, cnt - 1);
+        return num(`${svg}그래프에서 ${j(items[i], "을를")} 좋아하는 학생은 몇 명일까요?`, vals[i], `${items[i]} 칸에 ○가 ${vals[i]}개 있으므로 ${vals[i]}명이에요.`);
+      }
+      const pair = shuffle(Array.from({ length: cnt }, (_, i) => i)).slice(0, 2);
+      const [hi, lo] = vals[pair[0]] > vals[pair[1]] ? pair : [pair[1], pair[0]];
+      const diff = vals[hi] - vals[lo];
+      return num(`${svg}${j(items[hi], "을를")} 좋아하는 학생은 ${j(items[lo], "을를")} 좋아하는 학생보다 몇 명 더 많을까요?`, diff, `${j(items[hi], "은는")} ${vals[hi]}명, ${j(items[lo], "은는")} ${vals[lo]}명이에요. ${vals[hi]} − ${vals[lo]} = ${j(diff, "이에요")}.`);
+    },
 
     /* ---------- 3학년 ---------- */
     "g3-add3"() { const a = R(105, 899), b = R(105, 899); return num(eq(`${a} + ${b} = ${B}`), a + b, `일의 자리부터 더하고, 10이 넘으면 윗자리로 받아올려요. 답은 ${a + b}`); },
