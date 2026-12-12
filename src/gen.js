@@ -837,6 +837,39 @@
         `<circle cx="${ax}" cy="56" r="4" fill="#EA4335"/></svg>`;
       return { q: `${svg}화살표가 가리키는 수는 얼마일까요?`, type: "dec", ans: val, why: `${j(start, "과와")} ${end} 사이를 똑같이 10칸으로 나눈 것 중 ${start}에서 ${k}칸 갔으므로 ${j(dec(val), "이에요")}.` };
     },
+    "g3-unit"() {
+      const m = R(0, 2), dir = R(0, 3);
+      if (m === 0) {
+        const cm = R(1, 15), mm = R(1, 9), tot = cm * 10 + mm;
+        if (dir < 2) {
+          return num(eq(`${cm} cm ${mm} mm = ${B} mm`), tot, `1 cm = 10 mm이므로 ${cm} cm는 ${cm * 10} mm예요. ${cm * 10}에 ${j(mm, "을를")} 더하면 ${tot} mm예요.`);
+        }
+        if (dir === 2) {
+          return num(eq(`${tot} mm = ${cm} cm ${B} mm`), mm, `1 cm = 10 mm이므로 ${cm * 10} mm는 ${cm} cm예요. ${tot}에서 ${j(cm * 10, "을를")} 빼면 ${mm} mm가 남아요.`);
+        }
+        return num(eq(`${tot} mm = ${B} cm ${mm} mm`), cm, `1 cm = 10 mm이므로 ${cm * 10} mm는 ${cm} cm예요. 그래서 ${tot} mm = ${cm} cm ${mm} mm예요.`);
+      }
+      if (m === 1) {
+        const km = R(1, 9);
+        const mt = Math.random() < 0.25 ? 50 : pick([100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950]);
+        const tot = km * 1000 + mt;
+        if (dir < 2) {
+          return num(eq(`${km} km ${mt} m = ${B} m`), tot, `1 km = 1000 m이므로 ${km} km는 ${km * 1000} m예요. ${km * 1000}에 ${j(mt, "을를")} 더하면 ${tot} m예요.`);
+        }
+        if (dir === 2) {
+          return num(eq(`${tot} m = ${km} km ${B} m`), mt, `1 km = 1000 m이므로 ${km * 1000} m는 ${km} km예요. ${tot}에서 ${j(km * 1000, "을를")} 빼면 ${mt} m가 남아요.`);
+        }
+        return num(eq(`${tot} m = ${B} km ${mt} m`), km, `1 km = 1000 m이므로 ${km * 1000} m는 ${km} km예요. 그래서 ${tot} m = ${km} km ${mt} m예요.`);
+      }
+      const min = R(1, 5), sec = R(1, 59), tot = min * 60 + sec;
+      if (dir < 2) {
+        return num(eq(`${min}분 ${sec}초 = ${B}초`), tot, `1분 = 60초이므로 ${min}분은 ${min * 60}초예요. ${min * 60}에 ${j(sec, "을를")} 더하면 ${tot}초예요.`);
+      }
+      if (dir === 2) {
+        return num(eq(`${tot}초 = ${min}분 ${B}초`), sec, `1분 = 60초이므로 ${min}분은 ${min * 60}초예요. ${tot}에서 ${j(min * 60, "을를")} 빼면 ${sec}초가 남아요.`);
+      }
+      return num(eq(`${tot}초 = ${B}분 ${sec}초`), min, `1분 = 60초이므로 ${min * 60}초는 ${min}분이에요. 그래서 ${tot}초 = ${min}분 ${sec}초예요.`);
+    },
 
     /* ---------- 4학년 ---------- */
     "g4-big"() {
