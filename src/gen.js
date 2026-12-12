@@ -1056,6 +1056,100 @@
         why
       };
     },
+    "g4-seq"() {
+      const m = R(0, 3);
+      if (m === 0) {
+        // 1) 수 배열표 (4줄×4칸 HTML 표, 세 자리~다섯 자리 수)
+        const [dx, dy] = pick([
+          [10, 100], [100, 10], [100, 1000], [1000, 100], [10, 1000], [1000, 10],
+          [50, 200], [200, 50], [100, 500], [500, 100], [200, 1000], [1000, 200],
+          [500, 1000], [1000, 500], [1000, 10000]
+        ]);
+        const span = 3 * dx + 3 * dy;
+        let start;
+        if (Math.max(dx, dy) >= 10000) {
+          start = R(1, 5) * 10000 + R(1, 5) * 1000 + R(1, 9) * 100;
+        } else if (Math.max(dx, dy) >= 1000) {
+          start = Math.random() < 0.5
+            ? R(1, 6) * 10000 + R(0, 9) * 1000 + R(0, 9) * 100
+            : R(1, 5) * 1000 + R(1, 9) * 100 + R(0, 9) * 10;
+        } else {
+          start = Math.random() < 0.5
+            ? R(1, 6) * 100 + R(0, 9) * 10
+            : R(1, 7) * 1000 + R(0, 9) * 100 + R(0, 9) * 10;
+        }
+        if (start + span > 99999) start = Math.max(100, 99999 - span - R(1, 9) * 100);
+        const val = (r, c) => start + r * dy + c * dx;
+        const br = R(0, 3), bc = R(0, 3);
+        const ans = val(br, bc);
+        const tStyle = 'margin:10px auto;border-collapse:collapse;font-size:clamp(12px,3.5vw,17px);font-weight:800;width:min(100%,336px);table-layout:fixed;font-variant-numeric:tabular-nums';
+        const tdBase = 'padding:7px 2px;border:1.5px solid #CDD5E1;text-align:center';
+        const rowsHTML = Array.from({ length: 4 }, (_, r) =>
+          `<tr>` + Array.from({ length: 4 }, (_, c) =>
+            r === br && c === bc
+              ? `<td style="${tdBase};background:#FFF4D6;color:#4285F4;font-weight:900">□</td>`
+              : `<td style="${tdBase};background:${(r + c) % 2 ? "#F8FAFD" : "#fff"}">${val(r, c)}</td>`
+          ).join("") + `</tr>`
+        ).join("");
+        const tbl = `<table style="${tStyle}" aria-label="수 배열표">${rowsHTML}</table>`;
+        let calc;
+        if (bc > 0) calc = `왼쪽 칸 ${val(br, bc - 1)}에 ${j(dx, "을를")} 더하면 ${val(br, bc - 1)} + ${dx} = ${j(ans, "이에요")}.`;
+        else if (br > 0) calc = `위쪽 칸 ${val(br - 1, bc)}에 ${j(dy, "을를")} 더하면 ${val(br - 1, bc)} + ${dy} = ${j(ans, "이에요")}.`;
+        else calc = `오른쪽 칸 ${val(0, 1)}에서 ${j(dx, "을를")} 빼면 ${val(0, 1)} − ${dx} = ${j(ans, "이에요")}.`;
+        return num(`수 배열표의 규칙을 찾아 □에 알맞은 수를 쓰세요.${tbl}`, ans, `오른쪽으로 ${dx}씩, 아래로 ${dy}씩 커지는 규칙이에요. ${calc}`);
+      }
+      if (m === 1) {
+        // 2) 한 줄 수 배열에서 일정하게 커지거나 작아지는 규칙 (세 자리~다섯 자리, 수 5개 이상 보여 줌)
+        const tier = R(0, 2);
+        const d = tier === 0 ? pick([10, 20, 25, 30, 50, 100, 110, 120, 150])
+          : tier === 1 ? pick([100, 200, 250, 300, 500, 1000, 1100, 1200])
+          : pick([1000, 2000, 2500, 3000, 5000, 10000]);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const len = 6; // 빈칸 1개 제외하고 수 5개 보임
+        const lo = tier === 0 ? 100 : tier === 1 ? 1000 : 10000;
+        const hi = tier === 0 ? 999 : tier === 1 ? 9999 : 99999;
+        const span = d * (len - 1);
+        const start = dir === 1 ? R(lo, hi - span) : R(lo + span, hi);
+        const seq = Array.from({ length: len }, (_, i) => start + dir * d * i);
+        const pos = R(1, len - 1);
+        const ans = seq[pos];
+        const disp = seq.map((n, i) => (i === pos ? B : n)).join(", ");
+        const why = dir === 1
+          ? `${d}씩 커지는 규칙이에요. ${seq[pos - 1]} + ${d} = ${j(ans, "이에요")}.`
+          : `${d}씩 작아지는 규칙이에요. ${seq[pos - 1]} − ${d} = ${j(ans, "이에요")}.`;
+        return num(`규칙을 찾아 □에 알맞은 수를 쓰세요.<div class="eq" style="white-space:normal;line-height:1.5;font-size:clamp(17px,4.4vw,24px)">${disp}</div>`, ans, why);
+      }
+      if (m === 2) {
+        // 3) 곱하거나 나누는 규칙 (2·3·4·5배, 모든 수 자연수, 10000 이하)
+        const k = pick([2, 3, 4, 5]);
+        const len = 5;
+        const maxBase = Math.floor(10000 / (k ** (len - 1)));
+        const base = R(1, Math.min(maxBase, k === 2 ? 40 : 25));
+        const up = Array.from({ length: len }, (_, i) => base * (k ** i));
+        const isMul = Math.random() < 0.5;
+        const seq = isMul ? up : [...up].reverse();
+        const pos = R(1, len - 1);
+        const ans = seq[pos];
+        const disp = seq.map((n, i) => (i === pos ? B : n)).join(", ");
+        const why = isMul
+          ? `앞의 수에 ${j(k, "을를")} 곱하는 규칙이에요. ${seq[pos - 1]} × ${k} = ${j(ans, "이에요")}.`
+          : `앞의 수를 ${j(k, "으로")} 나누는 규칙이에요. ${seq[pos - 1]} ÷ ${k} = ${j(ans, "이에요")}.`;
+        return num(`규칙을 찾아 □에 알맞은 수를 쓰세요.<div class="eq" style="white-space:normal;line-height:1.5;font-size:clamp(18px,4.6vw,25px)">${disp}</div>`, ans, why);
+      }
+      // 4) 커지는 수가 1씩 또는 2씩 늘어나는 규칙
+      const dd = pick([1, 2]);
+      const d0 = R(1, 4);
+      const start = R(1, 15);
+      const len = 6;
+      const seq = [start];
+      for (let i = 1; i < len; i++) seq.push(seq[i - 1] + d0 + dd * (i - 1));
+      const pos = pick([4, 5]);
+      const ans = seq[pos];
+      const add = d0 + dd * (pos - 1);
+      const disp = seq.map((n, i) => (i === pos ? B : n)).join(", ");
+      const why = `커지는 수가 ${d0}, ${d0 + dd}, ${d0 + 2 * dd}…처럼 ${dd}씩 늘어나는 규칙이에요. ${seq[pos - 1]} + ${add} = ${j(ans, "이에요")}.`;
+      return num(`규칙을 찾아 □에 알맞은 수를 쓰세요.<div class="eq" style="white-space:normal;line-height:1.5;font-size:clamp(18px,4.6vw,25px)">${disp}</div>`, ans, why);
+    },
 
     /* ---------- 5학년 ---------- */
     "g5-mix"() {
