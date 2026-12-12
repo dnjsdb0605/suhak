@@ -373,6 +373,15 @@
     P.i++;
     if (P.i >= PER) return finishPractice();
     nextProblem();
+    const qcard = app.querySelector(".qcard");
+    if (qcard) {
+      const topEl = document.querySelector(".top");
+      const headerH = topEl ? topEl.getBoundingClientRect().height : 0;
+      const rect = qcard.getBoundingClientRect();
+      if (rect.top < headerH) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - headerH - 8), behavior: "auto" });
+      }
+    }
   }
   function finishPractice() {
     const sk = P.sk, n = P.ok;
@@ -398,7 +407,8 @@
           <a class="btn line" href="#/g/${sk.grade}">${sk.grade}학년 목록</a>
         </div>
       </section>`;
-    app.querySelector("[data-again]").addEventListener("click", e => { e.preventDefault(); startPractice(sk.id); });
+    window.scrollTo(0, 0);
+    app.querySelector("[data-again]").addEventListener("click", e => { e.preventDefault(); startPractice(sk.id); window.scrollTo(0, 0); });
     if (st === 3) confetti();
   }
 
