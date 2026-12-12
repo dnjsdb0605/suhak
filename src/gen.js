@@ -904,6 +904,158 @@
       let A, B2; do { A = R(150, 999); B2 = R(101, A - 20); } while (A % 10 === 0 || B2 % 10 === 0);
       return { q: eq(`${dec(A / 100)} − ${dec(B2 / 100)} = ${B}`), type: "dec", ans: (A - B2) / 100, why: `소수점 자리를 맞추고 자연수처럼 빼요: ${dec((A - B2) / 100)}` };
     },
+    "g4-angle"() {
+      const m = R(0, 4);
+      if (m === 0) {
+        // 1) 반원 각도기 읽기 (20~160도, 10도 단위, 오른쪽 또는 왼쪽 0도 시작)
+        const ans = R(2, 16) * 10;
+        const fromRight = Math.random() < 0.5;
+        const cx = 160, cy = 168, rOut = 150, rInArc = 92;
+        const pt = (degR, r) => {
+          const rad = degR * Math.PI / 180;
+          return [+(cx + r * Math.cos(rad)).toFixed(1), +(cy - r * Math.sin(rad)).toFixed(1)];
+        };
+        let ticks = "", nums = "";
+        for (let d = 0; d <= 180; d += 5) {
+          const major = d % 10 === 0;
+          const [x1, y1] = pt(d, major ? rOut - 11 : rOut - 7);
+          const [x2, y2] = pt(d, rOut);
+          ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${major ? "#1B2433" : "#6B778C"}" stroke-width="${major ? 1.6 : 1.1}" stroke-linecap="round"/>`;
+          if (major) {
+            const outVal = 180 - d; // 바깥쪽: 왼쪽 0 -> 오른쪽 180
+            const inVal = d;        // 안쪽: 오른쪽 0 -> 왼쪽 180
+            if (d === 0 || d === 180) {
+              const sgn = d === 0 ? 1 : -1;
+              const ox = +(cx + sgn * 130).toFixed(1), ix = +(cx + sgn * 107).toFixed(1), y0 = cy + 10;
+              nums += `<text x="${ox}" y="${y0}" font-size="9.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${outVal}</text>`;
+              nums += `<text x="${ix}" y="${y0}" font-size="8.8" font-weight="800" fill="#2B6CE4" text-anchor="middle" dominant-baseline="central">${inVal}</text>`;
+            } else {
+              const rot = +(90 - d).toFixed(1);
+              const [ox, oy] = pt(d, 129);
+              const [ix, iy] = pt(d, 108);
+              nums += `<text x="${ox}" y="${oy}" font-size="9.3" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#fff" stroke-width="2.8" transform="rotate(${rot} ${ox} ${oy})">${outVal}</text>`;
+              nums += `<text x="${ix}" y="${iy}" font-size="8.5" font-weight="800" fill="#2B6CE4" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#fff" stroke-width="2.6" transform="rotate(${rot} ${ix} ${iy})">${inVal}</text>`;
+            }
+          }
+        }
+        const baseDeg = fromRight ? 0 : 180;
+        const rayDeg = fromRight ? ans : 180 - ans;
+        const drawRay = deg => {
+          const [xA, yA] = pt(deg, rInArc);
+          const [xB, yB] = pt(deg, rOut - 12);
+          const [xC, yC] = pt(deg, rOut + 3);
+          return `<line x1="${cx}" y1="${cy}" x2="${xA}" y2="${yA}" stroke="#EA4335" stroke-width="3.6" stroke-linecap="round"/>` +
+            `<line x1="${xA}" y1="${yA}" x2="${xB}" y2="${yB}" stroke="#EA4335" stroke-width="1.6" stroke-dasharray="3 3" opacity="0.5"/>` +
+            `<line x1="${xB}" y1="${yB}" x2="${xC}" y2="${yC}" stroke="#EA4335" stroke-width="3.4" stroke-linecap="round"/>`;
+        };
+        const rArc = 36;
+        const [asx, asy] = pt(baseDeg, rArc);
+        const [aex, aey] = pt(rayDeg, rArc);
+        const sweep = fromRight ? 0 : 1;
+        const wedge = `<path d="M ${cx} ${cy} L ${asx} ${asy} A ${rArc} ${rArc} 0 0 ${sweep} ${aex} ${aey} Z" fill="rgba(234,67,53,0.16)"/>` +
+          `<path d="M ${asx} ${asy} A ${rArc} ${rArc} 0 0 ${sweep} ${aex} ${aey}" fill="none" stroke="#EA4335" stroke-width="2.4"/>`;
+        const svg = `<svg viewBox="0 0 320 192" width="320" height="192" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="각도기 그림">` +
+          `<path d="M ${cx - rOut} ${cy} A ${rOut} ${rOut} 0 0 1 ${cx + rOut} ${cy} Z" fill="#F8FAFD" stroke="#1B2433" stroke-width="2.2"/>` +
+          `<path d="M ${cx - rInArc} ${cy} A ${rInArc} ${rInArc} 0 0 1 ${cx + rInArc} ${cy}" fill="#fff" stroke="#D8E1EE" stroke-width="1.4"/>` +
+          `<line x1="${cx - rOut}" y1="${cy}" x2="${cx + rOut}" y2="${cy}" stroke="#1B2433" stroke-width="2"/>` +
+          `${wedge}${ticks}${drawRay(baseDeg)}${drawRay(rayDeg)}${nums}` +
+          `<circle cx="${cx}" cy="${cy}" r="4.5" fill="#EA4335" stroke="#fff" stroke-width="1.5"/></svg>`;
+        const why = fromRight
+          ? `각의 한 변이 오른쪽 0° 눈금에 맞춰져 있으므로 안쪽(파란) 눈금을 읽어요. 다른 변이 ${ans}°를 가리키므로 ${ans}°예요.`
+          : `각의 한 변이 왼쪽 0° 눈금에 맞춰져 있으므로 바깥쪽(검은) 눈금을 읽어요. 다른 변이 ${ans}°를 가리키므로 ${ans}°예요.`;
+        return num(`${svg}각도는 몇 도일까요?`, ans, why);
+      }
+      if (m === 1) {
+        // 2) 삼각형의 나머지 한 각 (세 각 모두 25도 이상, 5도 단위, 실제 각도에 맞는 SVG)
+        let A, B2, C;
+        do {
+          A = R(5, 25) * 5;
+          B2 = R(5, 25) * 5;
+          C = 180 - A - B2;
+        } while (C < 25 || C > 125);
+        const radA = A * Math.PI / 180, radB = B2 * Math.PI / 180, radC = C * Math.PI / 180;
+        const lenAC = Math.sin(radB) / Math.sin(radC);
+        const raw = [
+          { x: 0, y: 0, ang: A },
+          { x: 1, y: 0, ang: B2 },
+          { x: lenAC * Math.cos(radA), y: -lenAC * Math.sin(radA), ang: C }
+        ];
+        const xs = raw.map(p => p.x), ys = raw.map(p => p.y);
+        const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+        const vw = 264, vh = 182, padX = 52, padY = 36;
+        const sc = Math.min((vw - padX * 2) / (maxX - minX), (vh - padY * 2) / (maxY - minY));
+        const ox = (vw - (maxX - minX) * sc) / 2 - minX * sc;
+        const oy = (vh - (maxY - minY) * sc) / 2 - minY * sc;
+        const pts = raw.map(p => ({ x: +(p.x * sc + ox).toFixed(1), y: +(p.y * sc + oy).toFixed(1), ang: p.ang }));
+        const hideIdx = R(0, 2);
+        const ans = pts[hideIdx].ang;
+        const known = pts.filter((_, i) => i !== hideIdx).map(p => p.ang);
+        let arcs = "", labels = "";
+        pts.forEach((P, i) => {
+          const Q = pts[(i + 1) % 3], S = pts[(i + 2) % 3];
+          const v1x = Q.x - P.x, v1y = Q.y - P.y, l1 = Math.hypot(v1x, v1y);
+          const v2x = S.x - P.x, v2y = S.y - P.y, l2 = Math.hypot(v2x, v2y);
+          const u1x = v1x / l1, u1y = v1y / l1, u2x = v2x / l2, u2y = v2y / l2;
+          let bx = u1x + u2x, by = u1y + u2y;
+          const bl = Math.hypot(bx, by) || 1;
+          bx /= bl; by /= bl;
+          const rA = Math.min(18, Math.max(12, Math.min(l1, l2) * 0.24));
+          const a1x = +(P.x + u1x * rA).toFixed(1), a1y = +(P.y + u1y * rA).toFixed(1);
+          const a2x = +(P.x + u2x * rA).toFixed(1), a2y = +(P.y + u2y * rA).toFixed(1);
+          const cross = u1x * u2y - u1y * u2x;
+          const sw = cross > 0 ? 1 : 0;
+          const isHide = i === hideIdx;
+          arcs += `<path d="M ${P.x} ${P.y} L ${a1x} ${a1y} A ${rA} ${rA} 0 0 ${sw} ${a2x} ${a2y} Z" fill="${isHide ? "rgba(234,67,53,0.18)" : "rgba(66,133,244,0.16)"}"/>` +
+            `<path d="M ${a1x} ${a1y} A ${rA} ${rA} 0 0 ${sw} ${a2x} ${a2y}" fill="none" stroke="${isHide ? "#EA4335" : "#4285F4"}" stroke-width="2"/>`;
+          const dist = 22;
+          const lx = +(P.x - bx * dist).toFixed(1), ly = +(P.y - by * dist).toFixed(1);
+          const txt = isHide ? "□°" : `${P.ang}°`;
+          labels += `<text x="${lx}" y="${ly}" font-size="16" font-weight="900" fill="${isHide ? "#EA4335" : "#1B2433"}" text-anchor="middle" dominant-baseline="central">${txt}</text>`;
+        });
+        const poly = pts.map(p => `${p.x},${p.y}`).join(" ");
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="삼각형 각도 그림">` +
+          `<polygon points="${poly}" fill="#F8FAFD" stroke="#1B2433" stroke-width="2.6" stroke-linejoin="round"/>${arcs}${labels}</svg>`;
+        const kSum = known[0] + known[1];
+        return num(`${svg}삼각형에서 □에 알맞은 각도는 몇 도일까요?`, ans, `삼각형의 세 각의 합은 180°예요. 180° − (${known[0]}° + ${known[1]}°) = 180° − ${kSum}° = ${ans}°예요.`);
+      }
+      if (m === 2) {
+        // 3) 사각형의 나머지 한 각 (모든 각 50~150도, 5도 단위)
+        let a, b, c, d;
+        do {
+          a = R(10, 30) * 5;
+          b = R(10, 30) * 5;
+          c = R(10, 30) * 5;
+          d = 360 - a - b - c;
+        } while (d < 50 || d > 150);
+        const s = a + b + c;
+        return num(`사각형의 네 각 중 세 각이 ${a}°, ${b}°, ${c}°예요. 나머지 한 각은 몇 도일까요?`, d, `사각형의 네 각의 합은 360°예요. 360° − (${a}° + ${b}° + ${c}°) = 360° − ${s}° = ${d}°예요.`);
+      }
+      if (m === 3) {
+        // 4) 각도의 합과 차
+        if (Math.random() < 0.5) {
+          const a = R(3, 23) * 5, b = R(3, Math.min(23, 35 - a / 5)) * 5;
+          return num(eq(`${a}° + ${b}° = ${B}°`), a + b, `${a}°와 ${b}°를 더하면 ${a + b}°예요.`);
+        }
+        const a = R(14, 36) * 5, b = R(3, a / 5 - 3) * 5;
+        return num(eq(`${a}° − ${b}° = ${B}°`), a - b, `${a}°에서 ${b}°를 빼면 ${a - b}°예요.`);
+      }
+      // 5) 예각·직각·둔각 고르기
+      const kind = R(0, 2);
+      const ang = kind === 0 ? R(15, 85) : kind === 1 ? 90 : R(95, 175);
+      const ans = kind === 0 ? "예각" : kind === 1 ? "직각" : "둔각";
+      const why = kind === 0
+        ? `${ang}°는 0°보다 크고 90°보다 작으므로 예각이에요.`
+        : kind === 1
+          ? `90°인 각은 직각이에요.`
+          : `${ang}°는 90°보다 크고 180°보다 작으므로 둔각이에요.`;
+      return {
+        q: `${eq(`${ang}°`)}이 각은 예각, 직각, 둔각 중 어느 것일까요?`,
+        type: "choice",
+        ans,
+        choices: ["예각", "직각", "둔각"],
+        why
+      };
+    },
 
     /* ---------- 5학년 ---------- */
     "g5-mix"() {
