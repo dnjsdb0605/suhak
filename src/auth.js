@@ -29,11 +29,16 @@
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   }
 
+  let state = "", timer = null, synced = false, pulling = false, saveSeq = 0, pushedSeq = 0, loggingOut = false;
+
   async function token() {
     const s = sessGet();
     if (!s || !s.access_token) return null;
     if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
-    if (!s.refresh_token) { sessSet(null); return null; }
+    if (!s.refresh_token) {
+      clearTimeout(timer); timer = null; synced = false; saveSeq = 0; pushedSeq = 0;
+      sessSet(null); render(); notifyAuth(); return null;
+    }
     try {
       const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=refresh_token`, {
         method: "POST", headers: { apikey: SB_KEY, "Content-Type": "application/json" },
@@ -43,10 +48,13 @@
       const d = await r.json();
       sessSet({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600) });
       return d.access_token;
-    } catch { sessSet(null); render(); return null; }
+    } catch {
+      clearTimeout(timer); timer = null; synced = false; saveSeq = 0; pushedSeq = 0;
+      sessSet(null); render(); notifyAuth(); return null;
+    }
   }
-  async function api(path, opt = {}) {
-    const t = await token();
+  async function api(path, opt = {}, tok) {
+    const t = tok || await token();
     if (!t) throw new Error("login");
     const r = await fetch(`${SB_URL}/rest/v1/${path}`, { ...opt, headers: { apikey: SB_KEY, Authorization: "Bearer " + t, "Content-Type": "application/json", ...(opt.headers || {}) } });
     if (!r.ok) throw new Error("fail " + r.status);
@@ -55,29 +63,68 @@
   }
 
   /* ---------- 올리기·받기 ---------- */
-  let state = "", timer;
   async function push() {
-    const t = await token(); if (!t) return;
+    clearTimeout(timer); timer = null;
+    if (!synced) return false;
+    const t = await token();
+    if (!t) return false;
+    const uid = jwt(t).sub;
+    const cur = currentUser();
+    const data = store.get();
+    if (!uid || !cur || cur.id !== uid || !data || data.owner !== uid) return false;
+    const seq = saveSeq;
     try {
       state = "saving"; render();
       await api("suhak_progress?on_conflict=user_id", {
         method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ user_id: jwt(t).sub, data: store.get() })
-      });
-      state = "saved";
-    } catch { state = "error"; }
-    render();
+        body: JSON.stringify({ user_id: uid, data })
+      }, t);
+      pushedSeq = Math.max(pushedSeq, seq);
+      if (currentUser()) { state = "saved"; render(); }
+      return true;
+    } catch {
+      if (currentUser()) { state = "error"; render(); }
+      return false;
+    }
   }
   const pushSoon = () => { clearTimeout(timer); timer = setTimeout(push, 800); };
   async function pull() {
+    if (pulling) return;
+    const startUser = currentUser();
+    if (!startUser || !startUser.id) return;
+    const reqUid = startUser.id;
+    const curData = store.get();
+    if (!curData || curData.owner !== reqUid) return;
+    pulling = true;
     try {
       state = "saving"; render();
-      const rows = await api("suhak_progress?select=data");
+      const t = await token();
+      if (!t) { state = ""; render(); return; }
+      if (jwt(t).sub !== reqUid) return;
+      const rows = await api("suhak_progress?select=data", {}, t);
+      const nowUser = currentUser();
+      const nowData = store.get();
+      if (!nowUser || nowUser.id !== reqUid || !nowData || nowData.owner !== reqUid) return;
       if (rows && rows[0]) store.merge(rows[0].data);
+      synced = true;
+      pulling = false;
       await push();
-    } catch { state = "error"; render(); }
+    } catch {
+      synced = false;
+      if (currentUser()) { state = "error"; render(); }
+    } finally {
+      pulling = false;
+    }
   }
-  store.onSave(() => { if (sessGet()) pushSoon(); });
+  store.onSave(() => {
+    if (!currentUser() || loggingOut) return;
+    saveSeq++;
+    if (!synced) {
+      if (!pulling) pull();
+    } else {
+      pushSoon();
+    }
+  });
 
   /* ---------- 화면 ---------- */
   function render() {
@@ -88,12 +135,49 @@
     const tip = { saving: "올리는 중…", saved: "진도를 저장했어요", error: "저장하지 못했어요. 잠시 뒤 다시 해 볼게요." }[state] || "로그인했어요";
     acct.innerHTML = `<span class="who" title="${tip}">${state === "error" ? "⚠️" : state === "saving" ? "⏳" : "☁️"} ${name.replace(/[<>&"]/g, "")}님</span><button type="button" class="btn line sm" id="logoutBtn">로그아웃</button>`;
   }
-  acct.addEventListener("click", e => {
+  function currentUser() {
+    const s = sessGet();
+    if (!s || !s.access_token) return null;
+    const u = jwt(s.access_token);
+    if (!u || !u.sub) return null;
+    const meta = u.user_metadata || {};
+    const name = meta.full_name || meta.name || (u.email || "").split("@")[0] || "나";
+    return { id: u.sub, name };
+  }
+  function openLogin() {
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+  function notifyAuth() {
+    window.dispatchEvent(new Event("suhak-auth"));
+  }
+  window.SUHAK_AUTH = { user: currentUser, openLogin };
+
+  acct.addEventListener("click", async e => {
     if (e.target.id === "loginOpen") dlg.showModal();
     if (e.target.id === "logoutBtn") {
-      const t = sessGet() && sessGet().access_token;
-      sessSet(null); state = ""; render();
-      if (t) fetch(`${SB_URL}/auth/v1/logout`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + t } }).catch(() => {});
+      if (loggingOut) return;
+      loggingOut = true;
+      e.target.disabled = true;
+      try {
+        const pending = !!timer || saveSeq > pushedSeq;
+        clearTimeout(timer); timer = null;
+        if (pending && synced) {
+          await Promise.race([push(), new Promise(r => setTimeout(r, 3000))]);
+        }
+        const s = sessGet();
+        const t = s && s.access_token;
+        synced = false;
+        saveSeq = 0;
+        pushedSeq = 0;
+        sessSet(null);
+        state = "";
+        if (store && typeof store.logout === "function") store.logout();
+        render();
+        notifyAuth();
+        if (t) fetch(`${SB_URL}/auth/v1/logout`, { method: "POST", headers: { apikey: SB_KEY, Authorization: "Bearer " + t } }).catch(() => {});
+      } finally {
+        loggingOut = false;
+      }
     }
   });
   $("#loginGo").addEventListener("click", () => {
@@ -103,7 +187,10 @@
   });
   $("#loginClose").addEventListener("click", () => dlg.close());
 
+  const initUser = currentUser();
+  if (initUser && store && typeof store.setUser === "function") store.setUser(initUser.id);
   render();
+  notifyAuth();
   if (loginError) { dlg.showModal(); $("#loginMsg").textContent = "로그인하지 못했어요: " + loginError; }
-  if (sessGet()) pull();
+  if (initUser) pull();
 })();

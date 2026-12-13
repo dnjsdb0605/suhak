@@ -1,7 +1,7 @@
 /* 1you 수학교실 — 화면과 진도 */
 (() => {
   const { G, check, answerHTML } = window.SUHAK_GEN;
-  const AREAS = window.SUHAK_AREAS, CUR = window.SUHAK_CURRICULUM, GAMES = window.SUHAK_GAMES, NOTES = window.SUHAK_NOTES || {}, DRILL = window.SUHAK_DRILL;
+  const AREAS = window.SUHAK_AREAS, CUR = window.SUHAK_CURRICULUM, GAMES = window.SUHAK_GAMES, NOTES = window.SUHAK_NOTES || {}, DRILL = window.SUHAK_DRILL, HERO = window.SUHAK_HERO;
   const $ = s => document.querySelector(s);
   const app = $("#app");
   const PER = 10; // 한 번에 푸는 문제 수
@@ -15,30 +15,39 @@
   /* ---------- 진도 저장 ---------- */
   const KEY = "suhak_v1";
   const today = () => new Date().toLocaleDateString("sv-SE");
-  const blank = () => ({ v: 1, grade: 0, last: "", skills: {}, days: {}, sound: true, games: {} });
+  const blank = () => ({ v: 1, owner: "", grade: 0, last: "", skills: {}, days: {}, sound: true, games: {} });
   let S;
   try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { S = blank(); }
+  if (typeof S.owner !== "string") S.owner = "";
+  if (!S.skills || typeof S.skills !== "object") S.skills = {};
+  if (!S.days || typeof S.days !== "object") S.days = {};
   if (!S.games || typeof S.games !== "object") S.games = {};
   const listeners = [];
   function save(sync) {
     const keys = Object.keys(S.days).sort();
     if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(k => delete S.days[k]);
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+    let ok = false;
+    try { localStorage.setItem(KEY, JSON.stringify(S)); ok = true; } catch {}
     if (sync) listeners.forEach(f => f(S));
     renderStats();
+    return ok;
   }
-  function merge(remote) {
-    if (!remote || typeof remote !== "object") return;
-    for (const [id, r] of Object.entries(remote.skills || {})) {
-      const l = S.skills[id] || { best: 0, solved: 0, correct: 0 };
-      S.skills[id] = { best: Math.max(l.best || 0, r.best || 0), solved: Math.max(l.solved || 0, r.solved || 0), correct: Math.max(l.correct || 0, r.correct || 0) };
+  const stashKey = uid => `${KEY}@${uid}`;
+  function mergeInto(target, source, uid) {
+    if (!target || typeof target !== "object" || !source || typeof source !== "object") return;
+    if (!target.skills || typeof target.skills !== "object") target.skills = {};
+    for (const [id, r] of Object.entries(source.skills || {})) {
+      if (!r || typeof r !== "object") continue;
+      const l = target.skills[id] || { best: 0, solved: 0, correct: 0 };
+      target.skills[id] = { best: Math.max(l.best || 0, r.best || 0), solved: Math.max(l.solved || 0, r.solved || 0), correct: Math.max(l.correct || 0, r.correct || 0) };
     }
-    for (const [d, n] of Object.entries(remote.days || {})) S.days[d] = Math.max(S.days[d] || 0, +n || 0);
-    if (remote.games && typeof remote.games === "object") {
-      if (!S.games || typeof S.games !== "object") S.games = {};
-      for (const [gk, grem] of Object.entries(remote.games)) {
+    if (!target.days || typeof target.days !== "object") target.days = {};
+    for (const [d, n] of Object.entries(source.days || {})) target.days[d] = Math.max(target.days[d] || 0, +n || 0);
+    if (source.games && typeof source.games === "object") {
+      if (!target.games || typeof target.games !== "object") target.games = {};
+      for (const [gk, grem] of Object.entries(source.games)) {
         if (!grem || typeof grem !== "object") continue;
-        const gloc = S.games[gk] && typeof S.games[gk] === "object" ? S.games[gk] : (S.games[gk] = {});
+        const gloc = target.games[gk] && typeof target.games[gk] === "object" ? target.games[gk] : (target.games[gk] = {});
         for (const [id, val] of Object.entries(grem)) {
           if (typeof val !== "number" || !Number.isFinite(val)) continue;
           if (gk === "match" || gk === "bingo") {
@@ -49,10 +58,118 @@
         }
       }
     }
-    if (!S.grade && remote.grade) S.grade = remote.grade;
-    if (!S.last && remote.last) S.last = remote.last;
+    if (!target.grade && source.grade) target.grade = source.grade;
+    if (!target.last && source.last) target.last = source.last;
+    if (uid && HERO) {
+      const validH = h => h && typeof h === "object" && HERO.has(h.id) && h.u === uid;
+      const loc = validH(target.hero) ? target.hero : null;
+      const rem = validH(source.hero) ? source.hero : null;
+      if (loc && rem) {
+        target.hero = (+rem.at || 0) > (+loc.at || 0) ? { id: rem.id, u: rem.u, at: +rem.at || 0 } : loc;
+      } else if (rem) {
+        target.hero = { id: rem.id, u: rem.u, at: +rem.at || 0 };
+      } else if (loc) {
+        target.hero = loc;
+      }
+    }
+  }
+  function readStash(uid) {
+    if (!uid) return null;
+    try {
+      const raw = localStorage.getItem(stashKey(uid));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? parsed : null;
+    } catch { return null; }
+  }
+  function writeStash(uid, data) {
+    if (!uid || !data || typeof data !== "object") return false;
+    const box = blank();
+    box.owner = uid;
+    box.sound = !!data.sound;
+    const prev = readStash(uid);
+    if (prev) mergeInto(box, prev, uid);
+    mergeInto(box, data, uid);
+    const keys = Object.keys(box.days).sort();
+    if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(k => delete box.days[k]);
+    try {
+      localStorage.setItem(stashKey(uid), JSON.stringify(box));
+      return true;
+    } catch { return false; }
+  }
+  function redrawUserPages() {
+    if (P || TA || M || B || TM || LN || BG) return;
+    if (currentPage === "home") home();
+    else if (currentPage === "grade" && currentGrade) gradePage(currentGrade, true);
+    else if (currentPage === "hero") heroPage();
+  }
+  function merge(remote) {
+    if (!remote || typeof remote !== "object") return;
+    const scoreBefore = HERO ? HERO.score(S) : 0;
+    const u = authUser();
+    const uid = (u && u.id) || S.owner || "";
+    mergeInto(S, remote, uid);
+    if (P && HERO) {
+      const scoreAfter = HERO.score(S);
+      P.startScore += (scoreAfter - scoreBefore);
+    }
     save(false);
-    route();
+    redrawUserPages();
+  }
+  function setUser(uid) {
+    if (typeof uid !== "string" || !uid) return false;
+    if (S.owner && S.owner !== uid) {
+      if (!writeStash(S.owner, S)) return false;
+      const sound = S.sound;
+      S = blank();
+      S.sound = sound;
+      S.owner = uid;
+    } else if (!S.owner) {
+      S.owner = uid;
+    }
+    if (S.hero && S.hero.u && S.hero.u !== uid) delete S.hero;
+    const stash = readStash(uid);
+    const scoreBefore = HERO ? HERO.score(S) : 0;
+    if (stash) mergeInto(S, stash, uid);
+    if (P && HERO) {
+      const scoreAfter = HERO.score(S);
+      P.startScore += (scoreAfter - scoreBefore);
+    }
+    const saved = save(false);
+    if (stash && saved) {
+      try { localStorage.removeItem(stashKey(uid)); } catch {}
+    }
+    redrawUserPages();
+    return saved;
+  }
+  function logout() {
+    if (!S.owner) {
+      redrawUserPages();
+      return true;
+    }
+    if (!writeStash(S.owner, S)) return false;
+    const sound = S.sound;
+    S = blank();
+    S.sound = sound;
+    S.owner = "";
+    const saved = save(false);
+    redrawUserPages();
+    return saved;
+  }
+  const authUser = () => (window.SUHAK_AUTH && typeof window.SUHAK_AUTH.user === "function" ? window.SUHAK_AUTH.user() : null);
+  function activeHero() {
+    const u = authUser();
+    if (!u || !u.id || !HERO) return null;
+    const h = S.hero;
+    if (!h || typeof h !== "object" || !HERO.has(h.id) || h.u !== u.id) return null;
+    return h;
+  }
+  function pickHero(id) {
+    const u = authUser();
+    if (!u || !u.id || !HERO || !HERO.has(id)) return;
+    S.hero = { id, u: u.id, at: Date.now() };
+    save(true);
+    if (currentPage === "hero" || currentPage === "home") route();
   }
   function streak() {
     const d = new Date();
@@ -79,7 +196,7 @@
     const vals = Object.values((S.games && S.games.bingo) || {}).map(v => +v || 0).filter(v => v > 0);
     return vals.length ? Math.min(...vals) : 0;
   };
-  window.SUHAK_STORE = { get: () => S, merge, onSave: f => listeners.push(f) };
+  window.SUHAK_STORE = { get: () => S, merge, setUser, logout, onSave: f => listeners.push(f) };
 
   function renderStats() {
     $("#stats").innerHTML = `<span title="연속으로 공부한 날">🔥 연속 <b>${streak()}</b>일</span><span title="오늘 푼 문제">✏️ 오늘 <b>${S.days[today()] || 0}</b>문제</span>`;
@@ -170,6 +287,7 @@
   let TM = null; // 지금 하고 있는 두 팀 대결
   let LN = null; // 지금 하고 있는 수직선 점프
   let BG = null; // 지금 하고 있는 수 빙고
+  let currentPage = "", currentGrade = 0;
   let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null;
   let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10, bgGrade = 0; // 게임에서 고른 학년·목표 점수
 
@@ -217,6 +335,8 @@
     TM = null;
     LN = null;
     BG = null;
+    currentPage = "";
+    currentGrade = 0;
     if (h === "#/daily") { setTab("daily"); return dailyPage(); }
     if ((m = h.match(/^#\/daily\/s\/([^/]+?)(\/v)?$/))) { setTab("daily"); return dailySheetPage(decodeURIComponent(m[1]), !!m[2]); }
     if ((m = h.match(/^#\/daily\/a\/([^/]+)$/))) { setTab("daily"); return dailyAnswerPage(decodeURIComponent(m[1])); }
@@ -239,6 +359,7 @@
     if (h === "#/tools") { setTab("tools"); return window.SUHAK_TOOLS.list(app); }
     if (h === "#/tools/blocks") { setTab("tools"); return window.SUHAK_TOOLS.blocks(app); }
     if (h === "#/tools/frac") { setTab("tools"); return window.SUHAK_TOOLS.frac(app); }
+    if (h === "#/hero") { setTab("hero"); return heroPage(); }
     if ((m = h.match(/^#\/g\/([1-6])$/))) { setTab("practice"); return gradePage(+m[1]); }
     if ((m = h.match(/^#\/p\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on) { setTab("practice"); return startPractice(m[1]); }
     setTab("practice");
@@ -246,15 +367,32 @@
   }
   window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
 
+  function heroPage() {
+    currentPage = "hero";
+    if (!HERO) return;
+    HERO.renderPage(app, {
+      S,
+      user: authUser(),
+      hero: activeHero(),
+      pickHero,
+      openLogin: () => { if (window.SUHAK_AUTH) window.SUHAK_AUTH.openLogin(); }
+    });
+  }
+
   /* ---------- 첫 화면 ---------- */
   function home() {
+    currentPage = "home";
     document.title = "1you 수학교실";
     const last = SKILLS[S.last];
+    const heroCard = HERO ? HERO.homeCardHTML(S, authUser(), activeHero()) : "";
     app.innerHTML = `
-      <section class="hero">
-        <h1>오늘도 수학 한 걸음!</h1>
-        <p>학년을 고르고 배울 내용을 하나씩 풀어 보세요. 10문제를 풀면 별을 받아요.</p>
-        ${last && last.on ? `<a class="btn fill" href="#/p/${last.id}">이어서 하기 · ${last.grade}학년 ${last.name}</a>` : ""}
+      <section class="hero${heroCard ? " hero-split" : ""}">
+        <div class="hero-copy">
+          <h1>오늘도 수학 한 걸음!</h1>
+          <p>학년을 고르고 배울 내용을 하나씩 풀어 보세요. 10문제를 풀면 별을 받아요.</p>
+          ${last && last.on ? `<a class="btn fill" href="#/p/${last.id}">이어서 하기 · ${last.grade}학년 ${last.name}</a>` : ""}
+        </div>
+        ${heroCard}
       </section>
       <h2 class="sec">학년 고르기</h2>
       <div class="grades">
@@ -274,9 +412,11 @@
   function gameCard(gm) {
     return `<a class="game" href="${gm.url}" target="_blank" rel="noopener"><span class="gi">${gm.icon}</span><span><b>게임으로 더 연습하기: ${gm.name}</b><small>${gm.desc}</small></span><span class="go">↗</span></a>`;
   }
-  function gradePage(g) {
+  function gradePage(g, silent) {
+    currentPage = "grade";
+    currentGrade = g;
     document.title = `${g}학년 · 1you 수학교실`;
-    if (S.grade !== g) { S.grade = g; save(true); }
+    if (!silent && S.grade !== g) { S.grade = g; save(true); }
     const all = gradeSkills(g), on = all.filter(s => s.on);
     const got = on.reduce((t, s) => t + stars(s.id), 0);
     const next = on.find(s => stars(s.id) < 3);
@@ -310,7 +450,7 @@
     const sk = SKILLS[id];
     document.title = `${sk.name} · 1you 수학교실`;
     S.last = id; save(false);
-    P = { sk, i: 0, ok: 0, marks: [], p: null, v: {}, f: "a", state: "ask", seen: new Set(), onSubmit: submitPractice, onAdvance: advancePractice };
+    P = { sk, i: 0, ok: 0, marks: [], p: null, v: {}, f: "a", state: "ask", seen: new Set(), startScore: HERO ? HERO.score(S) : 0, onSubmit: submitPractice, onAdvance: advancePractice };
     nextProblem();
   }
   function nextProblem() {
@@ -393,6 +533,7 @@
     const list = gradeSkills(sk.grade).filter(s => s.on), idx = list.findIndex(s => s.id === sk.id);
     const nx = list.slice(idx + 1).find(s => stars(s.id) < 3) || list.find(s => stars(s.id) < 3 && s.id !== sk.id);
     const msg = st === 3 ? "모두 맞혔어요! 정말 멋져요!" : st === 2 ? "아주 잘했어요! 한 번 더 하면 별 3개도 받을 수 있어요." : st === 1 ? "좋아요! 조금만 더 연습해 봐요." : "괜찮아요. 풀이를 보며 한 번 더 해 봐요.";
+    const hr = HERO ? HERO.practiceResultHTML(S, authUser(), activeHero(), P.startScore) : { html: "", leveledUp: false };
     P.state = "done";
     app.innerHTML = `
       <nav class="crumb"><a href="#/g/${sk.grade}">← ${sk.grade}학년</a></nav>
@@ -401,6 +542,7 @@
         <div class="bigstars">${starHTML(st)}</div>
         <h1>${PER}문제 중 ${n}문제 맞혔어요</h1>
         <p>${msg}${st > before ? " 새 별을 받았어요!" : ""}</p>
+        ${hr.html}
         <div class="row">
           <a class="btn fill" href="#/p/${sk.id}" data-again>다시 하기</a>
           ${nx ? `<a class="btn line" href="#/p/${nx.id}">다음: ${nx.name}</a>` : ""}
@@ -409,7 +551,7 @@
       </section>`;
     window.scrollTo(0, 0);
     app.querySelector("[data-again]").addEventListener("click", e => { e.preventDefault(); startPractice(sk.id); window.scrollTo(0, 0); });
-    if (st === 3) confetti();
+    if (st === 3 || hr.leveledUp) confetti();
   }
 
   /* ---------- 수학 게임 목록 ---------- */
@@ -3199,6 +3341,8 @@
     else if (k === "Tab" || k === "ArrowRight" || k === "ArrowDown" || k === "/") { if (sess.state === "ask") { e.preventDefault(); pressKey(sess, e.shiftKey && k === "Tab" ? "back" : "tab"); } }
     else if (k === "ArrowLeft" || k === "ArrowUp") { if (sess.state === "ask") { e.preventDefault(); pressKey(sess, "back"); } }
   });
+
+  window.addEventListener("suhak-auth", redrawUserPages);
 
   renderStats();
   route();
