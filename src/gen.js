@@ -1150,6 +1150,139 @@
       const why = `커지는 수가 ${d0}, ${d0 + dd}, ${d0 + 2 * dd}…처럼 ${dd}씩 늘어나는 규칙이에요. ${seq[pos - 1]} + ${add} = ${j(ans, "이에요")}.`;
       return num(`규칙을 찾아 □에 알맞은 수를 쓰세요.<div class="eq" style="white-space:normal;line-height:1.5;font-size:clamp(18px,4.6vw,25px)">${disp}</div>`, ans, why);
     },
+    "g4-calc"() {
+      const m = R(0, 4);
+      const linesHTML = rows => `<div style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px;margin:8px auto 6px;padding:10px 14px;background:#F8FAFD;border:1.5px solid #D8E1EE;border-radius:14px;max-width:100%;font-size:clamp(18px,6vw,28px);font-weight:900;line-height:1.35;font-variant-numeric:tabular-nums">${rows.map(r => `<div style="white-space:nowrap">${r}</div>`).join("")}</div>`;
+      if (m === 0) {
+        // 1) 덧셈 배열
+        const k = R(0, 2), d = pick([10, 100, 1000]);
+        if (k === 0) {
+          const a0 = d === 10 ? R(1, 20) * 10 : d === 100 ? R(1, 15) * 100 : 1000;
+          const b0 = d === 10 ? R(1, 20) * 10 : d === 100 ? R(1, 15) * 100 : R(1, 2) * 1000;
+          const rows = [0, 1, 2, 3].map(i => `${a0 + i * d} + ${b0 + i * d} = ${i < 3 ? a0 + b0 + 2 * i * d : B}`);
+          const ans = a0 + b0 + 6 * d;
+          return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, ans, `더하는 두 수가 모두 ${d}씩 커지므로 합은 ${2 * d}씩 커져요. ${ans - 2 * d} + ${2 * d} = ${j(ans, "이에요")}.`);
+        }
+        if (k === 1) {
+          const first = Math.random() < 0.5;
+          const a0 = d === 10 ? R(10, 50) * 10 : d === 100 ? R(1, 35) * 100 : R(1, 3) * 1000;
+          const b0 = d === 10 ? R(10, 40) * 10 : d === 100 ? R(1, 25) * 100 : R(1, 3) * 1000;
+          const rows = [0, 1, 2, 3].map(i => {
+            const a = first ? a0 + i * d : a0, b = first ? b0 : b0 + i * d;
+            return `${a} + ${b} = ${i < 3 ? a + b : B}`;
+          });
+          const ans = a0 + b0 + 3 * d;
+          return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, ans, `더하는 두 수 중 ${first ? "앞의 수만" : "뒤의 수만"} ${d}씩 커지므로 합도 ${d}씩 커져요. ${ans - d} + ${d} = ${j(ans, "이에요")}.`);
+        }
+        const a0 = d === 10 ? R(10, 40) * 10 : d === 100 ? R(1, 30) * 100 : R(1, 4) * 1000;
+        const b0 = d === 10 ? R(4, 15) * 10 : d === 100 ? R(4, 15) * 100 : R(4, 5) * 1000;
+        const ans = a0 + b0;
+        const rows = [0, 1, 2, 3].map(i => `${a0 + i * d} + ${b0 - i * d} = ${i < 3 ? ans : B}`);
+        return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, ans, `앞의 수는 ${d}씩 커지고 뒤의 수는 ${d}씩 작아져서 합이 항상 같아요. 그래서 답은 ${j(ans, "이에요")}.`);
+      }
+      if (m === 1) {
+        // 2) 뺄셈 배열
+        const k = R(0, 2), d = pick([10, 100, 1000]);
+        if (k === 0) {
+          const b = d === 10 ? R(10, 30) * 10 : d === 100 ? R(1, 9) * 100 : R(1, 3) * 1000;
+          const a0 = b + (d === 10 ? R(4, 20) * 10 : d === 100 ? R(4, 15) * 100 : R(4, 6) * 1000);
+          const rows = [0, 1, 2, 3].map(i => `${a0 - i * d} − ${b} = ${i < 3 ? a0 - i * d - b : B}`);
+          const ans = a0 - 3 * d - b;
+          return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, ans, `빼는 수는 같고 앞의 수만 ${d}씩 작아지므로 차도 ${d}씩 작아져요. ${ans + d} − ${d} = ${j(ans, "이에요")}.`);
+        }
+        if (k === 1) {
+          const b = d === 10 ? R(10, 30) * 10 : d === 100 ? R(1, 9) * 100 : R(1, 3) * 1000;
+          const a0 = b + (d === 10 ? R(2, 15) * 10 : d === 100 ? R(2, 12) * 100 : R(1, 3) * 1000);
+          const rows = [0, 1, 2, 3].map(i => `${a0 + i * d} − ${b} = ${i < 3 ? a0 + i * d - b : B}`);
+          const ans = a0 + 3 * d - b;
+          return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, ans, `빼는 수는 같고 앞의 수만 ${d}씩 커지므로 차도 ${d}씩 커져요. ${ans - d} + ${d} = ${j(ans, "이에요")}.`);
+        }
+        const b0 = d === 10 ? R(10, 40) * 10 : d === 100 ? R(1, 20) * 100 : R(1, 3) * 1000;
+        const diff = d === 10 ? R(10, 40) * 10 : d === 100 ? R(1, 25) * 100 : R(1, 3) * 1000;
+        const a0 = b0 + diff;
+        const rows = [0, 1, 2, 3].map(i => `${a0 + i * d} − ${b0 + i * d} = ${i < 3 ? diff : B}`);
+        return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, diff, `앞의 수와 빼는 수가 모두 ${d}씩 커지므로 차가 항상 같아요. 그래서 답은 ${j(diff, "이에요")}.`);
+      }
+      if (m === 2) {
+        // 3) 곱셈 배열
+        const b = pick([11, 12, 15, 25, 101]);
+        let step, a0;
+        if (b === 101) {
+          step = pick([1, 10]);
+          a0 = R(1, 6) * step;
+        } else if (b === 25) {
+          step = pick([4, 10]);
+          a0 = R(1, 6) * step;
+        } else {
+          step = pick([10, 10, 20]);
+          a0 = R(1, 5) * step;
+        }
+        const rows = [0, 1, 2, 3].map(i => `${a0 + i * step} × ${b} = ${i < 3 ? (a0 + i * step) * b : B}`);
+        const ans = (a0 + 3 * step) * b, delta = step * b;
+        return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, ans, `곱하는 수 ${j(b, "은는")} 같고 앞의 수가 ${step}씩 커지므로 곱은 ${delta}씩 커져요. ${ans - delta} + ${delta} = ${j(ans, "이에요")}.`);
+      }
+      if (m === 3) {
+        // 4) 나눗셈 배열
+        if (Math.random() < 0.5) {
+          const div = pick([11, 12, 15, 20, 25, 30]);
+          const qStep = pick([10, 10, 20]);
+          const q0 = R(1, qStep === 20 ? 3 : 5) * qStep;
+          const rows = [0, 1, 2, 3].map(i => {
+            const q = q0 + i * qStep;
+            return `${q * div} ÷ ${div} = ${i < 3 ? q : B}`;
+          });
+          const ans = q0 + 3 * qStep, dStep = div * qStep;
+          return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, ans, `나누는 수 ${j(div, "은는")} 같고 나누어지는 수가 ${dStep}씩 커지므로 몫은 ${qStep}씩 커져요. ${ans - qStep} + ${qStep} = ${j(ans, "이에요")}.`);
+        }
+        const dbl = Math.random() < 0.5;
+        const mults = dbl ? [1, 2, 4, 8] : [1, 2, 3, 4];
+        const q = R(3, dbl ? 15 : 25), d0 = R(2, dbl ? 12 : 15), a0 = q * d0;
+        const rows = mults.map((f, i) => `${a0 * f} ÷ ${d0 * f} = ${i < 3 ? q : B}`);
+        const why = dbl
+          ? `나누어지는 수와 나누는 수가 함께 2배씩 커지므로 몫은 항상 같아요. 그래서 답은 ${j(q, "이에요")}.`
+          : `나누어지는 수와 나누는 수가 함께 2배, 3배, 4배가 되므로 몫은 항상 같아요. 그래서 답은 ${j(q, "이에요")}.`;
+        return num(`계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div>`, q, why);
+      }
+      // 5) 크기가 같은 식 (등호)
+      const k = R(0, 2);
+      if (k === 0) {
+        const delta = pick([2, 3, 4, 5, 10, 20, 30, 50, 100]);
+        let a, b;
+        if (delta <= 5) { a = R(15, 80); b = R(delta + 3, 60); }
+        else if (delta <= 30) { a = R(40, 200); b = R(delta + 10, 150); }
+        else { a = R(3, 15) * 50; b = R(delta / 50 + 2, 12) * 50; }
+        const up = Math.random() < 0.5;
+        const c = up ? a + delta : a - delta;
+        const ans = up ? b - delta : b + delta;
+        const why = up
+          ? `앞의 수가 ${a}에서 ${j(c, "으로")} ${delta}만큼 커졌으므로 뒤의 수는 ${delta}만큼 작아져야 양쪽이 같아요. ${b} − ${delta} = ${j(ans, "이에요")}.`
+          : `앞의 수가 ${a}에서 ${j(c, "으로")} ${delta}만큼 작아졌으므로 뒤의 수는 ${delta}만큼 커져야 양쪽이 같아요. ${b} + ${delta} = ${j(ans, "이에요")}.`;
+        return num(`양쪽 식의 크기가 같도록 □에 알맞은 수를 쓰세요.<div class="eq" style="white-space:nowrap;font-size:clamp(20px,6.6vw,34px)">${a} + ${b} = ${c} + ${B}</div>`, ans, why);
+      }
+      if (k === 1) {
+        const delta = pick([2, 3, 5, 10, 20, 50, 100]);
+        let a, b;
+        if (delta <= 5) { b = R(delta + 4, 40); a = b + R(10, 60); }
+        else if (delta <= 20) { b = R(delta + 10, 90); a = b + R(20, 120); }
+        else { b = R(delta / 50 + 2, 10) * 50; a = b + R(2, 12) * 50; }
+        const up = Math.random() < 0.5;
+        const c = up ? a + delta : a - delta;
+        const ans = up ? b + delta : b - delta;
+        const why = up
+          ? `앞의 수가 ${delta}만큼 커졌으므로 빼는 수도 ${delta}만큼 커져야 차가 같아요. ${b} + ${delta} = ${j(ans, "이에요")}.`
+          : `앞의 수가 ${delta}만큼 작아졌으므로 빼는 수도 ${delta}만큼 작아져야 차가 같아요. ${b} − ${delta} = ${j(ans, "이에요")}.`;
+        return num(`양쪽 식의 크기가 같도록 □에 알맞은 수를 쓰세요.<div class="eq" style="white-space:nowrap;font-size:clamp(20px,6.6vw,34px)">${a} − ${b} = ${c} − ${B}</div>`, ans, why);
+      }
+      const f = pick([2, 3, 4]);
+      const up = Math.random() < 0.5;
+      let a, b, c, ans;
+      if (up) { a = R(3, 25); ans = R(2, 12); b = ans * f; c = a * f; }
+      else { c = R(3, 25); a = c * f; b = R(2, 12); ans = b * f; }
+      const why = up
+        ? `앞의 수가 ${f}배가 되었으므로 뒤의 수는 ${j(f, "으로")} 나누어야 곱이 같아요. ${b} ÷ ${f} = ${j(ans, "이에요")}.`
+        : `앞의 수가 ${j(f, "으로")} 나누어졌으므로 뒤의 수는 ${f}배가 되어야 곱이 같아요. ${b} × ${f} = ${j(ans, "이에요")}.`;
+      return num(`양쪽 식의 크기가 같도록 □에 알맞은 수를 쓰세요.<div class="eq" style="white-space:nowrap;font-size:clamp(20px,6.6vw,34px)">${a} × ${b} = ${c} × ${B}</div>`, ans, why);
+    },
 
     /* ---------- 5학년 ---------- */
     "g5-mix"() {
