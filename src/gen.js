@@ -870,6 +870,146 @@
       }
       return num(eq(`${tot}초 = ${B}분 ${sec}초`), min, `1분 = 60초이므로 ${min * 60}초는 ${min}분이에요. 그래서 ${tot}초 = ${min}분 ${sec}초예요.`);
     },
+    "g3-pict"() {
+      const themes = [
+        {
+          title: "마을별 사과 생산량", head: "마을", col2: "사과 수", noun: "사과", unit: "상자", icon: "apple",
+          items: ["가 마을", "나 마을", "다 마을", "라 마을"],
+          read: x => `${x}의 사과 생산량은 몇 상자일까요?`,
+          ext: w => `사과 생산량이 가장 ${w ? "많은" : "적은"} 마을은 어디일까요?`,
+          diff: (a, b) => `${j(a, "은는")} ${b}보다 사과를 몇 상자 더 많이 생산했을까요?`,
+          sum: "그림그래프에 나타난 마을의 사과 생산량은 모두 몇 상자일까요?"
+        },
+        {
+          title: "반별 빌린 책 수", head: "반", col2: "책 수", noun: "책", unit: "권", icon: "book",
+          items: ["1반", "2반", "3반", "4반"],
+          read: x => `${x}에서 빌린 책은 몇 권일까요?`,
+          ext: w => `빌린 책이 가장 ${w ? "많은" : "적은"} 반은 어느 반일까요?`,
+          diff: (a, b) => `${j(a, "은는")} ${b}보다 책을 몇 권 더 많이 빌렸을까요?`,
+          sum: "그림그래프에 나타난 반에서 빌린 책은 모두 몇 권일까요?"
+        },
+        {
+          title: "농장별 우유 양", head: "농장", col2: "우유 양", noun: "우유", unit: "병", icon: "milk",
+          items: ["가 농장", "나 농장", "다 농장", "라 농장"],
+          read: x => `${x}의 우유 양은 몇 병일까요?`,
+          ext: w => `우유 양이 가장 ${w ? "많은" : "적은"} 농장은 어디일까요?`,
+          diff: (a, b) => `${j(a, "은는")} ${b}보다 우유가 몇 병 더 많을까요?`,
+          sum: "그림그래프에 나타난 농장의 우유 양은 모두 몇 병일까요?"
+        },
+        {
+          title: "공원별 심은 나무 수", head: "공원", col2: "나무 수", noun: "나무", unit: "그루", icon: "tree",
+          items: ["가 공원", "나 공원", "다 공원", "라 공원"],
+          read: x => `${x}에 심은 나무는 몇 그루일까요?`,
+          ext: w => `심은 나무가 가장 ${w ? "많은" : "적은"} 공원은 어디일까요?`,
+          diff: (a, b) => `${j(a, "은는")} ${b}보다 나무를 몇 그루 더 많이 심었을까요?`,
+          sum: "그림그래프에 나타난 공원에 심은 나무는 모두 몇 그루일까요?"
+        },
+        {
+          title: "모둠별 받은 별 수", head: "모둠", col2: "별 수", noun: "별", unit: "개", icon: "star",
+          items: ["1모둠", "2모둠", "3모둠", "4모둠"],
+          read: x => `${j(x, "이가")} 받은 별은 몇 개일까요?`,
+          ext: w => `받은 별이 가장 ${w ? "많은" : "적은"} 모둠은 어느 모둠일까요?`,
+          diff: (a, b) => `${j(a, "은는")} ${b}보다 별을 몇 개 더 많이 받았을까요?`,
+          sum: "그림그래프에 나타난 모둠이 받은 별은 모두 몇 개일까요?"
+        }
+      ];
+      const iconBody = {
+        apple: '<path d="M14 7 C14 4 16 3 18 3" fill="none" stroke="#6D4C2F" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="18.5" cy="6" rx="3.2" ry="1.8" transform="rotate(-22 18.5 6)" fill="#34A853"/><path d="M14 8 C10 6 5 9 5.5 15 C6 21 10 25 14 23.5 C18 25 22 21 22.5 15 C23 9 18 6 14 8 Z" fill="#EA4335" stroke="#B71C1C" stroke-width="1.6"/><ellipse cx="10" cy="13.5" rx="1.6" ry="3" transform="rotate(-15 10 13.5)" fill="#FF8A80" opacity="0.75"/>',
+        book: '<rect x="4" y="4" width="20" height="20" rx="3" fill="#4285F4" stroke="#1A56C4" stroke-width="1.6"/><rect x="4" y="4" width="5" height="20" rx="1.5" fill="#1A56C4"/><rect x="11.5" y="8" width="9.5" height="4.5" rx="1" fill="#fff"/><line x1="11.5" y1="16" x2="21" y2="16" stroke="#D2E3FC" stroke-width="1.8" stroke-linecap="round"/><line x1="11.5" y1="19.5" x2="18.5" y2="19.5" stroke="#D2E3FC" stroke-width="1.8" stroke-linecap="round"/>',
+        milk: '<rect x="10" y="3" width="8" height="3.2" rx="1" fill="#4285F4" stroke="#1A56C4" stroke-width="1.3"/><path d="M10.5 6.2 L17.5 6.2 L20.5 11.5 L20.5 23.5 A2 2 0 0 1 18.5 25.5 L9.5 25.5 A2 2 0 0 1 7.5 23.5 L7.5 11.5 Z" fill="#FFFFFF" stroke="#1B2433" stroke-width="1.7" stroke-linejoin="round"/><rect x="8.3" y="14" width="11.4" height="6.2" fill="#4285F4"/>',
+        tree: '<rect x="11.8" y="17.5" width="4.4" height="7.5" rx="1" fill="#8D5524" stroke="#5D3A1A" stroke-width="1.3"/><circle cx="14" cy="11.5" r="7.2" fill="#34A853" stroke="#1E7E34" stroke-width="1.6"/><circle cx="9.2" cy="14" r="4.5" fill="#34A853" stroke="#1E7E34" stroke-width="1.4"/><circle cx="18.8" cy="14" r="4.5" fill="#34A853" stroke="#1E7E34" stroke-width="1.4"/><circle cx="14" cy="12" r="6" fill="#34A853"/>',
+        star: '<polygon points="14,3 17.3,10 25,10.9 19.3,16.1 20.8,23.8 14,20 7.2,23.8 8.7,16.1 3,10.9 10.7,10" fill="#FBBC05" stroke="#C58600" stroke-width="1.7" stroke-linejoin="round"/>'
+      };
+      const iconG = (kind, x, y, size) => `<g transform="translate(${x} ${y}) scale(${+(size / 28).toFixed(4)})">${iconBody[kind]}</g>`;
+
+      const th = pick(themes);
+      const cnt = pick([3, 4]);
+      const items = th.items.slice(0, cnt);
+      const pool = [];
+      for (let v = 11; v <= 59; v++) pool.push(v);
+      const vals = shuffle(pool).slice(0, cnt);
+
+      const vw = 300, tx = 2, tw = 296, leftW = 68, rightX = tx + leftW, headY = 24, headH = 26;
+      const bigSize = 24, bigStep = 26, smallSize = 12, smallStep = 14, padX = 8, maxIconW = tw - leftW - padX * 2;
+      let curY = headY + headH;
+      let rowsSVG = "";
+      items.forEach((name, i) => {
+        const tens = Math.floor(vals[i] / 10), ones = vals[i] % 10;
+        const bigW = tens * bigSize + (tens - 1) * (bigStep - bigSize);
+        const smallW = ones > 0 ? ones * smallSize + (ones - 1) * (smallStep - smallSize) : 0;
+        const twoLine = ones > 0 && bigW + 8 + smallW > maxIconW;
+        const rowH = twoLine ? 48 : 34;
+        rowsSVG += `<rect x="${tx}" y="${curY}" width="${leftW}" height="${rowH}" fill="#F2F5FA"/>`;
+        rowsSVG += `<rect x="${rightX}" y="${curY}" width="${tw - leftW}" height="${rowH}" fill="#fff"/>`;
+        rowsSVG += `<line x1="${tx}" y1="${curY}" x2="${tx + tw}" y2="${curY}" stroke="#CDD5E1" stroke-width="1.5"/>`;
+        rowsSVG += `<text x="${tx + leftW / 2}" y="${curY + rowH / 2}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${name}</text>`;
+        const bigY = curY + 5;
+        for (let b = 0; b < tens; b++) {
+          rowsSVG += iconG(th.icon, rightX + padX + b * bigStep, bigY, bigSize);
+        }
+        const smallStartX = twoLine ? rightX + padX : rightX + padX + bigW + 8;
+        const smallY = twoLine ? curY + 32 : curY + (rowH - smallSize) / 2;
+        for (let s = 0; s < ones; s++) {
+          rowsSVG += iconG(th.icon, smallStartX + s * smallStep, smallY, smallSize);
+        }
+        curY += rowH;
+      });
+      const legY = curY + 6;
+      const vh = legY + 30;
+      const svgInner =
+        `<text x="${vw / 2}" y="15" font-size="13.5" font-weight="800" fill="#556072" text-anchor="middle">&lt;${th.title}&gt;</text>` +
+        `<rect x="${tx}" y="${headY}" width="${tw}" height="${headH}" fill="#E3EDFE"/>` +
+        `<text x="${tx + leftW / 2}" y="${headY + headH / 2}" font-size="12.5" font-weight="800" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">${th.head}</text>` +
+        `<text x="${rightX + (tw - leftW) / 2}" y="${headY + headH / 2}" font-size="12.5" font-weight="800" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">${th.col2}</text>` +
+        rowsSVG +
+        `<line x1="${rightX}" y1="${headY}" x2="${rightX}" y2="${curY}" stroke="#CDD5E1" stroke-width="1.5"/>` +
+        `<rect x="${tx}" y="${headY}" width="${tw}" height="${curY - headY}" fill="none" stroke="#CDD5E1" stroke-width="1.5"/>` +
+        iconG(th.icon, 28, legY + 2, bigSize) +
+        `<text x="56" y="${legY + 14}" font-size="12.5" font-weight="800" fill="#556072" dominant-baseline="central">큰 그림 10${th.unit}</text>` +
+        iconG(th.icon, 164, legY + 8, smallSize) +
+        `<text x="180" y="${legY + 14}" font-size="12.5" font-weight="800" fill="#556072" dominant-baseline="central">작은 그림 1${th.unit}</text>`;
+      const graphHTML = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:300px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${th.title} 그림그래프">${svgInner}</svg>`;
+
+      const m = R(0, 4);
+      if (m === 0) {
+        const idx = R(0, cnt - 1), v = vals[idx], tens = Math.floor(v / 10), ones = v % 10;
+        const why = ones === 0
+          ? `${j(items[idx], "은는")} 큰 그림이 ${tens}개이므로 10 × ${tens} = ${j(v + th.unit, "이에요")}.`
+          : `${j(items[idx], "은는")} 큰 그림 ${tens}개(${tens * 10})와 작은 그림 ${ones}개(${ones})이므로 ${tens * 10} + ${ones} = ${j(v + th.unit, "이에요")}.`;
+        return num(`${graphHTML}${th.read(items[idx])}`, v, why);
+      }
+      if (m === 1) {
+        const wantMax = Math.random() < 0.5;
+        const targetVal = wantMax ? Math.max(...vals) : Math.min(...vals);
+        const ans = items[vals.indexOf(targetVal)];
+        return {
+          q: `${graphHTML}${th.ext(wantMax)}`,
+          type: "choice",
+          ans,
+          choices: shuffle([...items]),
+          why: `${j(ans, "이가")} ${j(targetVal + th.unit, "으로")} 가장 ${wantMax ? "많아요" : "적어요"}.`
+        };
+      }
+      if (m === 2) {
+        const pair = shuffle(Array.from({ length: cnt }, (_, i) => i)).slice(0, 2);
+        const [hi, lo] = vals[pair[0]] > vals[pair[1]] ? pair : [pair[1], pair[0]];
+        const diff = vals[hi] - vals[lo];
+        return num(`${graphHTML}${th.diff(items[hi], items[lo])}`, diff,
+          `${j(items[hi], "은는")} ${vals[hi]}${th.unit}, ${j(items[lo], "은는")} ${j(vals[lo] + th.unit, "이에요")}. ${vals[hi]} − ${vals[lo]} = ${j(diff, "이에요")}.`);
+      }
+      if (m === 3) {
+        const sum = vals.reduce((a, b) => a + b, 0);
+        return num(`${graphHTML}${th.sum}`, sum,
+          `각 ${th.head}의 수를 모두 더해요. ${vals.join(" + ")} = ${j(sum + th.unit, "이에요")}.`);
+      }
+      const tens = R(1, 9);
+      const ones = tens === 1 ? R(1, 9) : (Math.random() < 0.15 ? 0 : R(1, 9));
+      const target = tens * 10 + ones;
+      const why = ones === 0
+        ? `큰 그림 1개가 10${th.unit}이므로 ${j(target + th.unit, "은는")} 큰 그림 ${tens}개로 나타내요.`
+        : `큰 그림 1개는 10${th.unit}, 작은 그림 1개는 ${j("1" + th.unit, "이에요")}. ${j(target, "은는")} 10이 ${tens}개, 1이 ${ones}개이므로 큰 그림이 ${tens}개 필요해요.`;
+      return num(`${graphHTML}이 그림그래프에 ${th.noun} ${j(target + th.unit, "을를")} 더 나타내려면 큰 그림이 몇 개 필요할까요?`, tens, why);
+    },
 
     /* ---------- 4학년 ---------- */
     "g4-big"() {
