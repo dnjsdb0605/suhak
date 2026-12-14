@@ -1423,6 +1423,127 @@
         : `앞의 수가 ${j(f, "으로")} 나누어졌으므로 뒤의 수는 ${f}배가 되어야 곱이 같아요. ${b} × ${f} = ${j(ans, "이에요")}.`;
       return num(`양쪽 식의 크기가 같도록 □에 알맞은 수를 쓰세요.<div class="eq" style="white-space:nowrap;font-size:clamp(20px,6.6vw,34px)">${a} × ${b} = ${c} × ${B}</div>`, ans, why);
     },
+    "g4-bar"() {
+      const themes = [
+        {
+          title: "좋아하는 운동별 학생 수", unit: "명",
+          items: () => shuffle(["축구", "피구", "수영", "농구", "달리기", "줄넘기"]).slice(0, 4),
+          stepQ: "세로 눈금 한 칸은 몇 명을 나타낼까요?",
+          readQ: x => `${j(x, "을를")} 좋아하는 학생은 몇 명일까요?`,
+          diffQ: (a, b) => `${j(a, "을를")} 좋아하는 학생은 ${b}보다 몇 명 더 많을까요?`,
+          extQ: w => `좋아하는 학생이 가장 ${w ? "많은" : "적은"} 운동은 무엇일까요?`,
+          sumQ: "조사한 학생은 모두 몇 명일까요?"
+        },
+        {
+          title: "좋아하는 과일별 학생 수", unit: "명",
+          items: () => shuffle(["사과", "딸기", "수박", "포도", "복숭아", "바나나"]).slice(0, 4),
+          stepQ: "세로 눈금 한 칸은 몇 명을 나타낼까요?",
+          readQ: x => `${j(x, "을를")} 좋아하는 학생은 몇 명일까요?`,
+          diffQ: (a, b) => `${j(a, "을를")} 좋아하는 학생은 ${b}보다 몇 명 더 많을까요?`,
+          extQ: w => `좋아하는 학생이 가장 ${w ? "많은" : "적은"} 과일은 무엇일까요?`,
+          sumQ: "조사한 학생은 모두 몇 명일까요?"
+        },
+        {
+          title: "반별 모은 빈 병 수", unit: "개",
+          items: () => ["1반", "2반", "3반", "4반"],
+          stepQ: "세로 눈금 한 칸은 몇 개를 나타낼까요?",
+          readQ: x => `${j(x, "이가")} 모은 빈 병은 몇 개일까요?`,
+          diffQ: (a, b) => `${j(a, "은는")} ${b}보다 빈 병을 몇 개 더 많이 모았을까요?`,
+          extQ: w => `빈 병을 가장 ${w ? "많이" : "적게"} 모은 반은 어느 반일까요?`,
+          sumQ: "네 반이 모은 빈 병은 모두 몇 개일까요?"
+        },
+        {
+          title: "요일별 읽은 책 쪽수", unit: "쪽",
+          items: () => ["월요일", "화요일", "수요일", "목요일"],
+          stepQ: "세로 눈금 한 칸은 몇 쪽을 나타낼까요?",
+          readQ: x => `${x}에 읽은 책은 몇 쪽일까요?`,
+          diffQ: (a, b) => `${a}에는 ${b}보다 책을 몇 쪽 더 많이 읽었을까요?`,
+          extQ: w => `책을 가장 ${w ? "많이" : "적게"} 읽은 요일은 언제일까요?`,
+          sumQ: "네 요일 동안 읽은 책은 모두 몇 쪽일까요?"
+        },
+        {
+          title: "마을별 심은 나무 수", unit: "그루",
+          items: () => ["가 마을", "나 마을", "다 마을", "라 마을"],
+          stepQ: "세로 눈금 한 칸은 몇 그루를 나타낼까요?",
+          readQ: x => `${x}에 심은 나무는 몇 그루일까요?`,
+          diffQ: (a, b) => `${j(a, "은는")} ${b}보다 나무를 몇 그루 더 많이 심었을까요?`,
+          extQ: w => `나무를 가장 ${w ? "많이" : "적게"} 심은 마을은 어디일까요?`,
+          sumQ: "네 마을에 심은 나무는 모두 몇 그루일까요?"
+        }
+      ];
+      const th = pick(themes);
+      const items = th.items();
+      const step = pick([1, 2, 5, 10]);
+      const maxTick = 10;
+      let ticks;
+      do {
+        ticks = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, 4);
+      } while (Math.max(...ticks) < 6);
+      const vals = ticks.map(t => t * step);
+
+      const vw = 300, vh = 218, plotX = 46, plotY = 44, plotW = 244, tickH = 14, plotH = maxTick * tickH;
+      const colW = plotW / 4, barW = 30;
+      let gridSVG = `<rect x="${plotX}" y="${plotY}" width="${plotW}" height="${plotH}" fill="#fff"/>`;
+      for (let k = 1; k <= maxTick; k++) {
+        const y = plotY + plotH - k * tickH;
+        const major = k % 5 === 0;
+        gridSVG += `<line x1="${plotX}" y1="${y}" x2="${plotX + plotW}" y2="${y}" stroke="${major ? "#9AA6B8" : "#D5DCE6"}" stroke-width="${major ? 1.4 : 1.1}"/>`;
+      }
+      let yLabels = `<text x="${plotX - 4}" y="${plotY - 12}" font-size="12" font-weight="800" fill="#556072" text-anchor="end">(${th.unit})</text>`;
+      for (let k = 0; k <= maxTick; k += 5) {
+        const y = plotY + plotH - k * tickH;
+        yLabels += `<text x="${plotX - 7}" y="${y}" font-size="12" font-weight="800" fill="#1B2433" text-anchor="end" dominant-baseline="central">${k * step}</text>`;
+      }
+      let barsSVG = "", xLabels = "";
+      items.forEach((name, i) => {
+        const cx = plotX + i * colW + colW / 2;
+        const bh = ticks[i] * tickH;
+        const by = plotY + plotH - bh;
+        barsSVG += `<rect x="${+(cx - barW / 2).toFixed(1)}" y="${by}" width="${barW}" height="${bh}" fill="#4285F4" stroke="#1A56C4" stroke-width="1.4"/>`;
+        xLabels += `<text x="${+cx.toFixed(1)}" y="${plotY + plotH + 18}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${name}</text>`;
+      });
+      const axesSVG = `<line x1="${plotX}" y1="${plotY}" x2="${plotX}" y2="${plotY + plotH}" stroke="#1B2433" stroke-width="1.8"/>` +
+        `<line x1="${plotX}" y1="${plotY + plotH}" x2="${plotX + plotW}" y2="${plotY + plotH}" stroke="#1B2433" stroke-width="1.8"/>`;
+      const svgInner =
+        `<text x="${vw / 2}" y="16" font-size="13.5" font-weight="800" fill="#556072" text-anchor="middle">&lt;${th.title}&gt;</text>` +
+        gridSVG + barsSVG + axesSVG + yLabels + xLabels;
+      const graphHTML = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:300px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${th.title} 막대그래프">${svgInner}</svg>`;
+
+      const m = R(0, 4);
+      if (m === 0) {
+        return num(`${graphHTML}${th.stepQ}`, step,
+          `눈금 5칸이 ${5 * step}${th.unit}이므로 한 칸은 ${5 * step} ÷ 5 = ${j(step + th.unit, "이에요")}.`);
+      }
+      if (m === 1) {
+        const idx = R(0, 3), tk = ticks[idx], v = vals[idx];
+        const why = step === 1
+          ? `눈금 한 칸이 1${th.unit}이고, ${items[idx]} 막대가 ${tk}칸이므로 ${j(v + th.unit, "이에요")}.`
+          : `눈금 한 칸이 ${step}${th.unit}이고, ${items[idx]} 막대가 ${tk}칸이므로 ${step} × ${tk} = ${j(v + th.unit, "이에요")}.`;
+        return num(`${graphHTML}${th.readQ(items[idx])}`, v, why);
+      }
+      if (m === 2) {
+        const pair = shuffle([0, 1, 2, 3]).slice(0, 2);
+        const [hi, lo] = vals[pair[0]] > vals[pair[1]] ? pair : [pair[1], pair[0]];
+        const diff = vals[hi] - vals[lo];
+        return num(`${graphHTML}${th.diffQ(items[hi], items[lo])}`, diff,
+          `${j(items[hi], "은는")} ${vals[hi]}${th.unit}, ${j(items[lo], "은는")} ${j(vals[lo] + th.unit, "이에요")}. ${vals[hi]} − ${vals[lo]} = ${j(diff, "이에요")}.`);
+      }
+      if (m === 3) {
+        const wantMax = Math.random() < 0.5;
+        const targetVal = wantMax ? Math.max(...vals) : Math.min(...vals);
+        const ans = items[vals.indexOf(targetVal)];
+        return {
+          q: `${graphHTML}${th.extQ(wantMax)}`,
+          type: "choice",
+          ans,
+          choices: shuffle([...items]),
+          why: `${j(ans, "이가")} 막대가 가장 ${wantMax ? "길어" : "짧아"} ${j(targetVal + th.unit, "으로")} 가장 ${wantMax ? "많아요" : "적어요"}.`
+        };
+      }
+      const sum = vals.reduce((a, b) => a + b, 0);
+      return num(`${graphHTML}${th.sumQ}`, sum,
+        `네 항목의 값을 모두 더해요. ${vals.join(" + ")} = ${j(sum + th.unit, "이에요")}.`);
+    },
 
     /* ---------- 5학년 ---------- */
     "g5-mix"() {
