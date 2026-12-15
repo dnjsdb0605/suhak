@@ -1858,6 +1858,163 @@
       return num(`${graphHTML}${th.sumQ}`, sum,
         `네 항목의 값을 모두 더해요. ${vals.join(" + ")} = ${j(sum + th.unit, "이에요")}.`);
     },
+    "g4-line"() {
+      const themes = [
+        {
+          title: "교실 온도 변화", unit: "°C", uSp: "", end: "예요", uro: "로",
+          steps: [2, 5], grow: false,
+          items: ["8시", "9시", "10시", "11시", "12시"],
+          minT: s => s === 5 ? 2 : 4, maxT: s => s === 5 ? 6 : 10,
+          stepQ: "세로 눈금 한 칸은 몇 °C를 나타낼까요?",
+          readQ: x => `${x}의 교실 온도는 몇 °C일까요?`,
+          diffQ: (a, b) => `${a}의 교실 온도는 ${b}보다 몇 °C 더 높을까요?`,
+          maxIncQ: "교실 온도가 앞 시각보다 가장 많이 올라간 때는 언제일까요?",
+          incVerb: "올라가"
+        },
+        {
+          title: "강아지 무게 변화", unit: "kg", uSp: " ", end: "이에요", uro: "으로",
+          steps: [1, 2], grow: true,
+          items: ["3월", "4월", "5월", "6월", "7월"],
+          stepQ: "세로 눈금 한 칸은 몇 kg을 나타낼까요?",
+          readQ: x => `${x}의 강아지 무게는 몇 kg일까요?`,
+          diffQ: (a, b) => `${a}의 강아지 무게는 ${b}보다 몇 kg 더 무거울까요?`,
+          maxIncQ: "강아지 무게가 앞 달보다 가장 많이 늘어난 때는 언제일까요?",
+          incVerb: "늘어나"
+        },
+        {
+          title: "식물의 키 변화", unit: "cm", uSp: " ", end: "예요", uro: "로",
+          steps: [1, 2, 5, 10], grow: true,
+          items: ["3월", "4월", "5월", "6월", "7월"],
+          stepQ: "세로 눈금 한 칸은 몇 cm를 나타낼까요?",
+          readQ: x => `${x}의 식물 키는 몇 cm일까요?`,
+          diffQ: (a, b) => `${a}의 식물 키는 ${b}보다 몇 cm 더 클까요?`,
+          maxIncQ: "식물의 키가 앞 달보다 가장 많이 자란 때는 언제일까요?",
+          incVerb: "자라"
+        },
+        {
+          title: "요일별 줄넘기 횟수 변화", unit: "회", uSp: "", end: "예요", uro: "로",
+          steps: [2, 5, 10], grow: false,
+          items: ["월요일", "화요일", "수요일", "목요일", "금요일"],
+          stepQ: "세로 눈금 한 칸은 몇 회를 나타낼까요?",
+          readQ: x => `${x}의 줄넘기 횟수는 몇 회일까요?`,
+          diffQ: (a, b) => `${a}에는 ${b}보다 줄넘기를 몇 회 더 많이 했을까요?`,
+          maxIncQ: "줄넘기 횟수가 앞 요일보다 가장 많이 늘어난 때는 언제일까요?",
+          incVerb: "늘어나"
+        },
+        {
+          title: "시각별 도서관 학생 수", unit: "명", uSp: "", end: "이에요", uro: "으로",
+          steps: [1, 2, 5, 10], grow: false,
+          items: ["1시", "2시", "3시", "4시", "5시"],
+          stepQ: "세로 눈금 한 칸은 몇 명을 나타낼까요?",
+          readQ: x => `${x}에 도서관에 있던 학생은 몇 명일까요?`,
+          diffQ: (a, b) => `${a}에는 ${b}보다 도서관 학생이 몇 명 더 많았을까요?`,
+          maxIncQ: "도서관 학생 수가 앞 시각보다 가장 많이 늘어난 때는 언제일까요?",
+          incVerb: "늘어나"
+        }
+      ];
+      const step = pick([1, 2, 5, 10]);
+      const th = pick(themes.filter(t => t.steps.includes(step)));
+      const items = th.items;
+      const maxTick = 10;
+      const loT = th.minT ? th.minT(step) : 1;
+      const hiT = th.maxT ? th.maxT(step) : maxTick;
+      const u = th.uSp + th.unit;
+
+      let ticks, deltas, maxD;
+      if (th.grow) {
+        const win = R(0, 3);
+        let inc, totalInc;
+        do {
+          const big = R(2, 4);
+          inc = [0, 1, 2, 3].map(i => (i === win ? big : R(0, big - 1)));
+          totalInc = inc.reduce((a, b) => a + b, 0);
+        } while (totalInc < 3 || loT + totalInc > hiT);
+        const start = R(Math.max(loT, 6 - totalInc), hiT - totalInc);
+        ticks = [start];
+        for (let i = 0; i < 4; i++) ticks.push(ticks[i] + inc[i]);
+        deltas = inc;
+        maxD = Math.max(...deltas);
+      } else {
+        do {
+          ticks = Array.from({ length: 5 }, () => R(loT, hiT));
+          deltas = [0, 1, 2, 3].map(i => ticks[i + 1] - ticks[i]);
+          maxD = Math.max(...deltas);
+        } while (
+          Math.max(...ticks) < 6 ||
+          maxD < 1 ||
+          deltas.filter(d => d === maxD).length !== 1 ||
+          !deltas.some(d => d < 0)
+        );
+      }
+      const vals = ticks.map(t => t * step);
+
+      const vw = 300, vh = 218, plotX = 46, plotY = 44, plotW = 244, tickH = 14, plotH = maxTick * tickH;
+      const colW = plotW / 5;
+      let gridSVG = `<rect x="${plotX}" y="${plotY}" width="${plotW}" height="${plotH}" fill="#fff"/>`;
+      for (let k = 1; k <= maxTick; k++) {
+        const y = plotY + plotH - k * tickH;
+        const major = k % 5 === 0;
+        gridSVG += `<line x1="${plotX}" y1="${y}" x2="${plotX + plotW}" y2="${y}" stroke="${major ? "#9AA6B8" : "#D5DCE6"}" stroke-width="${major ? 1.4 : 1.1}"/>`;
+      }
+      const pts = ticks.map((tk, i) => ({
+        x: +(plotX + i * colW + colW / 2).toFixed(1),
+        y: plotY + plotH - tk * tickH
+      }));
+      pts.forEach(p => {
+        gridSVG += `<line x1="${p.x}" y1="${plotY}" x2="${p.x}" y2="${plotY + plotH}" stroke="#E2E8F0" stroke-width="1.1"/>`;
+      });
+      let yLabels = `<text x="${plotX - 4}" y="${plotY - 12}" font-size="12" font-weight="800" fill="#556072" text-anchor="end">(${th.unit})</text>`;
+      for (let k = 0; k <= maxTick; k += 5) {
+        const y = plotY + plotH - k * tickH;
+        yLabels += `<text x="${plotX - 7}" y="${y}" font-size="12" font-weight="800" fill="#1B2433" text-anchor="end" dominant-baseline="central">${k * step}</text>`;
+      }
+      const axesSVG = `<line x1="${plotX}" y1="${plotY}" x2="${plotX}" y2="${plotY + plotH}" stroke="#1B2433" stroke-width="1.8"/>` +
+        `<line x1="${plotX}" y1="${plotY + plotH}" x2="${plotX + plotW}" y2="${plotY + plotH}" stroke="#1B2433" stroke-width="1.8"/>`;
+      const lineSVG = `<polyline points="${pts.map(p => `${p.x},${p.y}`).join(" ")}" fill="none" stroke="#4285F4" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+      let dotsSVG = "", xLabels = "";
+      pts.forEach((p, i) => {
+        dotsSVG += `<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#4285F4" stroke="#1A56C4" stroke-width="1.5"/>`;
+        xLabels += `<text x="${p.x}" y="${plotY + plotH + 18}" font-size="12" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${items[i]}</text>`;
+      });
+      const svgInner =
+        `<text x="${vw / 2}" y="16" font-size="13.5" font-weight="800" fill="#556072" text-anchor="middle">&lt;${th.title}&gt;</text>` +
+        gridSVG + axesSVG + lineSVG + dotsSVG + yLabels + xLabels;
+      const graphHTML = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:300px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${th.title} 꺾은선그래프">${svgInner}</svg>`;
+
+      const m = R(0, 3);
+      if (m === 0) {
+        return num(`${graphHTML}${th.stepQ}`, step,
+          `눈금 5칸이 ${5 * step}${u}이므로 한 칸은 ${5 * step} ÷ 5 = ${step}${u}${th.end}.`);
+      }
+      if (m === 1) {
+        const idx = R(0, 4), tk = ticks[idx], v = vals[idx];
+        const why = step === 1
+          ? `눈금 한 칸이 1${u}이고, ${items[idx]} 점이 ${tk}칸에 있으므로 ${v}${u}${th.end}.`
+          : `눈금 한 칸이 ${step}${u}이고, ${items[idx]} 점이 ${tk}칸에 있으므로 ${step} × ${tk} = ${v}${u}${th.end}.`;
+        return num(`${graphHTML}${th.readQ(items[idx])}`, v, why);
+      }
+      if (m === 2) {
+        let pair;
+        do {
+          pair = shuffle([0, 1, 2, 3, 4]).slice(0, 2);
+        } while (vals[pair[0]] === vals[pair[1]]);
+        const [hi, lo] = vals[pair[0]] > vals[pair[1]] ? pair : [pair[1], pair[0]];
+        const diff = vals[hi] - vals[lo];
+        return num(`${graphHTML}${th.diffQ(items[hi], items[lo])}`, diff,
+          `${j(items[hi], "은는")} ${vals[hi]}${u}, ${j(items[lo], "은는")} ${vals[lo]}${u}${th.end}. ${vals[hi]} − ${vals[lo]} = ${j(diff, "이에요")}.`);
+      }
+      const intervals = [0, 1, 2, 3].map(i => `${items[i]}~${items[i + 1]}`);
+      const win = deltas.indexOf(maxD);
+      const ans = intervals[win];
+      const incVal = vals[win + 1] - vals[win];
+      return {
+        q: `${graphHTML}${th.maxIncQ}`,
+        type: "choice",
+        ans,
+        choices: intervals,
+        why: `${ans}에 ${vals[win]}${u}에서 ${vals[win + 1]}${u}${th.uro} ${incVal}${u} ${th.incVerb} 선이 가장 가파르게 올라갔어요.`
+      };
+    },
 
     /* ---------- 5학년 ---------- */
     "g5-mix"() {
