@@ -837,6 +837,139 @@
         `<circle cx="${ax}" cy="56" r="4" fill="#EA4335"/></svg>`;
       return { q: `${svg}화살표가 가리키는 수는 얼마일까요?`, type: "dec", ans: val, why: `${j(start, "과와")} ${end} 사이를 똑같이 10칸으로 나눈 것 중 ${start}에서 ${k}칸 갔으므로 ${j(dec(val), "이에요")}.` };
     },
+    "g3-right"() {
+      const m = R(0, 3);
+      const rMark = (vx, vy, ax, ay, bx, by, s = 8) => {
+        const la = Math.hypot(ax - vx, ay - vy), lb = Math.hypot(bx - vx, by - vy);
+        const ux = (ax - vx) / la * s, uy = (ay - vy) / la * s;
+        const wx = (bx - vx) / lb * s, wy = (by - vy) / lb * s;
+        return `<polyline points="${+(vx + ux).toFixed(1)},${+(vy + uy).toFixed(1)} ${+(vx + ux + wx).toFixed(1)},${+(vy + uy + wy).toFixed(1)} ${+(vx + wx).toFixed(1)},${+(vy + wy).toFixed(1)}" fill="none" stroke="#EA4335" stroke-width="1.6"/>`;
+      };
+      const polySVG = (pts, marks = []) => {
+        const pStr = pts.map(p => p.join(",")).join(" ");
+        let ms = "";
+        for (const i of marks) {
+          const prev = pts[(i - 1 + pts.length) % pts.length], cur = pts[i], next = pts[(i + 1) % pts.length];
+          ms += rMark(cur[0], cur[1], prev[0], prev[1], next[0], next[1], 8);
+        }
+        return `<polygon points="${pStr}" fill="#E3EDFE" stroke="#1B2433" stroke-width="2" stroke-linejoin="round"/>${ms}`;
+      };
+      if (m === 0) {
+        // 도형 4개(가·나·다·라) 중 직각삼각형 / 직사각형 / 정사각형 고르기
+        const ask = pick(["직각삼각형", "직사각형", "정사각형"]);
+        let shapes;
+        if (ask === "직각삼각형") {
+          const rt = pick([
+            { pts: [[-26, 22], [28, 22], [-26, -22]], marks: [0] },
+            { pts: [[-28, 22], [26, 22], [26, -22]], marks: [1] },
+            { pts: [[-26, -20], [28, -20], [-26, 24]], marks: [0] }
+          ]);
+          shapes = [
+            { ok: true, draw: () => polySVG(rt.pts, rt.marks) },
+            { ok: false, draw: () => polySVG([[0, -25], [-26, 21], [26, 21]]) }, // ~60,60,60
+            { ok: false, draw: () => polySVG([[-36, 16], [36, 16], [-6, -4]]) }, // ~124,32,24
+            { ok: false, draw: () => polySVG([[0, -26], [-22, 22], [22, 22]]) }  // ~49,65,65
+          ];
+        } else if (ask === "직사각형") {
+          const rectPts = Math.random() < 0.5 ? [[-30, -18], [30, -18], [30, 18], [-30, 18]] : [[-18, -26], [18, -26], [18, 26], [-18, 26]];
+          shapes = [
+            { ok: true, draw: () => polySVG(rectPts, [0, 1, 2, 3]) },
+            { ok: false, draw: () => polySVG([[-18, -18], [34, -18], [18, 18], [-34, 18]]) }, // 평행사변형 66°,114°
+            { ok: false, draw: () => polySVG([[-14, -18], [14, -18], [34, 18], [-34, 18]]) }, // 사다리꼴 61°,119°
+            { ok: false, draw: () => polySVG([[-26, -18], [8, -18], [30, 18], [-26, 18]], [0, 3]) } // 직각 2개뿐인 사다리꼴
+          ];
+        } else {
+          shapes = [
+            { ok: true, draw: () => polySVG([[-21, -21], [21, -21], [21, 21], [-21, 21]], [0, 1, 2, 3]) },
+            { ok: false, draw: () => polySVG([[-34, -13], [34, -13], [34, 13], [-34, 13]], [0, 1, 2, 3]) }, // 긴 직사각형
+            { ok: false, draw: () => polySVG([[0, -20], [34, 0], [0, 20], [-34, 0]]) }, // 마름모 61°,119°
+            { ok: false, draw: () => polySVG([[-16, -18], [32, -18], [16, 18], [-32, 18]]) } // 평행사변형
+          ];
+        }
+        const ordered = shuffle(shapes);
+        const labels = ["가", "나", "다", "라"];
+        const boxes = [[4, 4], [134, 4], [4, 98], [134, 98]];
+        let inner = "";
+        let ans = "";
+        ordered.forEach((sh, i) => {
+          const [bx, by] = boxes[i];
+          if (sh.ok) ans = labels[i];
+          inner += `<rect x="${bx}" y="${by}" width="122" height="88" rx="10" fill="#F8FAFD" stroke="#D5DCE6" stroke-width="1.4"/>`;
+          inner += `<text x="${bx + 12}" y="${by + 18}" font-size="13" font-weight="800" fill="#1a56c4">${labels[i]}</text>`;
+          inner += `<g transform="translate(${bx + 64} ${by + 48})">${sh.draw()}</g>`;
+        });
+        const svg = `<svg viewBox="0 0 260 190" width="260" height="190" style="display:block;margin:0 auto 8px;width:260px!important;max-width:100%!important;height:auto!important" role="img" aria-label="도형 네 개 그림">${inner}</svg>`;
+        const whyMap = {
+          "직각삼각형": `${j(ans, "은는")} 한 각이 직각인 삼각형이므로 직각삼각형이에요.`,
+          "직사각형": `${j(ans, "은는")} 네 각이 모두 직각인 사각형이므로 직사각형이에요.`,
+          "정사각형": `${j(ans, "은는")} 네 각이 모두 직각이고 네 변의 길이가 모두 같으므로 정사각형이에요.`
+        };
+        return { q: `${svg}다음 중 ${j(ask, "을를")} 고르세요.`, type: "choice", ans, choices: labels, why: whyMap[ask] };
+      }
+      if (m === 1) {
+        // 직각 개수 세기 (직각 표시 없이 가로·세로 선으로)
+        const bank = [
+          { pts: [[50, 114], [174, 114], [50, 26]], ans: 1, name: "직각삼각형" },
+          { pts: [[44, 28], [126, 28], [176, 112], [44, 112]], ans: 2, name: "도형" },
+          { pts: [[50, 56], [110, 24], [170, 56], [170, 114], [50, 114]], ans: 2, name: "도형" },
+          { pts: [[44, 28], [130, 28], [176, 74], [176, 112], [44, 112]], ans: 3, name: "도형" },
+          { pts: [[42, 32], [178, 32], [178, 108], [42, 108]], ans: 4, name: "직사각형" }
+        ];
+        const it = pick(bank);
+        const flipX = Math.random() < 0.5;
+        const pts = it.pts.map(([x, y]) => [flipX ? 220 - x : x, y]);
+        const svg = `<svg viewBox="0 0 220 140" width="220" height="140" style="display:block;margin:0 auto 8px;width:220px!important;max-width:100%!important;height:auto!important" role="img" aria-label="도형 그림">${polySVG(pts)}</svg>`;
+        return num(`${svg}도형에 직각이 모두 몇 개일까요?`, it.ans, `가로 선과 세로 선이 반듯하게 만나는 꼭짓점을 세어 보면 직각이 ${it.ans}개예요.`);
+      }
+      if (m === 2) {
+        // 직사각형 또는 정사각형 둘레
+        if (Math.random() < 0.55) {
+          const w = R(5, 15), h = R(2, w - 1);
+          const ans = (w + h) * 2;
+          const pts = [[38, 22], [174, 22], [174, 100], [38, 100]];
+          const inner = polySVG(pts, [0, 1, 2, 3]) +
+            `<text x="106" y="120" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${w} cm</text>` +
+            `<text x="184" y="61" font-size="13.5" font-weight="800" fill="#1B2433" dominant-baseline="central">${h} cm</text>`;
+          const svg = `<svg viewBox="0 0 240 136" width="240" height="136" style="display:block;margin:0 auto 8px;width:240px!important;max-width:100%!important;height:auto!important" role="img" aria-label="직사각형 그림">${inner}</svg>`;
+          return num(`${svg}직사각형의 네 변의 길이의 합(둘레)은 몇 cm일까요?`, ans, `직사각형은 마주 보는 두 변의 길이가 같으므로 ${w} + ${h} + ${w} + ${h} = ${ans} cm예요.`);
+        }
+        const s = R(3, 15), ans = s * 4;
+        const pts = [[76, 20], [160, 20], [160, 104], [76, 104]];
+        const inner = polySVG(pts, [0, 1, 2, 3]) +
+          `<text x="118" y="124" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${s} cm</text>`;
+        const svg = `<svg viewBox="0 0 236 138" width="236" height="138" style="display:block;margin:0 auto 8px;width:236px!important;max-width:100%!important;height:auto!important" role="img" aria-label="정사각형 그림">${inner}</svg>`;
+        return num(`${svg}정사각형의 네 변의 길이의 합(둘레)은 몇 cm일까요?`, ans, `정사각형은 네 변의 길이가 모두 같으므로 ${s} × 4 = ${ans} cm예요.`);
+      }
+      // 정사각형·직사각형·직각삼각형 성질 고르기
+      const props = [
+        {
+          q: "정사각형에 대한 설명으로 알맞은 것은 어느 것일까요?",
+          ans: "네 변의 길이가 모두 같고 네 각이 모두 직각이에요.",
+          wrong: ["네 변의 길이는 모두 같지만 직각은 없어요.", "네 각은 모두 직각이지만 네 변의 길이는 다 달라요.", "세 변으로 이루어져 있고 한 각이 직각이에요."],
+          why: "정사각형은 네 변의 길이가 모두 같고 네 각이 모두 직각인 사각형이에요."
+        },
+        {
+          q: "직사각형에 대한 설명으로 알맞은 것은 어느 것일까요?",
+          ans: "네 각이 모두 직각인 사각형이에요.",
+          wrong: ["직각이 1개만 있는 사각형이에요.", "세 각이 모두 직각인 삼각형이에요.", "마주 보는 변의 길이가 서로 다른 사각형이에요."],
+          why: "직사각형은 네 각이 모두 직각이고 마주 보는 두 변의 길이가 같은 사각형이에요."
+        },
+        {
+          q: "직각삼각형에 대한 설명으로 알맞은 것은 어느 것일까요?",
+          ans: "한 각이 직각인 삼각형이에요.",
+          wrong: ["세 각이 모두 직각인 삼각형이에요.", "두 각이 직각인 삼각형이에요.", "네 각이 모두 직각인 도형이에요."],
+          why: "직각삼각형은 세 각 중 한 각이 직각인 삼각형이에요."
+        },
+        {
+          q: "정사각형과 직사각형의 공통점으로 알맞은 것은 어느 것일까요?",
+          ans: "네 각이 모두 직각이에요.",
+          wrong: ["네 변의 길이가 항상 모두 같아요.", "직각이 2개뿐이에요.", "변이 3개예요."],
+          why: "정사각형과 직사각형은 둘 다 네 각이 모두 직각인 사각형이에요."
+        }
+      ];
+      const it = pick(props);
+      return { q: it.q, type: "choice", ans: it.ans, choices: shuffle([it.ans, ...it.wrong]), why: it.why };
+    },
     "g3-unit"() {
       const m = R(0, 2), dir = R(0, 3);
       if (m === 0) {
@@ -869,6 +1002,187 @@
         return num(eq(`${tot}초 = ${min}분 ${B}초`), sec, `1분 = 60초이므로 ${min}분은 ${min * 60}초예요. ${tot}에서 ${j(min * 60, "을를")} 빼면 ${sec}초가 남아요.`);
       }
       return num(eq(`${tot}초 = ${B}분 ${sec}초`), min, `1분 = 60초이므로 ${min * 60}초는 ${min}분이에요. 그래서 ${tot}초 = ${min}분 ${sec}초예요.`);
+    },
+    "g3-circle"() {
+      const m = R(0, 3);
+      if (m === 0) {
+        // 원 SVG에 반지름 또는 지름 표시하고 다른 쪽 구하기
+        const r = R(2, 15), d = r * 2;
+        const givenR = Math.random() < 0.5;
+        let inner = `<circle cx="110" cy="77" r="56" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2"/>`;
+        if (givenR) {
+          inner += `<line x1="110" y1="77" x2="166" y2="77" stroke="#EA4335" stroke-width="2.8" stroke-linecap="round"/>` +
+            `<circle cx="110" cy="77" r="3.6" fill="#1B2433"/>` +
+            `<text x="100" y="81" font-size="12" font-weight="800" fill="#1B2433" text-anchor="end">ㅇ</text>` +
+            `<text x="138" y="67" font-size="13.5" font-weight="800" fill="#EA4335" text-anchor="middle">${r} cm</text>`;
+          const svg = `<svg viewBox="0 0 220 154" width="220" height="154" style="display:block;margin:0 auto 8px;width:220px!important;max-width:100%!important;height:auto!important" role="img" aria-label="원의 반지름 그림">${inner}</svg>`;
+          return num(`${svg}이 원의 지름은 몇 cm일까요?`, d, `지름은 반지름의 2배예요. ${r} × 2 = ${d} cm예요.`);
+        }
+        inner += `<line x1="54" y1="77" x2="166" y2="77" stroke="#2B6CE4" stroke-width="2.8" stroke-linecap="round"/>` +
+          `<circle cx="110" cy="77" r="3.6" fill="#1B2433"/>` +
+          `<text x="110" y="94" font-size="12" font-weight="800" fill="#1B2433" text-anchor="middle">ㅇ</text>` +
+          `<text x="110" y="65" font-size="13.5" font-weight="800" fill="#2B6CE4" text-anchor="middle">${d} cm</text>`;
+        const svg = `<svg viewBox="0 0 220 154" width="220" height="154" style="display:block;margin:0 auto 8px;width:220px!important;max-width:100%!important;height:auto!important" role="img" aria-label="원의 지름 그림">${inner}</svg>`;
+        return num(`${svg}이 원의 반지름은 몇 cm일까요?`, r, `반지름은 지름의 반이에요. ${d} ÷ 2 = ${r} cm예요.`);
+      }
+      if (m === 1) {
+        // 글로만 반지름 ↔ 지름 묻기
+        const r = R(2, 25), d = r * 2;
+        if (Math.random() < 0.5) {
+          return num(`반지름이 ${r} cm인 원의 지름은 몇 cm일까요?`, d, `지름은 반지름의 2배이므로 ${r} × 2 = ${d} cm예요.`);
+        }
+        return num(`지름이 ${d} cm인 원의 반지름은 몇 cm일까요?`, r, `반지름은 지름의 반이므로 ${d} ÷ 2 = ${r} cm예요.`);
+      }
+      if (m === 2) {
+        // 같은 원 2~4개 맞닿게 그린 SVG에서 전체 길이 구하기
+        const cnt = pick([2, 3, 4]);
+        const r = R(2, 12), d = r * 2, total = d * cnt;
+        const rPx = cnt === 2 ? 42 : cnt === 3 ? 35 : 30;
+        const span = 2 * rPx * cnt;
+        const startX = (260 - span) / 2, cy = 48;
+        let inner = "";
+        for (let i = 0; i < cnt; i++) {
+          const cx = startX + rPx + i * 2 * rPx;
+          inner += `<circle cx="${cx}" cy="${cy}" r="${rPx}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2"/>`;
+        }
+        const cx0 = startX + rPx;
+        const fs = cnt === 2 ? 11.5 : cnt === 3 ? 11 : 10;
+        const tx = +(cx0 + (cnt === 2 ? 11 : cnt === 3 ? 6 : 3)).toFixed(1);
+        const ty = +(cy - (cnt === 2 ? 11 : cnt === 3 ? 10.5 : 9.5)).toFixed(1);
+        const bw = cnt === 2 ? (r >= 10 ? 36 : 30) : cnt === 3 ? (r >= 10 ? 34 : 28) : (r >= 10 ? 32 : 26);
+        const bh = cnt === 2 ? 15 : cnt === 3 ? 14.5 : 13.5;
+        inner += `<line x1="${cx0}" y1="${cy}" x2="${cx0 + rPx}" y2="${cy}" stroke="#EA4335" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<circle cx="${cx0}" cy="${cy}" r="3" fill="#1B2433"/>` +
+          `<rect x="${+(tx - bw / 2).toFixed(1)}" y="${+(ty - bh / 2).toFixed(1)}" width="${bw}" height="${bh}" rx="3" fill="#fff" fill-opacity="0.92"/>` +
+          `<text x="${tx}" y="${ty}" font-size="${fs}" font-weight="800" fill="#EA4335" text-anchor="middle" dominant-baseline="central">${r} cm</text>`;
+        const by = cy + rPx + 14;
+        inner += `<line x1="${startX}" y1="${by}" x2="${startX + span}" y2="${by}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<line x1="${startX}" y1="${by - 6}" x2="${startX}" y2="${by + 6}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<line x1="${startX + span}" y1="${by - 6}" x2="${startX + span}" y2="${by + 6}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<text x="130" y="${by + 19}" font-size="13.5" font-weight="800" fill="#2B6CE4" text-anchor="middle">□ cm</text>`;
+        const vh = by + 28;
+        const svg = `<svg viewBox="0 0 260 ${vh}" width="260" height="${vh}" style="display:block;margin:0 auto 8px;width:260px!important;max-width:100%!important;height:auto!important" role="img" aria-label="맞닿은 원 그림">${inner}</svg>`;
+        return num(`${svg}크기가 같은 원 ${cnt}개를 한 줄로 맞닿게 그렸습니다. 전체 길이(□)는 몇 cm일까요?`, total,
+          `원 한 개의 지름은 ${r} × 2 = ${d} cm예요. 원이 ${cnt}개이므로 전체 길이는 ${d} × ${cnt} = ${total} cm예요.`);
+      }
+      // 원의 중심·반지름·지름 뜻 고르기
+      const defs = [
+        {
+          q: "원의 중심과 원 위의 한 점을 이은 선분을 무엇이라고 할까요?",
+          ans: "반지름",
+          wrong: ["지름", "원의 중심", "둘레"],
+          why: "원의 중심과 원 위의 한 점을 이은 선분을 반지름이라고 해요."
+        },
+        {
+          q: "원의 중심을 지나고 원 위의 두 점을 이은 선분을 무엇이라고 할까요?",
+          ans: "지름",
+          wrong: ["반지름", "원의 중심", "변"],
+          why: "원의 중심을 지나며 원 위의 두 점을 이은 선분을 지름이라고 해요."
+        },
+        {
+          q: "원 안에 그을 수 있는 선분 중 가장 긴 선분은 무엇일까요?",
+          ans: "지름",
+          wrong: ["반지름", "원의 중심", "꼭짓점"],
+          why: "원의 중심을 지나는 지름이 원 안에 그을 수 있는 가장 긴 선분이에요."
+        },
+        {
+          q: "원에 대한 설명으로 옳은 것은 어느 것일까요?",
+          ans: "한 원에서 반지름의 길이는 모두 같아요.",
+          wrong: ["지름은 반지름보다 짧아요.", "한 원에는 지름을 1개만 그을 수 있어요.", "원의 중심은 원 바깥에 있어요."],
+          why: "한 원에서 반지름은 어느 방향으로 그어도 길이가 모두 같아요."
+        }
+      ];
+      const it = pick(defs);
+      return { q: it.q, type: "choice", ans: it.ans, choices: shuffle([it.ans, ...it.wrong]), why: it.why };
+    },
+    "g3-weight"() {
+      const m = R(0, 2);
+      const uj = (isCap, t) => ({ 은는: isCap ? "는" : "은", 이가: isCap ? "가" : "이", 을를: isCap ? "를" : "을", 이에요: isCap ? "예요" : "이에요" }[t]);
+      if (m === 0) {
+        // 들이·무게 단위 바꾸기
+        const isCap = Math.random() < 0.5;
+        const U1 = isCap ? "L" : "kg", U2 = isCap ? "mL" : "g", end = uj(isCap, "이에요");
+        const big = R(1, 9);
+        const small = Math.random() < 0.25 ? pick([10, 20, 30, 40, 50, 60, 70, 80, 90])
+          : pick([100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950]);
+        const tot = big * 1000 + small;
+        const dir = R(0, 2);
+        if (dir === 0) {
+          return num(eq(`${big} ${U1} ${small} ${U2} = ${B} ${U2}`), tot,
+            `1 ${U1} = 1000 ${U2}이므로 ${big} ${U1}${uj(isCap, "은는")} ${big * 1000} ${U2}${end}. ${big * 1000}에 ${j(small, "을를")} 더하면 ${tot} ${U2}${end}.`);
+        }
+        if (dir === 1) {
+          return num(eq(`${tot} ${U2} = ${big} ${U1} ${B} ${U2}`), small,
+            `1 ${U1} = 1000 ${U2}이므로 ${big * 1000} ${U2}${uj(isCap, "은는")} ${big} ${U1}${end}. ${tot}에서 ${j(big * 1000, "을를")} 빼면 ${small} ${U2}${uj(isCap, "이가")} 남아요.`);
+        }
+        return num(eq(`${tot} ${U2} = ${B} ${U1} ${small} ${U2}`), big,
+          `1 ${U1} = 1000 ${U2}이므로 ${big * 1000} ${U2}${uj(isCap, "은는")} ${big} ${U1}${end}. 그래서 ${tot} ${U2} = ${big} ${U1} ${small} ${U2}${end}.`);
+      }
+      if (m === 1) {
+        // 들이·무게 덧셈과 뺄셈 (받아올림·받아내림 섞기)
+        const isCap = Math.random() < 0.5;
+        const U1 = isCap ? "L" : "kg", U2 = isCap ? "mL" : "g", end = uj(isCap, "이에요");
+        if (Math.random() < 0.5) {
+          const b1 = R(1, 4), b2 = R(1, 4);
+          const carry = Math.random() < 0.6;
+          let s1, s2;
+          if (carry) {
+            s1 = R(3, 9) * 100;
+            s2 = R(11 - s1 / 100, 9) * 100;
+          } else {
+            s1 = R(1, 7) * 100;
+            s2 = R(1, 9 - s1 / 100) * 100;
+          }
+          const ans = (b1 + b2) * 1000 + s1 + s2;
+          const why = carry
+            ? `${s1} + ${s2} = ${s1 + s2} ${U2}(1 ${U1} ${s1 + s2 - 1000} ${U2})이고, ${b1} + ${b2} + 1 = ${b1 + b2 + 1} ${U1}이므로 모두 ${ans} ${U2}${end}.`
+            : `${b1} + ${b2} = ${b1 + b2} ${U1}, ${s1} + ${s2} = ${s1 + s2} ${U2}이므로 모두 ${ans} ${U2}${end}.`;
+          return num(eq(`${b1} ${U1} ${s1} ${U2} + ${b2} ${U1} ${s2} ${U2} = ${B} ${U2}`), ans, why);
+        }
+        const borrow = Math.random() < 0.6;
+        let b1, b2, s1, s2;
+        if (borrow) {
+          b1 = R(3, 8); b2 = R(1, b1 - 2);
+          s1 = R(1, 6) * 100; s2 = R(s1 / 100 + 1, 9) * 100;
+        } else {
+          b1 = R(2, 8); b2 = R(1, b1 - 1);
+          s2 = R(1, 7) * 100; s1 = R(s2 / 100 + 1, 9) * 100;
+        }
+        const tot1 = b1 * 1000 + s1, tot2 = b2 * 1000 + s2, ans = tot1 - tot2;
+        const why = borrow
+          ? `${s1}에서 ${j(s2, "을를")} 뺄 수 없으므로 1 ${U1}(1000 ${U2})${uj(isCap, "을를")} 받아내려 계산해요. ${tot1} − ${tot2} = ${ans} ${U2}${end}.`
+          : `${b1} − ${b2} = ${b1 - b2} ${U1}, ${s1} − ${s2} = ${s1 - s2} ${U2}이므로 ${ans} ${U2}${end}.`;
+        return num(eq(`${b1} ${U1} ${s1} ${U2} − ${b2} ${U1} ${s2} ${U2} = ${B} ${U2}`), ans, why);
+      }
+      // 저울 눈금 SVG (0~1 kg, 100 g 단위 눈금, 바늘)
+      const kAns = pick([1, 2, 3, 4, 6, 7, 8, 9]);
+      const ans = kAns * 100;
+      const cx = 110, cy = 122, rad = 80;
+      let ticksSVG = "";
+      for (let k = 0; k < 10; k++) {
+        const ang = (-90 + k * 36) * Math.PI / 180;
+        const major = k === 0 || k === 5;
+        const rIn = major ? rad - 13 : rad - 9;
+        const x1 = +(cx + rIn * Math.cos(ang)).toFixed(1), y1 = +(cy + rIn * Math.sin(ang)).toFixed(1);
+        const x2 = +(cx + (rad - 2) * Math.cos(ang)).toFixed(1), y2 = +(cy + (rad - 2) * Math.sin(ang)).toFixed(1);
+        ticksSVG += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${major ? "#1B2433" : "#4A566B"}" stroke-width="${major ? 2.6 : 1.8}" stroke-linecap="round"/>`;
+      }
+      const nAng = (-90 + kAns * 36) * Math.PI / 180;
+      const nx = +(cx + (rad - 18) * Math.cos(nAng)).toFixed(1), ny = +(cy + (rad - 18) * Math.sin(nAng)).toFixed(1);
+      const inner =
+        `<rect x="64" y="10" width="92" height="10" rx="5" fill="#4285F4" stroke="#1B2433" stroke-width="1.6"/>` +
+        `<rect x="103" y="20" width="14" height="22" fill="#D5DCE6" stroke="#1B2433" stroke-width="1.6"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="#fff" stroke="#1B2433" stroke-width="2.4"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${rad - 2}" fill="none" stroke="#E3EDFE" stroke-width="3"/>` +
+        ticksSVG +
+        `<text x="${cx}" y="${cy - 54}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">0</text>` +
+        `<text x="${cx}" y="${cy - 38}" font-size="11" font-weight="800" fill="#556072" text-anchor="middle" dominant-baseline="central">(1 kg)</text>` +
+        `<text x="${cx}" y="${cy + 55}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">500 g</text>` +
+        `<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#EA4335" stroke-width="3.2" stroke-linecap="round"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="5.5" fill="#EA4335" stroke="#1B2433" stroke-width="1.6"/>`;
+      const svg = `<svg viewBox="0 0 220 212" width="220" height="212" style="display:block;margin:0 auto 8px;width:220px!important;max-width:100%!important;height:auto!important" role="img" aria-label="1 kg 저울 그림">${inner}</svg>`;
+      return num(`${svg}저울이 가리키는 무게는 몇 g일까요?`, ans,
+        `0부터 1 kg(1000 g)까지 10칸이므로 눈금 한 칸은 100 g이에요. 바늘이 ${kAns}칸을 가리키므로 ${ans} g이에요.`);
     },
     "g3-pict"() {
       const themes = [
