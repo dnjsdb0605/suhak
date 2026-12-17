@@ -1,5 +1,5 @@
-/* 1you 수학교실 — 수학 도구 (전자칠판용 교구: 수 모형 · 분수 막대)
-   아무것도 저장하지 않아요. window.SUHAK_TOOLS = { list, blocks, frac } */
+/* 1you 수학교실 — 수학 도구 (전자칠판용 교구: 수 모형 · 분수 막대 · 곱셈표)
+   아무것도 저장하지 않아요. window.SUHAK_TOOLS = { list, blocks, frac, times } */
 (() => {
   const MAX_H = 9, MAX_T = 19, MAX_O = 19;
   const MAX_ROWS = 4, MIN_DEN = 1, MAX_DEN = 12;
@@ -53,6 +53,14 @@
             <b>분수 막대</b>
             <small>같은 길이의 막대를 최대 4줄까지 나란히 놓고 분모와 색칠 칸을 바꾸어 분수의 크기를 비교해요.</small>
             <span class="gcard-tag">분수 막대 열기 →</span>
+          </span>
+        </a>
+        <a class="gcard yellow" href="#/tools/times">
+          <span class="gcard-ico" aria-hidden="true">🔢</span>
+          <span class="gcard-body">
+            <b>곱셈표</b>
+            <small>9×9 곱셈표에서 칸이나 한 단을 가리고 다시 열어 보며 구구단 규칙과 답을 함께 확인해요.</small>
+            <span class="gcard-tag">곱셈표 열기 →</span>
           </span>
         </a>
       </div>`;
@@ -372,5 +380,201 @@
     bindToolStageScroll("tl-frac-stage");
   }
 
-  window.SUHAK_TOOLS = { list, blocks, frac };
+  /* ---------- 3) 곱셈표 (#/tools/times) ---------- */
+  function times(app) {
+    document.title = "곱셈표 · 수학 도구 · 1you 수학교실";
+    // 상태: 0=보임(흰 바탕), 1=가림(? 노랑), 2=다시 연 칸(연초록)
+    const cells = Array.from({ length: 10 }, () => Array(10).fill(0));
+    const st = { startRow: 1, hlR: 0, hlC: 0 };
+
+    app.innerHTML = `
+      <div class="tl-stage" id="tl-times-stage">
+        <div class="tl-head">
+          <div class="tl-head-left">
+            <nav class="crumb"><a href="#/tools">← 수학 도구</a></nav>
+            <h1 class="tl-title">🔢 곱셈표</h1>
+            <span class="tt-count" id="tt-count" aria-live="polite">0칸 가림</span>
+          </div>
+          <div class="tl-head-acts">
+            <button type="button" class="tl-btn" id="tt-show-all">모두 보이기</button>
+            <button type="button" class="tl-btn" id="tt-hide-all">모두 가리기</button>
+            <button type="button" class="tl-btn primary" id="tt-rand">무작위로 10칸 가리기</button>
+            <button type="button" class="tl-btn" id="tt-range" aria-pressed="false">2~9단만</button>
+          </div>
+        </div>
+
+        <div class="tt-board" role="region" aria-label="곱셈표">
+          <div class="tt-grid" id="tt-grid"></div>
+        </div>
+
+        <p class="tt-guide">칸을 누르면 가려지고(?), 가린 칸을 다시 누르면 답이 보여요. 왼쪽 단 숫자를 누르면 한 줄을 모두 가리거나 보일 수 있어요.</p>
+      </div>`;
+
+    const q = s => app.querySelector(s);
+    const grid = q("#tt-grid");
+
+    function buildGrid() {
+      const rows = 10 - st.startRow;
+      grid.style.setProperty("--tt-rows", String(rows + 1));
+      let html = `<div class="tt-corner" aria-hidden="true">×</div>`;
+      for (let c = 1; c <= 9; c++) {
+        html += `<div class="tt-col-head" data-tt-col="${c}">${c}</div>`;
+      }
+      for (let r = st.startRow; r <= 9; r++) {
+        html += `<button type="button" class="tt-row-btn" data-tt-row="${r}" aria-pressed="false" aria-label="${r}단 모두 가리기">${r}</button>`;
+        for (let c = 1; c <= 9; c++) {
+          html += `<button type="button" class="tt-cell" data-r="${r}" data-c="${c}" aria-pressed="false">${r * c}</button>`;
+        }
+      }
+      grid.innerHTML = html;
+      syncUI();
+    }
+
+    function syncHighlight() {
+      grid.querySelectorAll(".tt-col-head").forEach(el => {
+        el.classList.toggle("hl", +el.dataset.ttCol === st.hlC);
+      });
+      grid.querySelectorAll(".tt-row-btn").forEach(el => {
+        el.classList.toggle("hl", +el.dataset.ttRow === st.hlR);
+      });
+      grid.querySelectorAll(".tt-cell").forEach(el => {
+        const r = +el.dataset.r, c = +el.dataset.c;
+        const onRC = (st.hlR && r === st.hlR) || (st.hlC && c === st.hlC);
+        el.classList.toggle("hl", Boolean(onRC));
+        el.classList.toggle("active", r === st.hlR && c === st.hlC);
+      });
+    }
+
+    function syncUI() {
+      let hiddenCnt = 0;
+      const totalCells = (10 - st.startRow) * 9;
+
+      for (let r = st.startRow; r <= 9; r++) {
+        let rowHidden = 0;
+        for (let c = 1; c <= 9; c++) {
+          if (cells[r][c] === 1) { rowHidden++; hiddenCnt++; }
+        }
+        const rowBtn = grid.querySelector(`.tt-row-btn[data-tt-row="${r}"]`);
+        if (rowBtn) {
+          const allHidden = rowHidden === 9;
+          rowBtn.classList.toggle("hidden", allHidden);
+          rowBtn.setAttribute("aria-pressed", String(allHidden));
+          rowBtn.setAttribute("aria-label", allHidden ? `${r}단 모두 보이기` : `${r}단 모두 가리기`);
+        }
+      }
+
+      grid.querySelectorAll(".tt-cell").forEach(el => {
+        const r = +el.dataset.r, c = +el.dataset.c;
+        const v = cells[r][c];
+        const prod = r * c;
+        el.classList.toggle("hidden", v === 1);
+        el.classList.toggle("revealed", v === 2);
+        el.textContent = v === 1 ? "?" : String(prod);
+        el.setAttribute("aria-pressed", String(v === 1));
+        const eun = "2459".includes(String(c)) ? "는" : "은";
+        el.setAttribute("aria-label",
+          v === 1 ? `${r} 곱하기 ${c}, 가려짐`
+            : v === 2 ? `${r} 곱하기 ${c}${eun} ${prod}, 다시 열림`
+              : `${r} 곱하기 ${c}${eun} ${prod}`
+        );
+      });
+
+      const cntEl = q("#tt-count");
+      cntEl.textContent = `${hiddenCnt}칸 가림`;
+      cntEl.classList.toggle("on", hiddenCnt > 0);
+
+      q("#tt-show-all").disabled = hiddenCnt === 0 && !grid.querySelector(".tt-cell.revealed");
+      q("#tt-hide-all").disabled = hiddenCnt === totalCells;
+
+      const rangeBtn = q("#tt-range");
+      const from2 = st.startRow === 2;
+      rangeBtn.setAttribute("aria-pressed", String(from2));
+      rangeBtn.classList.toggle("on", from2);
+      rangeBtn.textContent = from2 ? "1~9단" : "2~9단만";
+
+      syncHighlight();
+    }
+
+    app.querySelector("#tl-times-stage").addEventListener("click", e => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.disabled) return;
+
+      if (btn.id === "tt-show-all") {
+        for (let r = 1; r <= 9; r++) for (let c = 1; c <= 9; c++) cells[r][c] = 0;
+        st.hlR = 0; st.hlC = 0;
+        return syncUI();
+      }
+      if (btn.id === "tt-hide-all") {
+        for (let r = st.startRow; r <= 9; r++) for (let c = 1; c <= 9; c++) cells[r][c] = 1;
+        st.hlR = 0; st.hlC = 0;
+        return syncUI();
+      }
+      if (btn.id === "tt-rand") {
+        const pool = [];
+        for (let r = st.startRow; r <= 9; r++) {
+          for (let c = 1; c <= 9; c++) {
+            cells[r][c] = 0;
+            pool.push([r, c]);
+          }
+        }
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        pool.slice(0, 10).forEach(([r, c]) => { cells[r][c] = 1; });
+        st.hlR = 0; st.hlC = 0;
+        return syncUI();
+      }
+      if (btn.id === "tt-range") {
+        st.startRow = st.startRow === 1 ? 2 : 1;
+        if (st.hlR && st.hlR < st.startRow) { st.hlR = 0; st.hlC = 0; }
+        return buildGrid();
+      }
+      if (btn.dataset.ttRow) {
+        const r = +btn.dataset.ttRow;
+        const allHidden = cells[r].slice(1).every(v => v === 1);
+        for (let c = 1; c <= 9; c++) cells[r][c] = allHidden ? 0 : 1;
+        st.hlR = r; st.hlC = 0;
+        return syncUI();
+      }
+      if (btn.dataset.r && btn.dataset.c) {
+        const r = +btn.dataset.r, c = +btn.dataset.c;
+        cells[r][c] = cells[r][c] === 1 ? 2 : 1;
+        st.hlR = r; st.hlC = c;
+        return syncUI();
+      }
+    });
+
+    function highlightTarget(target) {
+      const cell = target.closest(".tt-cell");
+      if (cell) {
+        st.hlR = +cell.dataset.r;
+        st.hlC = +cell.dataset.c;
+        return syncHighlight();
+      }
+      const rowBtn = target.closest(".tt-row-btn");
+      if (rowBtn) {
+        st.hlR = +rowBtn.dataset.ttRow;
+        st.hlC = 0;
+        return syncHighlight();
+      }
+    }
+
+    grid.addEventListener("pointerover", e => {
+      if (e.pointerType !== "touch") highlightTarget(e.target);
+    });
+    grid.addEventListener("focusin", e => highlightTarget(e.target));
+
+    grid.addEventListener("pointerleave", e => {
+      if (e.pointerType === "touch") return;
+      st.hlR = 0;
+      st.hlC = 0;
+      syncHighlight();
+    });
+
+    buildGrid();
+    bindToolStageScroll("tl-times-stage");
+  }
+
+  window.SUHAK_TOOLS = { list, blocks, frac, times };
 })();

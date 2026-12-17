@@ -359,6 +359,7 @@
     if (h === "#/tools") { setTab("tools"); return window.SUHAK_TOOLS.list(app); }
     if (h === "#/tools/blocks") { setTab("tools"); return window.SUHAK_TOOLS.blocks(app); }
     if (h === "#/tools/frac") { setTab("tools"); return window.SUHAK_TOOLS.frac(app); }
+    if (h === "#/tools/times") { setTab("tools"); return window.SUHAK_TOOLS.times(app); }
     if (h === "#/hero") { setTab("hero"); return heroPage(); }
     if ((m = h.match(/^#\/g\/([1-6])$/))) { setTab("practice"); return gradePage(+m[1]); }
     if ((m = h.match(/^#\/p\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on) { setTab("practice"); return startPractice(m[1]); }
