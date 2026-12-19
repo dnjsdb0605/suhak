@@ -147,6 +147,8 @@ a.skill:hover { transform: translateY(-2px); border-color: var(--ink); }
 .choice:hover:not(:disabled) { border-color: var(--blue); }
 .choice.right { border-color: var(--green); background: var(--green-soft); }
 .choice.wrong { border-color: var(--red); background: var(--red-soft); }
+.choices.long { grid-template-columns: 1fr; width: 100%; max-width: 560px; }
+.choices.long .choice { font-size: clamp(17px, 2.2vw, 22px); text-align: left; padding: 14px 18px; line-height: 1.4; word-break: keep-all; }
 .shake { animation: shake .35s; }
 @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 .fb { min-height: 34px; margin-top: 14px; font-size: 22px; }

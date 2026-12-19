@@ -1510,6 +1510,573 @@
         why
       };
     },
+    "g4-move"() {
+      // 3x3 모눈 위 비대칭(8가지 D4 변환이 모두 다른) 도형들 + 색 점 표시
+      const shapes = [
+        { cells: [[0, 0], [0, 1], [0, 2], [1, 2]], dot: [1, 2] },               // L자
+        { cells: [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]], dot: [2, 0] },       // F자
+        { cells: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], dot: [1, 0] },       // 깃발(P자)
+        { cells: [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [2, 1]], dot: [2, 1] } // 왼쪽 위가 꺾인 화살표/갈고리
+      ];
+      const M = 2; // 3x3 grid max index
+      const tfPt = ([c, r], op) => {
+        if (op === "cw90") return [M - r, c];
+        if (op === "cw180") return [M - c, M - r];
+        if (op === "cw270") return [r, M - c];
+        if (op === "flipH") return [M - c, r];
+        if (op === "flipV") return [c, M - r];
+        if (op === "flipD1") return [r, c];
+        if (op === "flipD2") return [M - r, M - c];
+        return [c, r];
+      };
+      const applyOp = (sh, op) => ({
+        cells: sh.cells.map(p => tfPt(p, op)),
+        dot: tfPt(sh.dot, op)
+      });
+      const shapeKey = sh => {
+        const cs = sh.cells.map(([c, r]) => `${c},${r}`).sort().join(";");
+        return `${cs}|${sh.dot[0]},${sh.dot[1]}`;
+      };
+      const drawGrid = (sh, gx, gy, cs) => {
+        let s = `<rect x="${gx}" y="${gy}" width="${cs * 3}" height="${cs * 3}" fill="#fff" stroke="#9AA6B8" stroke-width="1.2"/>`;
+        for (let k = 1; k < 3; k++) {
+          s += `<line x1="${gx + k * cs}" y1="${gy}" x2="${gx + k * cs}" y2="${gy + cs * 3}" stroke="#D5DCE6" stroke-width="1"/>`;
+          s += `<line x1="${gx}" y1="${gy + k * cs}" x2="${gx + cs * 3}" y2="${gy + k * cs}" stroke="#D5DCE6" stroke-width="1"/>`;
+        }
+        sh.cells.forEach(([c, r]) => {
+          s += `<rect x="${gx + c * cs + 1}" y="${gy + r * cs + 1}" width="${cs - 2}" height="${cs - 2}" rx="2.5" fill="#4285F4" stroke="#1A56C4" stroke-width="1.1"/>`;
+        });
+        const [dc, dr] = sh.dot;
+        s += `<circle cx="${gx + dc * cs + cs / 2}" cy="${gy + dr * cs + cs / 2}" r="${+(cs * 0.25).toFixed(1)}" fill="#FBBC04" stroke="#1B2433" stroke-width="1.2"/>`;
+        return s;
+      };
+
+      const m = R(0, 3);
+      if (m <= 1) {
+        // 1) 뒤집기·돌리기·밀기 결과 가·나·다·라 2x2 SVG에서 고르기
+        const opsAll = ["id", "cw90", "cw180", "cw270", "flipH", "flipV", "flipD1", "flipD2"];
+        const base = applyOp(pick(shapes), pick(opsAll));
+        const moves = [
+          { op: "flipH", ask: "왼쪽으로 뒤집었을 때", why: "왼쪽으로 뒤집으면 왼쪽과 오른쪽이 바뀌어요." },
+          { op: "flipV", ask: "위쪽으로 뒤집었을 때", why: "위쪽으로 뒤집으면 위와 아래가 바뀌어요." },
+          { op: "cw90", ask: "시계 방향으로 90° 돌렸을 때", why: "시계 방향으로 90° 돌리면 위쪽 부분이 오른쪽으로 돌아가요." },
+          { op: "cw180", ask: "시계 방향으로 180° 돌렸을 때", why: "시계 방향으로 180° 돌리면 반 바퀴 돌아 위아래와 좌우가 모두 바뀌어요." },
+          { op: "cw270", ask: "시계 방향으로 270° 돌렸을 때", why: "시계 방향으로 270° 돌리면 시계 반대 방향으로 90° 돌린 것과 같아 위쪽 부분이 왼쪽으로 돌아가요." },
+          { op: "cw270", ask: "시계 반대 방향으로 90° 돌렸을 때", why: "시계 반대 방향으로 90° 돌리면 위쪽 부분이 왼쪽으로 돌아가요." },
+          { op: "id", ask: "오른쪽으로 밀었을 때", why: "도형을 밀면 위치만 바뀌고 모양과 방향은 처음과 같아요." }
+        ];
+        const mv = pick(moves);
+        const correctSh = applyOp(base, mv.op);
+        const usedKeys = new Set([shapeKey(correctSh)]);
+        const distractorOps = shuffle(["id", "cw90", "cw180", "cw270", "flipH", "flipV", "flipD1", "flipD2"].filter(o => o !== mv.op));
+        const opts = [{ ok: true, sh: correctSh }];
+        for (const op of distractorOps) {
+          if (opts.length >= 4) break;
+          const cand = applyOp(base, op);
+          const k = shapeKey(cand);
+          if (!usedKeys.has(k)) {
+            usedKeys.add(k);
+            opts.push({ ok: false, sh: cand });
+          }
+        }
+        const ordered = shuffle(opts);
+        const labels = ["가", "나", "다", "라"];
+        const boxes = [[4, 102], [134, 102], [4, 186], [134, 186]];
+        let inner =
+          `<text x="130" y="13" font-size="12.5" font-weight="800" fill="#556072" text-anchor="middle">처음 도형</text>` +
+          `<rect x="88" y="20" width="84" height="68" rx="10" fill="#EEF4FF" stroke="#4285F4" stroke-width="1.6"/>` +
+          drawGrid(base, 103, 27, 18) +
+          `<text x="130" y="98" font-size="11.5" font-weight="800" fill="#556072" text-anchor="middle">▼</text>`;
+        let ans = "";
+        ordered.forEach((o, i) => {
+          const [bx, by] = boxes[i];
+          if (o.ok) ans = labels[i];
+          inner += `<rect x="${bx}" y="${by}" width="122" height="78" rx="10" fill="#F8FAFD" stroke="#D5DCE6" stroke-width="1.4"/>` +
+            `<text x="${bx + 12}" y="${by + 20}" font-size="13.5" font-weight="800" fill="#1a56c4">${labels[i]}</text>` +
+            drawGrid(o.sh, bx + 44, by + 12, 18);
+        });
+        const svg = `<svg viewBox="0 0 260 268" width="260" height="268" style="display:block;margin:0 auto 8px;width:260px!important;max-width:100%!important;height:auto!important" role="img" aria-label="처음 도형과 이동 결과 보기 가, 나, 다, 라">${inner}</svg>`;
+        return {
+          q: `${svg}처음 도형을 ${mv.ask}의 모양은 어느 것일까요?`,
+          type: "choice",
+          ans,
+          choices: labels,
+          why: `${mv.why} 따라서 알맞은 것은 ${j(ans, "이에요")}.`
+        };
+      }
+      if (m === 2) {
+        // 2) 밀기 문제: 모눈 칸 위치 구하기(num) 또는 밀기 뜻 고르기(choice)
+        if (Math.random() < 0.65) {
+          const toRight = Math.random() < 0.65;
+          const startC = toRight ? R(1, 3) : R(4, 6);
+          const move = toRight ? R(1, 6 - startC) : R(1, startC - 1);
+          const ans = toRight ? startC + move : startC - move;
+          const gx = 30, gy = 16, cs = 30;
+          let inner = `<rect x="${gx}" y="${gy}" width="${cs * 6}" height="${cs * 3}" fill="#fff" stroke="#1B2433" stroke-width="1.8"/>`;
+          for (let k = 1; k < 6; k++) inner += `<line x1="${gx + k * cs}" y1="${gy}" x2="${gx + k * cs}" y2="${gy + cs * 3}" stroke="#CDD5E1" stroke-width="1.2"/>`;
+          for (let k = 1; k < 3; k++) inner += `<line x1="${gx}" y1="${gy + k * cs}" x2="${gx + cs * 6}" y2="${gy + k * cs}" stroke="#CDD5E1" stroke-width="1.2"/>`;
+          for (let c = 1; c <= 6; c++) {
+            inner += `<text x="${gx + (c - 0.5) * cs}" y="${gy + cs * 3 + 17}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="middle">${c}</text>`;
+          }
+          const px = gx + (startC - 0.5) * cs, py = gy + 1.5 * cs;
+          inner += `<circle cx="${px}" cy="${py}" r="8" fill="#EA4335" stroke="#1B2433" stroke-width="1.6"/>`;
+          const svg = `<svg viewBox="0 0 240 130" width="240" height="130" style="display:block;margin:0 auto 8px;width:240px!important;max-width:100%!important;height:auto!important" role="img" aria-label="모눈 위 점 이동 그림">${inner}</svg>`;
+          const dir = toRight ? "오른쪽" : "왼쪽";
+          const calc = toRight ? `${startC} + ${move} = ${ans}` : `${startC} − ${move} = ${ans}`;
+          return num(`${svg}빨간 점을 ${dir}으로 ${move}칸 밀면 몇 번 칸에 놓일까요?`, ans,
+            `${startC}번 칸에서 ${dir}으로 ${move}칸 밀면 ${calc}이므로 ${ans}번 칸이에요.`);
+        }
+        return {
+          q: "도형을 오른쪽이나 위쪽으로 밀면 모양과 방향은 어떻게 될까요?",
+          type: "choice",
+          ans: "위치만 바뀌고 모양과 방향은 그대로예요.",
+          choices: shuffle([
+            "위치만 바뀌고 모양과 방향은 그대로예요.",
+            "왼쪽과 오른쪽이 서로 바뀌어요.",
+            "위와 아래가 서로 바뀌어요.",
+            "도형의 크기가 더 커져요."
+          ]),
+          why: "도형을 밀면 자리(위치)만 옮겨지고 모양과 방향은 처음과 같아요."
+        };
+      }
+      // 3) 같은 결과 각도(num) 또는 뒤집기·돌리기 성질 고르기(choice)
+      if (Math.random() < 0.5) {
+        const pairs = [
+          {
+            q: "도형을 시계 방향으로 90° 돌린 것과 같은 것은 시계 반대 방향으로 몇 도 돌린 것일까요?",
+            ans: 270,
+            why: "한 바퀴는 360°이므로 시계 방향으로 90° 돌린 것은 시계 반대 방향으로 360° − 90° = 270° 돌린 것과 같아요."
+          },
+          {
+            q: "도형을 시계 방향으로 270° 돌린 것과 같은 것은 시계 반대 방향으로 몇 도 돌린 것일까요?",
+            ans: 90,
+            why: "한 바퀴는 360°이므로 시계 방향으로 270° 돌린 것은 시계 반대 방향으로 360° − 270° = 90° 돌린 것과 같아요."
+          },
+          {
+            q: "도형을 시계 반대 방향으로 90° 돌린 것과 같은 것은 시계 방향으로 몇 도 돌린 것일까요?",
+            ans: 270,
+            why: "한 바퀴는 360°이므로 시계 반대 방향으로 90° 돌린 것은 시계 방향으로 360° − 90° = 270° 돌린 것과 같아요."
+          },
+          {
+            q: "도형을 시계 방향으로 180° 돌린 것과 같은 것은 시계 반대 방향으로 몇 도 돌린 것일까요?",
+            ans: 180,
+            why: "180°는 반 바퀴이므로 시계 방향과 시계 반대 방향으로 180° 돌린 결과는 같아요."
+          }
+        ];
+        const it = pick(pairs);
+        return num(it.q, it.ans, it.why);
+      }
+      const props = [
+        {
+          q: "도형을 같은 방향으로 두 번 뒤집으면 어떻게 될까요?",
+          ans: "처음 도형과 같아져요.",
+          wrong: ["위와 아래가 반대가 돼요.", "왼쪽과 오른쪽이 반대가 돼요.", "시계 방향으로 90° 돌아간 모양이 돼요."],
+          why: "도형을 같은 방향으로 두 번 뒤집으면 처음 모양으로 되돌아와요."
+        },
+        {
+          q: "도형을 시계 방향으로 360° 돌리면 어떻게 될까요?",
+          ans: "처음 도형과 같아져요.",
+          wrong: ["위와 아래가 바뀌어요.", "왼쪽과 오른쪽이 바뀌어요.", "반 바퀴만 돌아간 모양이 돼요."],
+          why: "360°는 한 바퀴이므로 처음 도형과 똑같은 모양이 돼요."
+        },
+        {
+          q: "도형을 왼쪽으로 뒤집고 이어서 위쪽으로 뒤집은 결과와 같은 이동은 무엇일까요?",
+          ans: "시계 방향으로 180° 돌리기",
+          wrong: ["시계 방향으로 90° 돌리기", "오른쪽으로 밀기", "시계 반대 방향으로 90° 돌리기"],
+          why: "좌우와 위아래가 모두 바뀌므로 반 바퀴(180°) 돌린 것과 같아요."
+        },
+        {
+          q: "도형을 위쪽으로 뒤집었을 때와 같은 결과를 만드는 이동은 무엇일까요?",
+          ans: "아래쪽으로 뒤집기",
+          wrong: ["왼쪽으로 뒤집기", "시계 방향으로 90° 돌리기", "오른쪽으로 밀기"],
+          why: "위쪽으로 뒤집기와 아래쪽으로 뒤집기는 둘 다 위와 아래가 바뀌어 결과가 같아요."
+        }
+      ];
+      const it = pick(props);
+      return { q: it.q, type: "choice", ans: it.ans, choices: shuffle([it.ans, ...it.wrong]), why: it.why };
+    },
+    "g4-tri"() {
+      // 세 변 길이로 실제 모양 삼각형 SVG 그리기 (폭 240px)
+      const triSVG = (base, left, right, labels, tickSides = []) => {
+        const cosA = (left * left + base * base - right * right) / (2 * left * base);
+        const sinA = Math.sqrt(Math.max(0.01, 1 - cosA * cosA));
+        const raw = [
+          { x: 0, y: 0 },
+          { x: base, y: 0 },
+          { x: left * cosA, y: -left * sinA }
+        ];
+        const xs = raw.map(p => p.x), ys = raw.map(p => p.y);
+        const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+        const vw = 240, vh = 152, padX = 56, padY = 26;
+        const sc = Math.min((vw - padX * 2) / (maxX - minX), (vh - padY * 2) / (maxY - minY));
+        const ox = (vw - (maxX - minX) * sc) / 2 - minX * sc;
+        const oy = (vh - (maxY - minY) * sc) / 2 - minY * sc - 4;
+        const pts = raw.map(p => ({ x: +(p.x * sc + ox).toFixed(1), y: +(p.y * sc + oy).toFixed(1) }));
+        const gx = (pts[0].x + pts[1].x + pts[2].x) / 3;
+        const gy = (pts[0].y + pts[1].y + pts[2].y) / 3;
+        // edges: 0 = bottom (0-1), 1 = left (0-2), 2 = right (1-2)
+        const edges = [[pts[0], pts[1]], [pts[0], pts[2]], [pts[1], pts[2]]];
+        let extra = "";
+        edges.forEach(([P, Q], ei) => {
+          const dx = Q.x - P.x, dy = Q.y - P.y, len = Math.hypot(dx, dy) || 1;
+          const mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2;
+          let nx = -dy / len, ny = dx / len;
+          if (nx * (gx - mx) + ny * (gy - my) > 0) { nx = -nx; ny = -ny; }
+          if (tickSides.includes(ei)) {
+            const tx1 = +(mx - nx * 5).toFixed(1), ty1 = +(my - ny * 5).toFixed(1);
+            const tx2 = +(mx + nx * 5).toFixed(1), ty2 = +(my + ny * 5).toFixed(1);
+            extra += `<line x1="${tx1}" y1="${ty1}" x2="${tx2}" y2="${ty2}" stroke="#EA4335" stroke-width="2.2" stroke-linecap="round"/>`;
+          }
+          const lbl = labels[ei];
+          if (!lbl) return;
+          const isBox = lbl.includes("□");
+          const col = isBox ? "#EA4335" : "#1B2433";
+          if (ei === 0) {
+            extra += `<text x="${+mx.toFixed(1)}" y="${+(my + 17).toFixed(1)}" font-size="13.5" font-weight="800" fill="${col}" text-anchor="middle">${lbl}</text>`;
+          } else {
+            const anchor = nx < 0 ? "end" : "start";
+            const dist = tickSides.includes(ei) ? 11 : 9;
+            const lx = +(mx + nx * dist).toFixed(1), ly = +(my + ny * dist).toFixed(1);
+            extra += `<text x="${lx}" y="${ly}" font-size="13.5" font-weight="800" fill="${col}" text-anchor="${anchor}" dominant-baseline="central">${lbl}</text>`;
+          }
+        });
+        const poly = pts.map(p => `${p.x},${p.y}`).join(" ");
+        return `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="삼각형 그림"><polygon points="${poly}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4" stroke-linejoin="round"/>${extra}</svg>`;
+      };
+
+      const m = R(0, 3);
+      if (m === 0) {
+        // 1) 세 변의 길이(cm)로 이름 고르기 (SVG 섞기)
+        const kind = R(0, 2); // 0: 정삼각형, 1: 이등변삼각형, 2: 어느 것도 아님
+        let base, left, right, ans, why;
+        if (kind === 0) {
+          const s = R(4, 15);
+          base = left = right = s;
+          ans = "정삼각형";
+          why = `세 변의 길이가 모두 ${s} cm로 같으므로 가장 알맞은 이름은 정삼각형이에요.`;
+        } else if (kind === 1) {
+          const a = R(5, 14);
+          let b;
+          do { b = R(Math.max(4, Math.ceil(a * 0.6)), Math.min(18, Math.floor(a * 1.55))); } while (b === a);
+          base = b; left = a; right = a;
+          ans = "이등변삼각형";
+          why = `두 변의 길이가 ${a} cm로 같고 나머지 한 변은 ${b} cm이므로 이등변삼각형이에요.`;
+        } else {
+          const triples = [
+            [6, 8, 10], [5, 7, 9], [6, 9, 11], [7, 9, 12], [6, 7, 10],
+            [7, 8, 11], [8, 10, 13], [5, 8, 10], [6, 10, 12], [7, 10, 13]
+          ];
+          const [s1, s2, s3] = pick(triples);
+          base = s3; left = s1; right = s2;
+          ans = "어느 것도 아님";
+          why = `세 변의 길이가 ${s1} cm, ${s2} cm, ${s3} cm로 모두 다르므로 정삼각형도 이등변삼각형도 아니에요.`;
+        }
+        const choices = ["정삼각형", "이등변삼각형", "어느 것도 아님"];
+        if (Math.random() < 0.6) {
+          const svg = triSVG(base, left, right, [`${base} cm`, `${left} cm`, `${right} cm`]);
+          return { q: `${svg}이 삼각형의 가장 알맞은 이름은 무엇일까요?`, type: "choice", ans, choices, why };
+        }
+        const shown = shuffle([base, left, right]);
+        return {
+          q: `세 변의 길이가 ${shown[0]} cm, ${shown[1]} cm, ${shown[2]} cm인 삼각형의 가장 알맞은 이름은 무엇일까요?`,
+          type: "choice", ans, choices, why
+        };
+      }
+      if (m === 1) {
+        // 2) 세 각의 크기로 예각·직각·둔각삼각형 고르기
+        const kind = R(0, 2);
+        let angs, ans, why;
+        if (kind === 0) {
+          let a, b, c;
+          do {
+            a = R(8, 16) * 5;
+            b = R(8, 16) * 5;
+            c = 180 - a - b;
+          } while (c < 30 || c > 85);
+          angs = shuffle([a, b, c]);
+          ans = "예각삼각형";
+          why = `세 각(${angs[0]}°, ${angs[1]}°, ${angs[2]}°)이 모두 90°보다 작은 예각이므로 예각삼각형이에요.`;
+        } else if (kind === 1) {
+          const a = R(4, 14) * 5, b = 90 - a;
+          angs = shuffle([90, a, b]);
+          ans = "직각삼각형";
+          why = `세 각 중 한 각이 90°(직각)이므로 직각삼각형이에요.`;
+        } else {
+          const o = R(20, 27) * 5; // 100..135
+          const a = R(4, (180 - o) / 5 - 4) * 5, b = 180 - o - a;
+          angs = shuffle([o, a, b]);
+          ans = "둔각삼각형";
+          why = `세 각 중 ${o}°가 90°보다 큰 둔각이므로 둔각삼각형이에요.`;
+        }
+        return {
+          q: `세 각의 크기가 ${angs[0]}°, ${angs[1]}°, ${angs[2]}°인 삼각형은 무엇일까요?`,
+          type: "choice",
+          ans,
+          choices: ["예각삼각형", "직각삼각형", "둔각삼각형"],
+          why
+        };
+      }
+      if (m === 2) {
+        // 3) 이등변삼각형 나머지 한 각 / 정삼각형의 한 각(60°)
+        const sub = R(0, 2);
+        if (sub === 0) {
+          const s = R(5, 14);
+          const svg = triSVG(s, s, s, [`${s} cm`, `${s} cm`, `${s} cm`]);
+          return num(`${svg}정삼각형의 한 각의 크기는 몇 도일까요?`, 60,
+            `정삼각형은 세 각의 크기가 모두 같으므로 180° ÷ 3 = 60°예요.`);
+        }
+        let base;
+        do { base = R(7, 15) * 5; } while (base === 60);
+        const top = 180 - 2 * base;
+        if (sub === 1) {
+          return num(`이등변삼각형의 두 각이 ${base}°, ${base}°일 때, 나머지 한 각은 몇 도일까요?`, top,
+            `삼각형의 세 각의 합은 180°예요. 180° − (${base}° + ${base}°) = ${top}°예요.`);
+        }
+        return num(`이등변삼각형에서 길이가 같은 두 변 사이의 각이 ${top}°일 때, 나머지 한 각(밑각)은 몇 도일까요?`, base,
+          `이등변삼각형은 두 밑각의 크기가 같아요. (180° − ${top}°) ÷ 2 = ${180 - top}° ÷ 2 = ${base}°예요.`);
+      }
+      // 4) 이등변삼각형 둘레로 나머지 한 변 구하기 (SVG)
+      const a = R(5, 14);
+      let b;
+      do { b = R(Math.max(4, Math.ceil(a * 0.6)), Math.min(16, Math.floor(a * 1.55))); } while (b === a);
+      const perim = 2 * a + b;
+      if (Math.random() < 0.5) {
+        const svg = triSVG(b, a, a, ["□ cm", `${a} cm`, `${a} cm`], [1, 2]);
+        return num(`${svg}둘레가 ${perim} cm인 이등변삼각형에서 □에 알맞은 길이는 몇 cm일까요?`, b,
+          `길이가 같은 두 변의 합은 ${a} + ${a} = ${2 * a} cm예요. 둘레에서 빼면 ${perim} − ${2 * a} = ${b} cm예요.`);
+      }
+      const svg = triSVG(b, a, a, [`${b} cm`, "□ cm", ""], [1, 2]);
+      return num(`${svg}둘레가 ${perim} cm인 이등변삼각형에서 길이가 같은 한 변(□)은 몇 cm일까요?`, a,
+        `둘레에서 밑변을 빼면 ${perim} − ${b} = ${2 * a} cm예요. 길이가 같은 두 변으로 나누면 ${2 * a} ÷ 2 = ${a} cm예요.`);
+    },
+    "g4-para"() {
+      const m = R(0, 3);
+      if (m === 0) {
+        // 1) 도형 SVG에서 서로 평행한 변은 몇 쌍인가요
+        const onePair = [
+          {
+            name: "사다리꼴", pts: [[76, 26], [164, 26], [202, 114], [38, 114]],
+            why: "사다리꼴은 위아래 한 쌍의 변만 서로 평행해요. 그래서 1쌍이에요."
+          },
+          {
+            name: "직각사다리꼴", pts: [[56, 26], [142, 26], [194, 114], [56, 114]],
+            why: "위아래 한 쌍의 변만 서로 평행하고 왼쪽과 오른쪽 변은 길게 늘이면 만나므로 1쌍이에요."
+          },
+          {
+            name: "사다리꼴", pts: [[64, 20], [176, 48], [176, 114], [64, 114]],
+            why: "왼쪽과 오른쪽 한 쌍의 변만 서로 평행해요. 그래서 1쌍이에요."
+          }
+        ];
+        const twoPair = [
+          {
+            name: "직사각형", pts: [[42, 28], [198, 28], [198, 112], [42, 112]],
+            why: "직사각형은 마주 보는 두 쌍의 변이 모두 서로 평행해요. 그래서 2쌍이에요."
+          },
+          {
+            name: "정사각형", pts: [[76, 24], [164, 24], [164, 112], [76, 112]],
+            why: "정사각형은 마주 보는 두 쌍의 변이 모두 서로 평행해요. 그래서 2쌍이에요."
+          },
+          {
+            name: "평행사변형", pts: [[70, 28], [204, 28], [170, 112], [36, 112]],
+            why: "평행사변형은 마주 보는 두 쌍의 변이 모두 서로 평행해요. 그래서 2쌍이에요."
+          },
+          {
+            name: "마름모", pts: [[120, 20], [194, 70], [120, 120], [46, 70]],
+            why: "마름모는 마주 보는 두 쌍의 변이 모두 서로 평행해요. 그래서 2쌍이에요."
+          }
+        ];
+        const isOne = Math.random() < 0.5;
+        const sh = pick(isOne ? onePair : twoPair);
+        const ans = isOne ? 1 : 2;
+        const poly = sh.pts.map(p => `${p[0]},${p[1]}`).join(" ");
+        const svg = `<svg viewBox="0 0 240 138" width="240" height="138" style="display:block;margin:0 auto 8px;width:240px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${sh.name} 그림"><polygon points="${poly}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
+        return num(`${svg}이 도형에서 서로 평행한 변은 몇 쌍일까요?`, ans, sh.why);
+      }
+      if (m === 1) {
+        // 2) 평행선 두 줄과 그 사이 선분 여러 개 SVG에서 평행선 사이의 거리(cm)
+        const d = R(3, 9);
+        const d1 = d + R(1, 2), d2 = d1 + R(1, 3);
+        const segs = shuffle([
+          { kind: "perp", len: d, dx: 0 },
+          { kind: "slant", len: d1, dx: 24 },
+          { kind: "slant", len: d2, dx: -36 }
+        ]);
+        const yTop = 28, yBot = 110;
+        const slots = [56, 130, 202];
+        let inner =
+          `<line x1="12" y1="${yTop}" x2="248" y2="${yTop}" stroke="#1B2433" stroke-width="2.4"/>` +
+          `<line x1="12" y1="${yBot}" x2="248" y2="${yBot}" stroke="#1B2433" stroke-width="2.4"/>` +
+          `<text x="16" y="${yTop - 8}" font-size="12.5" font-weight="800" fill="#1a56c4">가</text>` +
+          `<text x="16" y="${yBot + 17}" font-size="12.5" font-weight="800" fill="#1a56c4">나</text>`;
+        segs.forEach((sg, i) => {
+          const cx = slots[i];
+          const x1 = cx - sg.dx / 2, x2 = cx + sg.dx / 2;
+          const isPerp = sg.kind === "perp";
+          const col = "#4285F4";
+          inner += `<line x1="${x1}" y1="${yTop}" x2="${x2}" y2="${yBot}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
+          if (isPerp) {
+            inner += `<path d="M ${x2} ${yBot - 10} L ${x2 + 10} ${yBot - 10} L ${x2 + 10} ${yBot}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+          }
+          const ly = (yTop + yBot) / 2;
+          inner += `<rect x="${cx - 21}" y="${ly - 10}" width="42" height="20" rx="4" fill="#fff" fill-opacity="0.94"/>` +
+            `<text x="${cx}" y="${ly}" font-size="12.5" font-weight="800" fill="${col}" text-anchor="middle" dominant-baseline="central">${sg.len} cm</text>`;
+        });
+        const svg = `<svg viewBox="0 0 260 136" width="260" height="136" style="display:block;margin:0 auto 8px;width:260px!important;max-width:100%!important;height:auto!important" role="img" aria-label="평행선 사이의 거리 그림">${inner}</svg>`;
+        return num(`${svg}직선 가와 직선 나가 서로 평행할 때, 평행선 사이의 거리는 몇 cm일까요?`, d,
+          `평행선 사이의 거리는 두 평행선에 수직으로 그은 가장 짧은 선분의 길이이므로 ${d} cm예요.`);
+      }
+      if (m === 2) {
+        // 3) 수선·평행선 뜻 보기 고르기
+        const bank = [
+          {
+            q: "두 직선이 만나서 이루는 각이 직각일 때, 한 직선을 다른 직선에 대한 무엇이라고 할까요?",
+            ans: "수선",
+            wrong: ["평행선", "대각선", "반지름"],
+            why: "두 직선이 만나 직각을 이룰 때, 한 직선을 다른 직선에 대한 수선이라고 해요."
+          },
+          {
+            q: "한 직선에 수직인 두 직선을 그었을 때, 아무리 길게 늘여도 만나지 않는 두 직선을 무엇이라고 할까요?",
+            ans: "평행선",
+            wrong: ["수선", "대각선", "꼭짓점"],
+            why: "서로 만나지 않는 두 직선을 평행하다고 하며, 이 두 직선을 평행선이라고 해요."
+          },
+          {
+            q: "평행선에 대한 설명으로 알맞은 것은 어느 것일까요?",
+            ans: "아무리 길게 늘여도 서로 만나지 않아요.",
+            wrong: ["길게 늘이면 한 점에서 꼭 만나요.", "두 직선이 만나서 직각을 이루어요.", "평행선 사이의 거리는 재는 곳에 따라 달라요."],
+            why: "평행선은 아무리 길게 늘여도 만나지 않고, 평행선 사이의 거리는 어느 곳에서 재어도 같아요."
+          },
+          {
+            q: "평행선 사이의 거리에 대한 설명으로 알맞은 것은 어느 것일까요?",
+            ans: "한 직선에서 다른 직선에 수직으로 그은 선분의 길이에요.",
+            wrong: ["두 평행선 사이에 비스듬히 그은 가장 긴 선분의 길이에요.", "두 평행선을 길게 늘인 전체 길이에요.", "재는 자리에 따라 거리가 계속 달라져요."],
+            why: "평행선 사이의 거리는 평행선에 수직으로 그은 선분의 길이로, 두 평행선 사이에 그을 수 있는 가장 짧은 선분이에요."
+          }
+        ];
+        const it = pick(bank);
+        return { q: it.q, type: "choice", ans: it.ans, choices: shuffle([it.ans, ...it.wrong]), why: it.why };
+      }
+      // 4) 직선 가와 나가 수직일 때 생기는 각은 몇 도 (90)
+      const svg = `<svg viewBox="0 0 220 124" width="220" height="124" style="display:block;margin:0 auto 8px;width:220px!important;max-width:100%!important;height:auto!important" role="img" aria-label="서로 수직인 두 직선 그림">` +
+        `<line x1="24" y1="78" x2="196" y2="78" stroke="#1B2433" stroke-width="2.4"/>` +
+        `<line x1="110" y1="14" x2="110" y2="112" stroke="#1B2433" stroke-width="2.4"/>` +
+        `<path d="M 110 64 L 124 64 L 124 78" fill="none" stroke="#EA4335" stroke-width="2"/>` +
+        `<text x="184" y="96" font-size="13" font-weight="800" fill="#1a56c4">가</text>` +
+        `<text x="120" y="26" font-size="13" font-weight="800" fill="#1a56c4">나</text>` +
+        `<text x="132" y="58" font-size="14" font-weight="900" fill="#EA4335">□°</text></svg>`;
+      return num(`${svg}직선 가와 직선 나가 서로 수직일 때, 두 직선이 만나서 생기는 각은 몇 도일까요?`, 90,
+        `서로 수직인 두 직선이 만나면 직각이 생기므로 90°예요.`);
+    },
+    "g4-poly"() {
+      // 정n각형 SVG (폭 220px)
+      const regPolySVG = (n, lbl, showDots) => {
+        const vw = 220, vh = lbl ? 156 : 144, cx = 110, cy = lbl ? 68 : 72, rad = 52;
+        const startAng = n % 2 === 0 ? -Math.PI / 2 + Math.PI / n : -Math.PI / 2;
+        const pts = Array.from({ length: n }, (_, i) => {
+          const ang = startAng + (2 * Math.PI * i) / n;
+          return [+(cx + rad * Math.cos(ang)).toFixed(1), +(cy + rad * Math.sin(ang)).toFixed(1)];
+        });
+        let inner = `<polygon points="${pts.map(p => `${p[0]},${p[1]}`).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4" stroke-linejoin="round"/>`;
+        if (showDots) {
+          pts.forEach(([x, y]) => {
+            inner += `<circle cx="${x}" cy="${y}" r="3.4" fill="#4285F4"/>`;
+          });
+        }
+        if (lbl) {
+          const maxY = Math.max(...pts.map(p => p[1]));
+          const col = lbl.includes("□") ? "#EA4335" : "#1B2433";
+          inner += `<text x="${cx}" y="${+(maxY + 20).toFixed(1)}" font-size="14" font-weight="800" fill="${col}" text-anchor="middle">${lbl}</text>`;
+        }
+        return `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="다각형 그림">${inner}</svg>`;
+      };
+
+      const m = R(0, 3);
+      if (m === 0) {
+        // 1) 변의 수 또는 다각형 SVG 보고 이름(오·육·칠·팔각형) 고르기
+        const polys = [
+          { n: 5, name: "오각형" },
+          { n: 6, name: "육각형" },
+          { n: 7, name: "칠각형" },
+          { n: 8, name: "팔각형" }
+        ];
+        const it = pick(polys);
+        const choices = polys.map(p => p.name);
+        if (Math.random() < 0.6) {
+          const svg = regPolySVG(it.n, "", true);
+          return {
+            q: `${svg}이 다각형의 이름은 무엇일까요?`,
+            type: "choice", ans: it.name, choices,
+            why: `변의 수를 세어 보면 ${it.n}개이므로 ${it.name}이에요.`
+          };
+        }
+        const askEdge = Math.random() < 0.5;
+        return {
+          q: `${askEdge ? "변" : "꼭짓점"}이 ${it.n}개인 다각형의 이름은 무엇일까요?`,
+          type: "choice", ans: it.name, choices,
+          why: `${askEdge ? "변" : "꼭짓점"}이 ${it.n}개인 다각형은 ${it.name}이에요.`
+        };
+      }
+      if (m === 1) {
+        // 2) 정다각형 한 변과 이름으로 둘레 구하기 / 둘레와 이름으로 한 변 구하기
+        const regs = [
+          { n: 3, name: "정삼각형" },
+          { n: 4, name: "정사각형" },
+          { n: 5, name: "정오각형" },
+          { n: 6, name: "정육각형" },
+          { n: 8, name: "정팔각형" }
+        ];
+        const it = pick(regs);
+        const s = R(3, 15), perim = s * it.n;
+        if (Math.random() < 0.5) {
+          const svg = regPolySVG(it.n, `${s} cm`, false);
+          return num(`${svg}한 변의 길이가 ${s} cm인 ${it.name}의 둘레는 몇 cm일까요?`, perim,
+            `${it.name}은 길이가 같은 변이 ${it.n}개이므로 ${s} × ${it.n} = ${perim} cm예요.`);
+        }
+        const svg = regPolySVG(it.n, "□ cm", false);
+        return num(`${svg}둘레가 ${perim} cm인 ${it.name}의 한 변의 길이는 몇 cm일까요?`, s,
+          `${it.name}은 길이가 같은 변이 ${it.n}개이므로 ${perim} ÷ ${it.n} = ${s} cm예요.`);
+      }
+      if (m === 2) {
+        // 3) 사각형·오각형·육각형의 대각선 수 (2, 5, 9)
+        const diags = [
+          { n: 4, name: "사각형", ans: 2, why: "사각형은 마주 보는 꼭짓점끼리 이으면 대각선을 모두 2개 그을 수 있어요." },
+          { n: 5, name: "오각형", ans: 5, why: "오각형은 한 꼭짓점에서 2개씩 그을 수 있고 겹치는 것을 나누면 대각선이 모두 5개예요." },
+          { n: 6, name: "육각형", ans: 9, why: "육각형은 한 꼭짓점에서 3개씩 그을 수 있고 겹치는 것을 나누면 대각선이 모두 9개예요." }
+        ];
+        const it = pick(diags);
+        const svg = regPolySVG(it.n, "", true);
+        return num(`${svg}${it.name}에 그을 수 있는 대각선은 모두 몇 개일까요?`, it.ans, it.why);
+      }
+      // 4) 정사각형·마름모·직사각형·대각선 성질 보기 고르기
+      const props = [
+        {
+          q: "두 대각선의 길이가 같고 서로 수직으로 만나는 사각형은 어느 것일까요?",
+          ans: "정사각형",
+          wrong: ["직사각형", "마름모", "평행사변형"],
+          why: "정사각형은 두 대각선의 길이가 같고 서로 수직으로 만나며 서로를 똑같이 둘로 나누어요."
+        },
+        {
+          q: "두 대각선이 서로 수직으로 만나지만, 두 대각선의 길이는 다를 수 있는 사각형은 어느 것일까요?",
+          ans: "마름모",
+          wrong: ["직사각형", "사다리꼴", "정삼각형"],
+          why: "마름모는 네 변의 길이가 모두 같고, 두 대각선이 서로 수직으로 만나요."
+        },
+        {
+          q: "두 대각선의 길이가 같지만, 서로 수직으로 만나지 않을 수 있는 사각형은 어느 것일까요?",
+          ans: "직사각형",
+          wrong: ["마름모", "사다리꼴", "오각형"],
+          why: "직사각형은 두 대각선의 길이가 같고 서로를 똑같이 둘로 나누어요."
+        },
+        {
+          q: "다각형에서 '대각선'의 뜻으로 알맞은 것은 어느 것일까요?",
+          ans: "서로 이웃하지 않는 두 꼭짓점을 이은 선분이에요.",
+          wrong: ["서로 이웃한 두 꼭짓점을 이은 변이에요.", "도형의 둘레를 모두 더한 길이예요.", "항상 서로 수직으로 만나는 두 직선이에요."],
+          why: "대각선은 다각형에서 서로 이웃하지 않는 두 꼭짓점을 이은 선분이에요."
+        }
+      ];
+      const it = pick(props);
+      return { q: it.q, type: "choice", ans: it.ans, choices: shuffle([it.ans, ...it.wrong]), why: it.why };
+    },
     "g4-seq"() {
       const m = R(0, 3);
       if (m === 0) {

@@ -227,7 +227,10 @@
   const fld = (k, v, f) => `<button type="button" class="field${f === k ? " on" : ""}" data-k="${k}" aria-label="${{ a: "답", w: "자연수", n: "분자", d: "분모", q: "몫", r: "나머지" }[k]}">${v[k] || ""}</button>`;
   function answerArea(p, v, f) {
     const t = p.type;
-    if (t === "choice") return `<div class="choices">${p.choices.map(c => `<button type="button" class="choice" data-c="${c}">${c}</button>`).join("")}</div>`;
+    if (t === "choice") {
+      const long = p.choices.some(c => String(c).length > 8);
+      return `<div class="choices${long ? " long" : ""}">${p.choices.map(c => `<button type="button" class="choice" data-c="${c}">${c}</button>`).join("")}</div>`;
+    }
     if (t === "frac") return `<div class="fracin"><label>${fld("w", v, f)}<small>자연수</small></label><div class="stack">${fld("n", v, f)}<hr>${fld("d", v, f)}</div></div>
       <p class="tip">${p.reduced ? "기약분수로 써요." : "1보다 크면 왼쪽 칸에 자연수를 써도 돼요. 자연수 칸은 비워도 돼요."}</p>`;
     if (t === "qr") return `<div class="qrin"><label>몫 ${fld("q", v, f)}</label><label>나머지 ${fld("r", v, f)}</label></div>`;
