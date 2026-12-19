@@ -40,6 +40,55 @@
   const svgTree = (inner) => `<svg class="tree" viewBox="0 0 220 180" role="img" aria-label="수 가르기 모으기 그림">${inner}</svg>`;
   const tree = (top, l, r) => svgTree(`<line x1="96" y1="62" x2="58" y2="122"/><line x1="124" y1="62" x2="162" y2="122"/>${node(110, 36, top)}${node(45, 144, l)}${node(175, 144, r)}`);
   const tree2 = (l, r, bottom) => svgTree(`<line x1="58" y1="58" x2="96" y2="118"/><line x1="162" y1="58" x2="124" y2="118"/>${node(45, 36, l)}${node(175, 36, r)}${node(110, 144, bottom)}`);
+  // 직육면체·정육면체 겨냥도 SVG (g5-cuboid · g6-volume 공용)
+  const cuboidSVG = (w, d, h, opts = {}) => {
+    const vw = 250, vh = 156;
+    const kx = 0.44, ky = 0.34;
+    const sc = Math.min(136 / (w + kx * d), 92 / (h + ky * d));
+    const pw = +(w * sc).toFixed(1), ph = +(h * sc).toFixed(1);
+    const dx = +(d * kx * sc).toFixed(1), dy = +(d * ky * sc).toFixed(1);
+    const x0 = +((vw - (pw + dx)) / 2 + 4).toFixed(1);
+    const y0 = +((vh + (ph + dy)) / 2 - 4).toFixed(1);
+    const x1 = +(x0 + pw).toFixed(1), y1 = +(y0 - ph).toFixed(1);
+    const bx0 = +(x0 + dx).toFixed(1), by0 = +(y0 - dy).toFixed(1);
+    const bx1 = +(x1 + dx).toFixed(1), by1 = +(y1 - dy).toFixed(1);
+    const faces =
+      `<polygon points="${x0},${y1} ${x1},${y1} ${bx1},${by1} ${bx0},${by1}" fill="#F7FAFF"/>` +
+      `<polygon points="${x1},${y0} ${bx1},${by0} ${bx1},${by1} ${x1},${y1}" fill="#DCE8FE"/>` +
+      `<polygon points="${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}" fill="#EEF4FF"/>`;
+    // 보이지 않는 모서리 3개 (점선)
+    const hidden =
+      `<line x1="${x0}" y1="${y0}" x2="${bx0}" y2="${by0}" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>` +
+      `<line x1="${bx0}" y1="${by0}" x2="${bx1}" y2="${by0}" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>` +
+      `<line x1="${bx0}" y1="${by0}" x2="${bx0}" y2="${by1}" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+    // 보이는 모서리 9개 (실선)
+    const visible =
+      `<polygon points="${x0},${y0} ${x1},${y0} ${x1},${y1} ${x0},${y1}" fill="none" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<polyline points="${x0},${y1} ${bx0},${by1} ${bx1},${by1} ${bx1},${by0} ${x1},${y0}" fill="none" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+      `<line x1="${x1}" y1="${y1}" x2="${bx1}" y2="${by1}" stroke="#1B2433" stroke-width="2.2"/>`;
+    let labels = "";
+    if (!opts.noLabels) {
+      const wTxt = opts.hide === "w" ? "□ cm" : `${w} cm`;
+      const dTxt = opts.hide === "d" ? "□ cm" : `${d} cm`;
+      const hTxt = opts.hide === "h" ? "□ cm" : `${h} cm`;
+      const dMx = +((x1 + bx1) / 2).toFixed(1), dMy = +((y0 + by0) / 2).toFixed(1);
+      labels =
+        `<text x="${+(x0 + pw / 2).toFixed(1)}" y="${+(y0 + 17).toFixed(1)}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="middle">${wTxt}</text>` +
+        `<text x="${+(dMx + 8).toFixed(1)}" y="${+(dMy + 12).toFixed(1)}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="start" dominant-baseline="central">${dTxt}</text>` +
+        `<text x="${+(x0 - 8).toFixed(1)}" y="${+(y0 - ph / 2).toFixed(1)}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="end" dominant-baseline="central">${hTxt}</text>`;
+    }
+    const aria = opts.aria || (w === d && d === h ? "정육면체 겨냥도 그림" : "직육면체 겨냥도 그림");
+    return `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${aria}">${faces}${hidden}${visible}${labels}</svg>`;
+  };
+  const pickCuboidDims = () => {
+    let w, d, h;
+    do {
+      w = R(2, 12);
+      d = R(2, 12);
+      h = R(2, 12);
+    } while ((w === d && d === h) || Math.max(w, d, h) > Math.min(w, d, h) * 3);
+    return [w, d, h];
+  };
 
   const G = {
     /* ---------- 1학년 ---------- */
@@ -3233,6 +3282,56 @@
         `선대칭도형에서 대응점을 이은 선분은 대칭축에 의해 반으로 나누어져요. ${full} ÷ 2 = ${half} cm예요.`
       );
     },
+    "g5-cuboid"() {
+      const m = R(0, 3);
+      if (m === 0) {
+        // 1) 직육면체·정육면체의 면·모서리·꼭짓점 수
+        const isCube = Math.random() < 0.4;
+        const name = isCube ? "정육면체" : "직육면체";
+        const svg = isCube ? cuboidSVG(6, 6, 6, { noLabels: true }) : cuboidSVG(9, 5, 6, { noLabels: true });
+        const it = pick([
+          { q: `${name}의 면은 모두 몇 개일까요?`, ans: 6, why: `${name}는 위·아래·앞·뒤·왼쪽·오른쪽 모두 6개의 면으로 이루어져 있어요.` },
+          { q: `${name}의 모서리는 모두 몇 개일까요?`, ans: 12, why: `${name}의 모서리는 윗면의 모서리 4개, 아랫면의 모서리 4개, 위와 아래를 잇는 모서리 4개로 모두 12개예요.` },
+          { q: `${name}의 꼭짓점은 모두 몇 개일까요?`, ans: 8, why: `${name}의 꼭짓점은 위에 4개, 아래에 4개로 모두 8개예요.` }
+        ]);
+        return num(`${svg}${it.q}`, it.ans, it.why);
+      }
+      if (m === 1) {
+        // 2) 겨냥도에서 보이는/보이지 않는 모서리·꼭짓점·면 수
+        const isCube = Math.random() < 0.35;
+        const name = isCube ? "정육면체" : "직육면체";
+        const svg = isCube
+          ? cuboidSVG(6, 6, 6, { noLabels: true })
+          : cuboidSVG(10, 5, 6, { noLabels: true });
+        const it = pick([
+          { q: `${name}의 겨냥도에서 보이는 모서리(실선)는 몇 개일까요?`, ans: 9, why: `${name}의 모서리 12개 중 겨냥도에서 보이는 모서리(실선)는 9개예요.` },
+          { q: `${name}의 겨냥도에서 보이지 않는 모서리(점선)는 몇 개일까요?`, ans: 3, why: "겨냥도에서 보이지 않는 모서리는 점선으로 그리며, 모두 3개예요." },
+          { q: `${name}의 겨냥도에서 보이지 않는 꼭짓점은 몇 개일까요?`, ans: 1, why: `${name}의 꼭짓점 8개 중 겨냥도에서 보이지 않는 뒤쪽 꼭짓점은 1개예요.` },
+          { q: `${name}의 겨냥도에서 보이는 면은 몇 개일까요?`, ans: 3, why: `${name}의 면 6개 중 겨냥도에서 보이는 면은 앞면·윗면·옆면 모두 3개예요.` }
+        ]);
+        return num(`${svg}${it.q}`, it.ans, it.why);
+      }
+      if (m === 2) {
+        // 3) 직육면체의 모든 모서리의 길이의 합
+        const [w, d, h] = pickCuboidDims();
+        const svg = cuboidSVG(w, d, h);
+        const ans = (w + d + h) * 4;
+        return num(
+          `${svg}직육면체의 모든 모서리의 길이의 합은 몇 cm일까요?`,
+          ans,
+          `직육면체는 가로·세로·높이가 각각 4개씩 있어요. (${w} + ${d} + ${h}) × 4 = ${w + d + h} × 4 = ${ans} cm예요.`
+        );
+      }
+      // 4) 정육면체의 모든 모서리의 길이의 합
+      const s = R(2, 12);
+      const svg = cuboidSVG(s, s, s);
+      const ans = s * 12;
+      return num(
+        `${svg}정육면체의 모든 모서리의 길이의 합은 몇 cm일까요?`,
+        ans,
+        `정육면체는 길이가 같은 모서리가 12개 있어요. ${s} × 12 = ${ans} cm예요.`
+      );
+    },
     "g5-avg"() {
       const themes = [
         {
@@ -3494,6 +3593,220 @@
       if (m === 1) return num(eq(`${a} : ${b} = ${B} : ${b * k}`), a * k, `뒤의 수에 ${j(k, "을를")} 곱했으니 앞의 수에도 ${j(k, "을를")} 곱해요: ${a * k}`);
       const t = (a + b) * k;
       return num(`사탕 ${t}개를 형과 동생이 ${a} : ${j(b, "으로")} 나누어 가져요. 형은 몇 개일까요?`, a * k, `${t} × ${F(a, a + b)} = ${a * k}`);
+    },
+    "g6-prism"() {
+      const PNAME = { 3: "삼", 4: "사", 5: "오", 6: "육", 7: "칠", 8: "팔", 9: "구", 10: "십" };
+      const shapeName = (n, isPrism) => `${PNAME[n]}각${isPrism ? "기둥" : "뿔"}`;
+      const FEATS = [
+        { key: "f", label: "면", eun: "면은", iga: "면이" },
+        { key: "e", label: "모서리", eun: "모서리는", iga: "모서리가" },
+        { key: "v", label: "꼭짓점", eun: "꼭짓점은", iga: "꼭짓점이" }
+      ];
+      const calc = (n, isPrism, fKey) => {
+        if (isPrism) {
+          if (fKey === "f") return { val: n + 2, expr: `${n} + 2 = ${n + 2}`, rev: `${n + 2} − 2 = ${n}`, rule: "(밑면의 변 수) + 2" };
+          if (fKey === "e") return { val: n * 3, expr: `${n} × 3 = ${n * 3}`, rev: `${n * 3} ÷ 3 = ${n}`, rule: "(밑면의 변 수) × 3" };
+          return { val: n * 2, expr: `${n} × 2 = ${n * 2}`, rev: `${n * 2} ÷ 2 = ${n}`, rule: "(밑면의 변 수) × 2" };
+        }
+        if (fKey === "f") return { val: n + 1, expr: `${n} + 1 = ${n + 1}`, rev: `${n + 1} − 1 = ${n}`, rule: "(밑면의 변 수) + 1" };
+        if (fKey === "e") return { val: n * 2, expr: `${n} × 2 = ${n * 2}`, rev: `${n * 2} ÷ 2 = ${n}`, rule: "(밑면의 변 수) × 2" };
+        return { val: n + 1, expr: `${n} + 1 = ${n + 1}`, rev: `${n + 1} − 1 = ${n}`, rule: "(밑면의 변 수) + 1" };
+      };
+      // 각기둥·각뿔 겨냥도 인라인 SVG (n = 3, 4, 5, 6)
+      const solidSVG = (n, isPrism) => {
+        const vw = 216, vh = 152, cx = 108;
+        const rx = n === 3 ? 64 : 66, ry = 22;
+        const by = isPrism ? 120 : 122, ty = 34, ay = 18;
+        const rad = d => (d * Math.PI) / 180;
+        const fromDegs = ds => ds.map(d => [Math.cos(rad(d)), Math.sin(rad(d))]);
+        // 각 밑면 꼭짓점(시계 반대 방향: 왼쪽 끝 → 앞쪽 → 오른쪽 끝 → 뒤쪽)
+        let normPts, frontEnd;
+        if (n === 3) {
+          normPts = fromDegs([204, 82, 326]);
+          frontEnd = 2; // v0(좌) - v1(앞) - v2(우)
+        } else if (n === 4) {
+          normPts = [[-0.82, 0.72], [0.32, 0.72], [0.82, -0.72], [-0.32, -0.72]];
+          frontEnd = 2; // v0(앞좌) - v1(앞우) - v2(뒤우), v3(뒤좌) 숨김
+        } else if (n === 5) {
+          normPts = fromDegs([198, 126, 54, 342, 270]);
+          frontEnd = 3; // v0 - v1 - v2 - v3 앞쪽, v4(뒤) 숨김
+        } else {
+          normPts = isPrism ? fromDegs([192, 132, 72, 12, 312, 252]) : fromDegs([180, 120, 60, 0, 300, 240]);
+          frontEnd = 3; // v0 - v1 - v2 - v3 앞쪽, v4·v5(뒤) 숨김
+        }
+        const bot = normPts.map(([ux, uy]) => [+(cx + ux * rx).toFixed(1), +(by + uy * ry).toFixed(1)]);
+        const fills = ["#EEF4FF", "#E2ECFF", "#DCE8FE"];
+        let faces = "", hidden = "", visible = "";
+        if (isPrism) {
+          const top = normPts.map(([ux, uy]) => [+(cx + ux * rx).toFixed(1), +(ty + uy * ry).toFixed(1)]);
+          // 보이는 옆면 채우기
+          for (let i = 0; i < frontEnd; i++) {
+            const p0 = bot[i], p1 = bot[i + 1], q1 = top[i + 1], q0 = top[i];
+            faces += `<polygon points="${p0[0]},${p0[1]} ${p1[0]},${p1[1]} ${q1[0]},${q1[1]} ${q0[0]},${q0[1]}" fill="${fills[i % fills.length]}"/>`;
+          }
+          // 윗면 채우기
+          faces += `<polygon points="${top.map(p => p.join(",")).join(" ")}" fill="#F7FAFF"/>`;
+          // 보이지 않는 모서리 (점선): 뒤쪽 세로 모서리 + 아랫면 뒤쪽 변
+          for (let i = frontEnd + 1; i < n; i++) {
+            hidden += `<line x1="${bot[i][0]}" y1="${bot[i][1]}" x2="${top[i][0]}" y2="${top[i][1]}" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+          }
+          for (let i = frontEnd; i < n; i++) {
+            const a = bot[i], b = bot[(i + 1) % n];
+            hidden += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+          }
+          // 보이는 모서리 (실선): 윗면 전체 + 앞쪽 세로 모서리 + 아랫면 앞쪽 변
+          visible += `<polygon points="${top.map(p => p.join(",")).join(" ")}" fill="none" stroke="#1B2433" stroke-width="2.1" stroke-linejoin="round"/>`;
+          for (let i = 0; i <= frontEnd; i++) {
+            visible += `<line x1="${bot[i][0]}" y1="${bot[i][1]}" x2="${top[i][0]}" y2="${top[i][1]}" stroke="#1B2433" stroke-width="2.1"/>`;
+          }
+          const fPts = bot.slice(0, frontEnd + 1).map(p => p.join(",")).join(" ");
+          visible += `<polyline points="${fPts}" fill="none" stroke="#1B2433" stroke-width="2.1" stroke-linejoin="round"/>`;
+        } else {
+          // 각뿔: 밑면 채우기 + 앞쪽 삼각형 옆면 채우기
+          faces += `<polygon points="${bot.map(p => p.join(",")).join(" ")}" fill="#F7FAFF"/>`;
+          for (let i = 0; i < frontEnd; i++) {
+            const p0 = bot[i], p1 = bot[i + 1];
+            faces += `<polygon points="${cx},${ay} ${p0[0]},${p0[1]} ${p1[0]},${p1[1]}" fill="${fills[i % fills.length]}"/>`;
+          }
+          // 보이지 않는 모서리 (점선): 뒤쪽 옆모서리 + 밑면 뒤쪽 변
+          for (let i = frontEnd + 1; i < n; i++) {
+            hidden += `<line x1="${cx}" y1="${ay}" x2="${bot[i][0]}" y2="${bot[i][1]}" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+          }
+          for (let i = frontEnd; i < n; i++) {
+            const a = bot[i], b = bot[(i + 1) % n];
+            hidden += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+          }
+          // 보이는 모서리 (실선): 앞쪽 옆모서리 + 밑면 앞쪽 변
+          for (let i = 0; i <= frontEnd; i++) {
+            visible += `<line x1="${cx}" y1="${ay}" x2="${bot[i][0]}" y2="${bot[i][1]}" stroke="#1B2433" stroke-width="2.1" stroke-linecap="round"/>`;
+          }
+          const fPts = bot.slice(0, frontEnd + 1).map(p => p.join(",")).join(" ");
+          visible += `<polyline points="${fPts}" fill="none" stroke="#1B2433" stroke-width="2.1" stroke-linejoin="round"/>`;
+        }
+        return `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="입체도형 겨냥도 그림">${faces}${hidden}${visible}</svg>`;
+      };
+
+      const m = R(0, 9);
+      if (m <= 4) {
+        // 1) 밑면의 모양으로 각기둥·각뿔의 면·모서리·꼭짓점 수 구하기 (n = 3~10)
+        const n = R(3, 10);
+        const isPrism = Math.random() < 0.5;
+        const feat = pick(FEATS);
+        const res = calc(n, isPrism, feat.key);
+        const nm = shapeName(n, isPrism);
+        const kind = isPrism ? "각기둥" : "각뿔";
+        const q = Math.random() < 0.5
+          ? `밑면이 ${PNAME[n]}각형인 ${kind}의 ${feat.eun} 모두 몇 개일까요?`
+          : `${nm}의 ${feat.eun} 모두 몇 개일까요?`;
+        return num(q, res.val, `${nm}의 ${feat.label} 수는 ${res.expr}개예요.`);
+      }
+      if (m <= 6) {
+        // 2) 면·모서리·꼭짓점 수로 각기둥·각뿔 이름 고르기 (보기 4개, 중복 없음)
+        const n = R(3, 10);
+        const isPrism = Math.random() < 0.5;
+        const feat = pick(FEATS);
+        const res = calc(n, isPrism, feat.key);
+        const ans = shapeName(n, isPrism);
+        const kind = isPrism ? "각기둥" : "각뿔";
+        const pool = [n - 2, n - 1, n + 1, n + 2, n - 3, n + 3].filter(k => k >= 3 && k <= 10 && k !== n);
+        const picked = shuffle(pool).slice(0, 3).map(k => shapeName(k, isPrism));
+        const choices = shuffle([ans, ...picked]);
+        return {
+          q: `${feat.iga} ${res.val}개인 ${kind}의 이름은 무엇일까요?`,
+          type: "choice",
+          ans,
+          choices,
+          why: `${kind}의 ${feat.label} 수는 ${res.rule}이므로 ${res.rev} → ${ans}이에요.`
+        };
+      }
+      // 3) 겨냥도 인라인 SVG(삼·사·오·육각기둥/각뿔)를 보고 이름 또는 면·모서리·꼭짓점 수 묻기
+      const n = R(3, 6);
+      const isPrism = Math.random() < 0.5;
+      const svg = solidSVG(n, isPrism);
+      const nm = shapeName(n, isPrism);
+      if (Math.random() < 0.5) {
+        const others = shuffle([3, 4, 5, 6].filter(k => k !== n)).slice(0, 2).map(k => shapeName(k, isPrism));
+        const opp = shapeName(n, !isPrism);
+        const choices = shuffle([nm, ...others, opp]);
+        const why = isPrism
+          ? `밑면이 ${PNAME[n]}각형이고 서로 평행한 밑면이 2개이므로 ${nm}이에요.`
+          : `밑면이 ${PNAME[n]}각형이고 옆면이 모두 삼각형으로 한 꼭짓점에 모이므로 ${nm}이에요.`;
+        return {
+          q: `${svg}그림과 같은 입체도형의 이름은 무엇일까요?`,
+          type: "choice",
+          ans: nm,
+          choices,
+          why
+        };
+      }
+      const feat = pick(FEATS);
+      const res = calc(n, isPrism, feat.key);
+      return num(
+        `${svg}그림과 같은 입체도형의 ${feat.eun} 모두 몇 개일까요?`,
+        res.val,
+        `밑면이 ${PNAME[n]}각형인 ${nm}이므로 ${feat.label} 수는 ${res.expr}개예요.`
+      );
+    },
+    "g6-volume"() {
+      const m = R(0, 9);
+      if (m <= 2) {
+        // 1) 직육면체의 부피
+        const [w, d, h] = pickCuboidDims();
+        const svg = cuboidSVG(w, d, h);
+        const ans = w * d * h;
+        return num(
+          `${svg}직육면체의 부피는 몇 cm³일까요?`,
+          ans,
+          `직육면체의 부피는 가로 × 세로 × 높이예요. ${w} × ${d} × ${h} = ${ans} cm³예요.`
+        );
+      }
+      if (m === 3) {
+        // 2) 정육면체의 부피
+        const s = R(2, 12);
+        const svg = cuboidSVG(s, s, s);
+        const ans = s * s * s;
+        return num(
+          `${svg}정육면체의 부피는 몇 cm³일까요?`,
+          ans,
+          `정육면체의 부피는 한 모서리 × 한 모서리 × 한 모서리예요. ${s} × ${s} × ${s} = ${ans} cm³예요.`
+        );
+      }
+      if (m <= 6) {
+        // 3) 직육면체의 겉넓이
+        const [w, d, h] = pickCuboidDims();
+        const svg = cuboidSVG(w, d, h);
+        const a1 = w * d, a2 = d * h, a3 = w * h;
+        const ans = (a1 + a2 + a3) * 2;
+        return num(
+          `${svg}직육면체의 겉넓이는 몇 cm²일까요?`,
+          ans,
+          `직육면체의 겉넓이는 (가로×세로 + 세로×높이 + 가로×높이) × 2예요. (${a1} + ${a2} + ${a3}) × 2 = ${a1 + a2 + a3} × 2 = ${ans} cm²예요.`
+        );
+      }
+      if (m === 7) {
+        // 4) 정육면체의 겉넓이
+        const s = R(2, 12);
+        const svg = cuboidSVG(s, s, s);
+        const face = s * s;
+        const ans = face * 6;
+        return num(
+          `${svg}정육면체의 겉넓이는 몇 cm²일까요?`,
+          ans,
+          `정육면체의 겉넓이는 한 면의 넓이 × 6이에요. (${s} × ${s}) × 6 = ${face} × 6 = ${ans} cm²예요.`
+        );
+      }
+      // 5) 부피가 주어지고 빠진 한 모서리의 길이 구하기 (□ cm)
+      const [w, d, h] = pickCuboidDims();
+      const vol = w * d * h;
+      const hide = pick(["w", "d", "h"]);
+      const ans = hide === "w" ? w : hide === "d" ? d : h;
+      const [k1, k2] = hide === "w" ? [d, h] : hide === "d" ? [w, h] : [w, d];
+      const svg = cuboidSVG(w, d, h, { hide });
+      return num(
+        `${svg}직육면체의 부피가 ${vol} cm³일 때, □에 알맞은 수는 얼마일까요?`,
+        ans,
+        `부피 = 가로 × 세로 × 높이이므로 ${vol} ÷ (${k1} × ${k2}) = ${vol} ÷ ${k1 * k2} = ${j(ans, "이에요")}.`
+      );
     }
   };
 
