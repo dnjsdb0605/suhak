@@ -2645,6 +2645,366 @@
       const hint = way === "올림" ? `${pn}의 자리 아래 수를 올려요` : way === "버림" ? `${pn}의 자리 아래 수를 버려요` : `${pn}의 자리 바로 아래 숫자가 5 이상이면 올리고, 4 이하면 버려요`;
       return num(`${j(com(n), "을를")} ${way}하여 ${pn}의 자리까지 나타내면?`, ans, `${hint} → ${com(ans)}`);
     },
+    "g5-corr"() {
+      const themes = [
+        { op: "mul", r1: "의자 수", r2: "다리 수", ks: [4], x0: 1 },
+        { op: "mul", r1: "자전거 수", r2: "바퀴 수", ks: [2], x0: 1 },
+        { op: "mul", r1: "세발자전거 수", r2: "바퀴 수", ks: [3], x0: 1 },
+        { op: "mul", r1: "자동차 수", r2: "바퀴 수", ks: [4], x0: 1 },
+        { op: "mul", r1: "상자 수", r2: "사탕 수", ks: [5, 6, 8], x0: 1 },
+        { op: "mul", r1: "묶음 수", r2: "연필 수", ks: [3, 6, 7], x0: 1 },
+        { op: "add", r1: "동생 나이", r2: "형 나이", ks: [2, 3, 4, 5, 6], x0: 5 },
+        { op: "add", r1: "동생 나이", r2: "누나 나이", ks: [2, 3, 4, 5], x0: 6 },
+        { op: "add", r1: "동생 나이", r2: "언니 나이", ks: [2, 3, 4, 5], x0: 5 },
+        { op: "add", r1: "물 무게", r2: "전체 무게", ks: [2, 3, 5, 8], x0: 3, unit: "kg" },
+        { op: "sub", r1: "형 나이", r2: "동생 나이", ks: [2, 3, 4, 5], x0: 8 },
+        { op: "sub", r1: "누나 나이", r2: "동생 나이", ks: [2, 3, 4, 5], x0: 9 },
+        { op: "sub", r1: "전체 사탕", r2: "남은 사탕", ks: [3, 4, 5, 6], x0: 10 },
+        { op: "sub", r1: "만든 쿠키", r2: "남은 쿠키", ks: [2, 4, 5, 7], x0: 10 }
+      ];
+      const opPick = pick(["mul", "add", "sub"]);
+      const th = pick(themes.filter(t => t.op === opPick));
+      const k = pick(th.ks);
+      const cnt = pick([4, 5]);
+      const start = th.op === "mul" ? R(1, 3) : Math.max(th.op === "sub" ? k + 2 : 1, R(th.x0, th.x0 + 4));
+      const xs = Array.from({ length: cnt }, (_, i) => start + i);
+      const calc = x => (th.op === "mul" ? x * k : th.op === "add" ? x + k : x - k);
+      const ys = xs.map(calc);
+      const u = th.unit ? ` ${th.unit}` : "";
+      const uHasBatchim = th.unit === "kg" || th.unit === "g";
+      const kObj = th.unit ? `${k} ${th.unit}${uHasBatchim ? "을" : "를"}` : j(k, "을를");
+      const ansEnd = v => (th.unit ? `${v} ${th.unit}${uHasBatchim ? "이에요" : "예요"}` : j(v, "이에요"));
+
+      const makeTable = (blankIdx, showSym) => {
+        const tStyle = 'margin:8px auto 10px;border-collapse:collapse;font-size:clamp(13px,3.5vw,16px);font-weight:800;width:min(100%,340px);table-layout:fixed;font-variant-numeric:tabular-nums';
+        const cell = 'padding:6px 2px;border:1.5px solid #CDD5E1;text-align:center;word-break:keep-all';
+        const h1 = showSym
+          ? (th.unit ? `${th.r1}(△, ${th.unit})` : `${th.r1}(△)`)
+          : (th.unit ? `${th.r1}(${th.unit})` : th.r1);
+        const h2 = showSym
+          ? (th.unit ? `${th.r2}(□, ${th.unit})` : `${th.r2}(□)`)
+          : (th.unit ? `${th.r2}(${th.unit})` : th.r2);
+        const colW = `<colgroup><col style="width:36%">${xs.map(() => `<col style="width:${(64 / cnt).toFixed(2)}%">`).join("")}</colgroup>`;
+        const r1 = `<tr><th style="${cell};background:#E3EDFE;color:#1a56c4">${h1}</th>` +
+          xs.map(x => `<td style="${cell};background:#F8FAFD">${x}</td>`).join("") + `</tr>`;
+        const r2 = `<tr><th style="${cell};background:#E3EDFE;color:#1a56c4">${h2}</th>` +
+          ys.map((y, i) => i === blankIdx
+            ? `<td style="${cell};background:#FFF4D6;color:#4285F4;font-weight:900">□</td>`
+            : `<td style="${cell};background:#fff">${y}</td>`
+          ).join("") + `</tr>`;
+        return `<table style="${tStyle}" aria-label="${th.r1}와 ${th.r2} 대응 관계 표">${colW}${r1}${r2}</table>`;
+      };
+
+      const m = R(0, 2);
+      if (m === 0) {
+        // 1) 표의 빈칸 하나(□) 구하기
+        const bi = R(1, cnt - 1);
+        const x = xs[bi], ans = ys[bi];
+        const tbl = makeTable(bi, false);
+        const why = th.op === "mul"
+          ? `${j(th.r2, "은는")} ${th.r1}의 ${k}배예요. ${x} × ${k} = ${ansEnd(ans)}.`
+          : th.op === "add"
+            ? `${j(th.r2, "은는")} ${th.r1}보다 항상 ${k}${u}만큼 커요. ${x} + ${k} = ${ansEnd(ans)}.`
+            : `${j(th.r2, "은는")} ${th.r1}보다 항상 ${k}${u}만큼 작아요. ${x} − ${k} = ${ansEnd(ans)}.`;
+        return num(`${tbl}표의 대응 관계를 보고 □에 알맞은 수를 구하세요.`, ans, why);
+      }
+      if (m === 1) {
+        // 2) 표에 없는 큰 수 구하기
+        const bigX = th.op === "mul"
+          ? pick([8, 9, 10, 12, 15, 20].filter(v => !xs.includes(v)))
+          : xs[cnt - 1] + R(6, 15);
+        const ans = calc(bigX);
+        const tbl = makeTable(-1, false);
+        const valWord = th.unit ? "값이에요" : "수예요";
+        const why = th.op === "mul"
+          ? `${j(th.r2, "은는")} ${th.r1}에 ${j(k, "을를")} 곱한 ${valWord}. ${bigX} × ${k} = ${ansEnd(ans)}.`
+          : th.op === "add"
+            ? `${j(th.r2, "은는")} ${th.r1}에 ${kObj} 더한 ${valWord}. ${bigX} + ${k} = ${ansEnd(ans)}.`
+            : `${j(th.r2, "은는")} ${th.r1}에서 ${kObj} 뺀 ${valWord}. ${bigX} − ${k} = ${ansEnd(ans)}.`;
+        const ask = th.unit
+          ? `${tbl}표의 대응 관계에서 ${j(th.r1, "이가")} ${bigX} ${th.unit}일 때, ${j(th.r2, "은는")} 몇 ${th.unit}일까요?`
+          : `${tbl}표의 대응 관계에서 ${j(th.r1, "이가")} ${bigX}일 때, ${j(th.r2, "은는")} 얼마일까요?`;
+        return num(ask, ans, why);
+      }
+      // 3) 대응 관계를 식으로 나타낸 것 보기 4개에서 고르기
+      const tbl = makeTable(-1, true);
+      let ans, wrong, ruleText;
+      const valNoun = th.unit ? "값" : "수";
+      if (th.op === "mul") {
+        ans = `□ = △ × ${k}`;
+        wrong = [`□ = △ + ${k}`, `□ = △ ÷ ${k}`, `△ = □ × ${k}`];
+        ruleText = `${th.r2}(□)는 ${th.r1}(△)에 항상 ${j(k, "을를")} 곱한 ${valNoun}`;
+      } else if (th.op === "add") {
+        ans = `□ = △ + ${k}`;
+        wrong = [`□ = △ − ${k}`, `□ = △ × ${k}`, `△ = □ + ${k}`];
+        ruleText = `${th.r2}(□)는 ${th.r1}(△)에 항상 ${kObj} 더한 ${valNoun}`;
+      } else {
+        ans = `□ = △ − ${k}`;
+        wrong = [`□ = △ + ${k}`, `□ = △ ÷ ${k}`, `△ = □ − ${k}`];
+        ruleText = `${th.r2}(□)는 ${th.r1}(△)에서 항상 ${kObj} 뺀 ${valNoun}`;
+      }
+      return {
+        q: `${tbl}두 양 사이의 대응 관계를 식으로 알맞게 나타낸 것은 어느 것일까요?`,
+        type: "choice",
+        ans,
+        choices: shuffle([ans, ...wrong]),
+        why: `${ruleText}이므로 ${j(ans, "이가")} 맞아요.`
+      };
+    },
+    "g5-area"() {
+      const wrap = (vw, vh, aria, inner) =>
+        `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${aria}">${inner}</svg>`;
+      const rightMark = (x, y, dx, dy) =>
+        `<path d="M ${x + dx} ${y} L ${x + dx} ${y + dy} L ${x} ${y + dy}" fill="none" stroke="#4A566B" stroke-width="1.6"/>`;
+      const rectSVG = (w, h, aria) => {
+        const vw = 248, vh = 148;
+        const sc = Math.min(136 / w, 88 / h);
+        const pw = +(w * sc).toFixed(1), ph = +(h * sc).toFixed(1);
+        const x0 = +((vw - 34 - pw) / 2).toFixed(1), y0 = +((vh - 28 - ph) / 2 + 4).toFixed(1);
+        const inner =
+          `<rect x="${x0}" y="${y0}" width="${pw}" height="${ph}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4"/>` +
+          rightMark(x0, y0 + ph, 9, -9) +
+          `<text x="${+(x0 + pw / 2).toFixed(1)}" y="${+(y0 + ph + 18).toFixed(1)}" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${w} cm</text>` +
+          `<text x="${+(x0 + pw + 8).toFixed(1)}" y="${+(y0 + ph / 2).toFixed(1)}" font-size="13.5" font-weight="800" fill="#1B2433" dominant-baseline="central">${h} cm</text>`;
+        return wrap(vw, vh, aria, inner);
+      };
+
+      const m = R(0, 6);
+      if (m === 0) {
+        // 1) 직사각형 넓이
+        const w = R(5, 14);
+        let h; do { h = R(3, 10); } while (h === w);
+        const svg = rectSVG(w, h, "직사각형 그림");
+        return num(`${svg}직사각형의 넓이는 몇 cm²일까요?`, w * h,
+          `직사각형의 넓이는 가로 × 세로예요. ${w} × ${h} = ${w * h} cm²예요.`);
+      }
+      if (m === 1) {
+        // 2) 정사각형 넓이
+        const s = R(3, 12);
+        const svg = rectSVG(s, s, "정사각형 그림");
+        return num(`${svg}정사각형의 넓이는 몇 cm²일까요?`, s * s,
+          `정사각형의 넓이는 한 변 × 한 변이에요. ${s} × ${s} = ${s * s} cm²예요.`);
+      }
+      if (m === 2) {
+        // 3) 평행사변형 넓이 (높이 점선 + 직각 표시, 빗변 길이 안 적음)
+        const b = R(6, 14);
+        const h = R(3, Math.min(9, b));
+        const vw = 250, vh = 148;
+        const slantRatio = 0.3;
+        const sc = Math.min(176 / (b + h * slantRatio), 86 / h);
+        const pw = +(b * sc).toFixed(1), ph = +(h * sc).toFixed(1);
+        const sl = +Math.min(pw * 0.36, h * slantRatio * sc).toFixed(1);
+        const xBL = +((vw - (pw + sl)) / 2).toFixed(1);
+        const xTL = +(xBL + sl).toFixed(1);
+        const yBot = +((vh + ph) / 2 - 8).toFixed(1), yTop = +(yBot - ph).toFixed(1);
+        const pts = `${xTL},${yTop} ${+(xTL + pw).toFixed(1)},${yTop} ${+(xBL + pw).toFixed(1)},${yBot} ${xBL},${yBot}`;
+        const ly = +(yTop + ph * 0.44).toFixed(1);
+        const inner =
+          `<polygon points="${pts}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4" stroke-linejoin="round"/>` +
+          `<line x1="${xTL}" y1="${yTop}" x2="${xTL}" y2="${yBot}" stroke="#4A566B" stroke-width="1.9" stroke-dasharray="4 3"/>` +
+          rightMark(xTL, yBot, 8, -8) +
+          `<text x="${+(xTL + 7).toFixed(1)}" y="${ly}" font-size="13" font-weight="800" fill="#1B2433" dominant-baseline="central">${h} cm</text>` +
+          `<text x="${+(xBL + pw / 2).toFixed(1)}" y="${+(yBot + 18).toFixed(1)}" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${b} cm</text>`;
+        const svg = wrap(vw, vh, "평행사변형 그림", inner);
+        return num(`${svg}평행사변형의 넓이는 몇 cm²일까요?`, b * h,
+          `평행사변형의 넓이는 밑변 × 높이예요. ${b} × ${h} = ${b * h} cm²예요.`);
+      }
+      if (m === 3) {
+        // 4) 삼각형 넓이 (자연수, 높이 점선 + 직각 표시, 빗변 길이 안 적음)
+        let b, h;
+        do {
+          b = R(6, 14);
+          h = R(4, Math.min(10, b));
+        } while ((b * h) % 2 !== 0);
+        const vw = 250, vh = 148;
+        const sc = Math.min(168 / b, 90 / h);
+        const pw = +(b * sc).toFixed(1), ph = +(h * sc).toFixed(1);
+        const xL = +((vw - pw) / 2).toFixed(1), xR = +(xL + pw).toFixed(1);
+        const yBot = +((vh + ph) / 2 - 8).toFixed(1), yTop = +(yBot - ph).toFixed(1);
+        const xApex = +(xL + pw * pick([0.42, 0.46, 0.54, 0.58])).toFixed(1);
+        const ly = +(yBot - Math.max(22, ph * 0.28)).toFixed(1);
+        const bw = h >= 10 ? 38 : 32;
+        const pts = `${xApex},${yTop} ${xR},${yBot} ${xL},${yBot}`;
+        const inner =
+          `<polygon points="${pts}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4" stroke-linejoin="round"/>` +
+          `<line x1="${xApex}" y1="${yTop}" x2="${xApex}" y2="${yBot}" stroke="#4A566B" stroke-width="1.9" stroke-dasharray="4 3"/>` +
+          rightMark(xApex, yBot, xApex < (xL + xR) / 2 ? 8 : -8, -8) +
+          `<rect x="${+(xApex - bw / 2).toFixed(1)}" y="${+(ly - 9).toFixed(1)}" width="${bw}" height="18" rx="4" fill="#EEF4FF"/>` +
+          `<text x="${xApex}" y="${ly}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${h} cm</text>` +
+          `<text x="${+((xL + xR) / 2).toFixed(1)}" y="${+(yBot + 18).toFixed(1)}" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${b} cm</text>`;
+        const svg = wrap(vw, vh, "삼각형 그림", inner);
+        const ans = (b * h) / 2;
+        return num(`${svg}삼각형의 넓이는 몇 cm²일까요?`, ans,
+          `삼각형의 넓이는 밑변 × 높이 ÷ 2예요. ${b} × ${h} ÷ 2 = ${ans} cm²예요.`);
+      }
+      if (m === 4) {
+        // 5) 사다리꼴 넓이 (자연수, 높이 점선 + 직각 표시, 빗변 길이 안 적음)
+        let t, b, h;
+        do {
+          t = R(3, 8);
+          b = R(Math.max(t + 2, 7), 14);
+          h = R(4, Math.min(9, b - 1));
+        } while (((t + b) * h) % 2 !== 0);
+        const vw = 250, vh = 156;
+        const sc = Math.min(168 / b, 84 / h);
+        const pb = +(b * sc).toFixed(1), pt = +(t * sc).toFixed(1), ph = +(h * sc).toFixed(1);
+        const xBL = +((vw - pb) / 2).toFixed(1), xBR = +(xBL + pb).toFixed(1);
+        const xTL = +(xBL + (pb - pt) * 0.42).toFixed(1), xTR = +(xTL + pt).toFixed(1);
+        const yBot = +((vh + ph) / 2 - 4).toFixed(1), yTop = +(yBot - ph).toFixed(1);
+        const ly = +(yTop + ph * 0.52).toFixed(1);
+        const pts = `${xTL},${yTop} ${xTR},${yTop} ${xBR},${yBot} ${xBL},${yBot}`;
+        const inner =
+          `<polygon points="${pts}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4" stroke-linejoin="round"/>` +
+          `<line x1="${xTL}" y1="${yTop}" x2="${xTL}" y2="${yBot}" stroke="#4A566B" stroke-width="1.9" stroke-dasharray="4 3"/>` +
+          rightMark(xTL, yBot, 8, -8) +
+          `<text x="${+((xTL + xTR) / 2).toFixed(1)}" y="${+(yTop - 8).toFixed(1)}" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${t} cm</text>` +
+          `<text x="${+(xTL + 7).toFixed(1)}" y="${ly}" font-size="13" font-weight="800" fill="#1B2433" dominant-baseline="central">${h} cm</text>` +
+          `<text x="${+((xBL + xBR) / 2).toFixed(1)}" y="${+(yBot + 18).toFixed(1)}" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${b} cm</text>`;
+        const svg = wrap(vw, vh, "사다리꼴 그림", inner);
+        const ans = ((t + b) * h) / 2;
+        return num(`${svg}사다리꼴의 넓이는 몇 cm²일까요?`, ans,
+          `사다리꼴의 넓이는 (윗변 + 아랫변) × 높이 ÷ 2예요. (${t} + ${b}) × ${h} ÷ 2 = ${ans} cm²예요.`);
+      }
+      if (m === 5) {
+        // 6) 마름모 넓이 (두 대각선 점선 + 직각 표시 + 바깥 치수선으로 전체 대각선 길이 표시)
+        let d1, d2;
+        do {
+          d1 = R(6, 14);
+          d2 = R(4, 12);
+        } while (d1 === d2 || (d1 * d2) % 2 !== 0 || d1 / d2 > 1.8 || d2 / d1 > 1.5);
+        const vw = 256, vh = 160;
+        const sc = Math.min(144 / d1, 96 / d2);
+        const pw = +(d1 * sc).toFixed(1), ph = +(d2 * sc).toFixed(1);
+        const cx = +((vw - 44) / 2).toFixed(1), cy = +((vh - 30) / 2 + 2).toFixed(1);
+        const xL = +(cx - pw / 2).toFixed(1), xR = +(cx + pw / 2).toFixed(1);
+        const yT = +(cy - ph / 2).toFixed(1), yB = +(cy + ph / 2).toFixed(1);
+        const dimY = +(yB + 12).toFixed(1), dimX = +(xR + 12).toFixed(1);
+        const pts = `${cx},${yT} ${xR},${cy} ${cx},${yB} ${xL},${cy}`;
+        const inner =
+          `<polygon points="${pts}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4" stroke-linejoin="round"/>` +
+          `<line x1="${xL}" y1="${cy}" x2="${xR}" y2="${cy}" stroke="#4A566B" stroke-width="1.8" stroke-dasharray="4 3"/>` +
+          `<line x1="${cx}" y1="${yT}" x2="${cx}" y2="${yB}" stroke="#4A566B" stroke-width="1.8" stroke-dasharray="4 3"/>` +
+          rightMark(cx, cy, 8, -8) +
+          `<line x1="${xL}" y1="${dimY}" x2="${xR}" y2="${dimY}" stroke="#4A566B" stroke-width="1.5"/>` +
+          `<line x1="${xL}" y1="${dimY - 4}" x2="${xL}" y2="${dimY + 4}" stroke="#4A566B" stroke-width="1.5"/>` +
+          `<line x1="${xR}" y1="${dimY - 4}" x2="${xR}" y2="${dimY + 4}" stroke="#4A566B" stroke-width="1.5"/>` +
+          `<text x="${cx}" y="${+(dimY + 15).toFixed(1)}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="middle">${d1} cm</text>` +
+          `<line x1="${dimX}" y1="${yT}" x2="${dimX}" y2="${yB}" stroke="#4A566B" stroke-width="1.5"/>` +
+          `<line x1="${dimX - 4}" y1="${yT}" x2="${dimX + 4}" y2="${yT}" stroke="#4A566B" stroke-width="1.5"/>` +
+          `<line x1="${dimX - 4}" y1="${yB}" x2="${dimX + 4}" y2="${yB}" stroke="#4A566B" stroke-width="1.5"/>` +
+          `<text x="${+(dimX + 7).toFixed(1)}" y="${cy}" font-size="13" font-weight="800" fill="#1B2433" dominant-baseline="central">${d2} cm</text>`;
+        const svg = wrap(vw, vh, "마름모 그림", inner);
+        const ans = (d1 * d2) / 2;
+        return num(`${svg}마름모의 넓이는 몇 cm²일까요?`, ans,
+          `마름모의 넓이는 한 대각선 × 다른 대각선 ÷ 2예요. ${d1} × ${d2} ÷ 2 = ${ans} cm²예요.`);
+      }
+      // 7) 직사각형 또는 정다각형 둘레
+      if (Math.random() < 0.5) {
+        const w = R(5, 15);
+        let h; do { h = R(3, 10); } while (h === w);
+        const svg = rectSVG(w, h, "직사각형 그림");
+        const ans = (w + h) * 2;
+        return num(`${svg}직사각형의 둘레는 몇 cm일까요?`, ans,
+          `직사각형의 둘레는 (가로 + 세로) × 2예요. (${w} + ${h}) × 2 = ${ans} cm예요.`);
+      }
+      const regs = [
+        { n: 3, name: "정삼각형" },
+        { n: 4, name: "정사각형" },
+        { n: 5, name: "정오각형" },
+        { n: 6, name: "정육각형" }
+      ];
+      const it = pick(regs);
+      const s = R(3, 14);
+      const vw = 220, vh = 148, cx = 110, cy = 64, rad = 48;
+      const startAng = it.n % 2 === 0 ? -Math.PI / 2 + Math.PI / it.n : -Math.PI / 2;
+      const pts = Array.from({ length: it.n }, (_, i) => {
+        const ang = startAng + (2 * Math.PI * i) / it.n;
+        return [+(cx + rad * Math.cos(ang)).toFixed(1), +(cy + rad * Math.sin(ang)).toFixed(1)];
+      });
+      const maxY = Math.max(...pts.map(p => p[1]));
+      const inner =
+        `<polygon points="${pts.map(p => `${p[0]},${p[1]}`).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4" stroke-linejoin="round"/>` +
+        `<text x="${cx}" y="${+(maxY + 20).toFixed(1)}" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${s} cm</text>`;
+      const svg = wrap(vw, vh, `${it.name} 그림`, inner);
+      const ans = s * it.n;
+      return num(`${svg}${it.name}의 둘레는 몇 cm일까요?`, ans,
+        `${it.name}의 둘레는 한 변 × ${j(it.n, "이에요")}. ${s} × ${it.n} = ${ans} cm예요.`);
+    },
+    "g5-avg"() {
+      const themes = [
+        {
+          title: "하루 독서 시간", head: "요일", row2: "시간", unit: "분", uSp: "", end: "이에요",
+          items: ["월", "화", "수", "목", "금"], avgMin: 20, avgMax: 45, spread: 10, maxV: 90,
+          missQ: nm => `${nm}요일의 독서 시간(□)은 몇 분일까요?`
+        },
+        {
+          title: "공 던지기 기록", head: "학생", row2: "기록", unit: "m", uSp: " ", end: "예요",
+          items: ["민수", "지우", "서준", "하은", "도윤"], avgMin: 14, avgMax: 32, spread: 6, maxV: 60,
+          missQ: nm => `${nm}의 기록(□)은 몇 m일까요?`
+        },
+        {
+          title: "줄넘기 기록", head: "학생", row2: "횟수", unit: "회", uSp: "", end: "예요",
+          items: ["민수", "지우", "서준", "하은", "도윤"], avgMin: 30, avgMax: 70, spread: 12, maxV: 120,
+          missQ: nm => `${nm}의 기록(□)은 몇 회일까요?`
+        },
+        {
+          title: "모둠별 모은 책 수", head: "모둠", row2: "책 수", unit: "권", uSp: "", end: "이에요",
+          items: ["1모둠", "2모둠", "3모둠", "4모둠", "5모둠"], avgMin: 10, avgMax: 24, spread: 5, maxV: 50,
+          missQ: nm => `${nm}이 모은 책(□)은 몇 권일까요?`
+        },
+        {
+          title: "수학 쪽지시험 점수", head: "학생", row2: "점수", unit: "점", uSp: "", end: "이에요",
+          items: ["민수", "지우", "서준", "하은", "도윤"], avgMin: 74, avgMax: 92, spread: 8, maxV: 100,
+          missQ: nm => `${nm}의 점수(□)는 몇 점일까요?`
+        }
+      ];
+      const th = pick(themes);
+      const cnt = pick([4, 5]);
+      const items = th.items.slice(0, cnt);
+      const avg = R(th.avgMin, th.avgMax);
+      const u = th.uSp + th.unit;
+
+      let vals;
+      do {
+        const ds = Array.from({ length: cnt - 1 }, () => R(-th.spread, th.spread));
+        const lastD = -ds.reduce((a, b) => a + b, 0);
+        ds.push(lastD);
+        vals = shuffle(ds.map(d => avg + d));
+      } while (
+        vals.some(v => v < 2 || v > th.maxV) ||
+        new Set(vals).size < 3
+      );
+      const sum = avg * cnt;
+
+      const makeTable = blankIdx => {
+        const tStyle = 'margin:8px auto 10px;border-collapse:collapse;font-size:clamp(13px,3.5vw,16px);font-weight:800;width:min(100%,340px);table-layout:fixed;font-variant-numeric:tabular-nums';
+        const cell = 'padding:6px 2px;border:1.5px solid #CDD5E1;text-align:center;word-break:keep-all';
+        const colW = `<colgroup><col style="width:28%">${items.map(() => `<col style="width:${(72 / cnt).toFixed(2)}%">`).join("")}</colgroup>`;
+        const r1 = `<tr><th style="${cell};background:#E3EDFE;color:#1a56c4">${th.head}</th>` +
+          items.map(it => `<th style="${cell};background:#F2F5FA">${it}</th>`).join("") + `</tr>`;
+        const r2 = `<tr><th style="${cell};background:#E3EDFE;color:#1a56c4">${th.row2}(${th.unit})</th>` +
+          vals.map((v, i) => i === blankIdx
+            ? `<td style="${cell};background:#FFF4D6;color:#4285F4;font-weight:900">□</td>`
+            : `<td style="${cell};background:#fff">${v}</td>`
+          ).join("") + `</tr>`;
+        return `<div style="font-size:clamp(13px,3.5vw,15px);font-weight:800;color:#556072;margin-bottom:2px">&lt;${th.title}&gt;</div><table style="${tStyle}" aria-label="${th.title} 표">${colW}${r1}${r2}</table>`;
+      };
+
+      if (Math.random() < 0.7) {
+        // 1) 평균 구하기
+        const tbl = makeTable(-1);
+        return num(`${tbl}표의 ${th.title} 평균은 몇 ${th.unit}일까요?`, avg,
+          `자료를 모두 더하면 ${vals.join(" + ")} = ${sum}이고, 자료 수 ${j(cnt, "으로")} 나누면 ${sum} ÷ ${cnt} = ${avg}${u}${th.end}.`);
+      }
+      // 2) 평균이 주어졌을 때 빠진 한 자료 구하기
+      const bi = R(0, cnt - 1);
+      const ans = vals[bi];
+      const restVals = vals.filter((_, i) => i !== bi);
+      const restSum = sum - ans;
+      const tbl = makeTable(bi);
+      return num(`${tbl}${th.title}의 평균이 ${avg}${u}일 때, ${th.missQ(items[bi])}`, ans,
+        `평균이 ${avg}${u}이므로 전체 합은 ${avg} × ${cnt} = ${j(sum, "이에요")}. 나머지 합(${restVals.join(" + ")} = ${restSum})을 빼면 ${sum} − ${restSum} = ${ans}${u}${th.end}.`);
+    },
 
     /* ---------- 6학년 ---------- */
     "g6-fdiv"() {
