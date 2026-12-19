@@ -228,8 +228,9 @@
   function answerArea(p, v, f) {
     const t = p.type;
     if (t === "choice") {
-      const long = p.choices.some(c => String(c).length > 8);
-      return `<div class="choices${long ? " long" : ""}">${p.choices.map(c => `<button type="button" class="choice" data-c="${c}">${c}</button>`).join("")}</div>`;
+      const maxLen = Math.max(...p.choices.map(c => String(c).length));
+      const cls = maxLen > 8 ? " long" : maxLen >= 4 ? " mid" : "";
+      return `<div class="choices${cls}">${p.choices.map(c => `<button type="button" class="choice" data-c="${c}">${c}</button>`).join("")}</div>`;
     }
     if (t === "frac") return `<div class="fracin"><label>${fld("w", v, f)}<small>자연수</small></label><div class="stack">${fld("n", v, f)}<hr>${fld("d", v, f)}</div></div>
       <p class="tip">${p.reduced ? "기약분수로 써요." : "1보다 크면 왼쪽 칸에 자연수를 써도 돼요. 자연수 칸은 비워도 돼요."}</p>`;
@@ -2599,7 +2600,8 @@
 
   /* ---------- 학습지 만들기 ---------- */
   const CIRC = ["①", "②", "③", "④", "⑤"];
-  let wsGrade = 0, wsCount = 10, wsPicked = new Set(), wsItems = null, wsMeta = null;
+  const WS_COUNTS = { sheet: [10, 20, 30], exam: [10, 20, 25] };
+  let wsMode = "sheet", wsGrade = 0, wsCount = 10, wsPicked = new Set(), wsItems = null, wsMeta = null;
 
   function wsAnswerArea(p) {
     if (p.type === "choice") {
@@ -2615,7 +2617,8 @@
     return `<div class="ws-blank">답 <span class="ws-line"></span></div>`;
   }
 
-  function buildWorksheet(grade, ids, count) {
+  function buildWorksheet(grade, ids, count, mode) {
+    const m = mode === "exam" ? "exam" : "sheet";
     const plan = [];
     for (let i = 0; i < count; i++) plan.push(ids[i % ids.length]);
     if (ids.length > 1) shuffleArr(plan);
@@ -2627,47 +2630,68 @@
       items.push(p);
     }
     wsItems = items;
-    wsMeta = { grade, ids: [...ids], names: ids.map(id => SKILLS[id].name), count };
+    wsMeta = {
+      mode: m,
+      grade,
+      ids: [...ids],
+      names: ids.map(id => SKILLS[id].name),
+      count,
+      pts: m === "exam" ? Math.round(100 / count) : 0
+    };
   }
 
   function worksheetHTML() {
     if (!wsItems || !wsMeta) return "";
+    const isExam = wsMeta.mode === "exam";
     const sub = `${wsMeta.grade}학년 · ${wsMeta.names.join(", ")}`;
+    const headMeta = isExam
+      ? `<div class="ws-meta ws-exam-meta">
+           <div class="ws-meta-info">
+             <span>날짜: 202___년 ___월 ___일</span>
+             <span>이름: _______________</span>
+           </div>
+           <div class="ws-score-box">점수: <span class="ws-score-line"></span> / 100점</div>
+         </div>`
+      : `<div class="ws-meta">
+           <span>날짜: 202___년 ___월 ___일</span>
+           <span>이름: _______________</span>
+         </div>`;
     return `
-      <section class="ws-paper">
+      <section class="ws-paper${isExam ? " ws-exam" : ""}">
         <header class="ws-head">
           <div>
-            <h2>1you 수학교실 학습지</h2>
-            <p class="ws-sub">${sub}</p>
+            <h2>${isExam ? "1you 수학교실 단원 평가" : "1you 수학교실 학습지"}</h2>
+            <p class="ws-sub">${isExam ? `${sub} · 총 ${wsMeta.count}문제 (100점 만점)` : sub}</p>
           </div>
-          <div class="ws-meta">
-            <span>날짜: 202___년 ___월 ___일</span>
-            <span>이름: _______________</span>
-          </div>
+          ${headMeta}
         </header>
         <div class="ws-grid">
           ${wsItems.map((p, i) => `
             <article class="ws-item">
               <div class="ws-top">
-                <span class="ws-num">${i + 1}</span>
+                ${isExam
+                  ? `<span class="ws-num-wrap"><span class="ws-num">${i + 1}</span><span class="ws-pts">(${wsMeta.pts}점)</span></span>`
+                  : `<span class="ws-num">${i + 1}</span>`}
                 <div class="ws-q">${p.q}</div>
               </div>
               ${wsAnswerArea(p)}
             </article>`).join("")}
         </div>
       </section>
-      <section class="ws-paper ws-answers">
+      <section class="ws-paper ws-answers${isExam ? " ws-exam" : ""}">
         <header class="ws-head">
           <div>
-            <h2>정답</h2>
-            <p class="ws-sub">${sub}</p>
+            <h2>${isExam ? "단원 평가 정답" : "정답"}</h2>
+            <p class="ws-sub">${isExam ? `${sub} · 총 ${wsMeta.count}문제 (각 ${wsMeta.pts}점 · 100점 만점)` : sub}</p>
           </div>
         </header>
         <div class="ws-ans-grid">
           ${wsItems.map((p, i) => {
             const ci = p.type === "choice" ? p.choices.indexOf(p.ans) : -1;
             const ans = ci >= 0 ? `${CIRC[ci]} ${answerHTML(p)}` : answerHTML(p);
-            return `<div class="ws-ans-item"><b>${i + 1}.</b><span>${ans}</span></div>`;
+            return isExam
+              ? `<div class="ws-ans-item"><b>${i + 1}.</b><small class="ws-ans-pts">(${wsMeta.pts}점)</small><span>${ans}</span></div>`
+              : `<div class="ws-ans-item"><b>${i + 1}.</b><span>${ans}</span></div>`;
           }).join("")}
         </div>
       </section>`;
@@ -2678,6 +2702,9 @@
     const nextGrade = g || wsGrade || S.grade || 1;
     const gradeChanged = nextGrade !== wsGrade;
     wsGrade = nextGrade;
+    const isExam = wsMode === "exam";
+    const cntList = WS_COUNTS[wsMode];
+    if (!cntList.includes(wsCount)) wsCount = 20;
     const on = gradeSkills(wsGrade).filter(s => s.on);
     const valid = new Set(on.map(s => s.id));
     if (gradeChanged) {
@@ -2690,6 +2717,13 @@
       <section class="ws-ctrl no-print">
         <h1>📄 학습지 만들기</h1>
         <p class="ws-desc">학년과 배울 내용을 고르면 A4에 바로 인쇄할 수 있는 수학 학습지를 만들어 드려요.</p>
+        <div class="ws-step">
+          <div class="ws-step-head"><p class="ws-label">0. 모양 고르기</p></div>
+          <div class="gpicks" role="tablist" aria-label="모양 고르기">
+            <button type="button" class="gpick${!isExam ? " on" : ""}" data-wmode="sheet" role="tab" aria-selected="${!isExam}">학습지</button>
+            <button type="button" class="gpick${isExam ? " on" : ""}" data-wmode="exam" role="tab" aria-selected="${isExam}">단원 평가</button>
+          </div>
+        </div>
         <div class="ws-step">
           <div class="ws-step-head"><p class="ws-label">1. 학년 고르기</p></div>
           <div class="gpicks" role="tablist" aria-label="학년 고르기">
@@ -2710,19 +2744,26 @@
           </div>
         </div>
         <div class="ws-step">
-          <div class="ws-step-head"><p class="ws-label">3. 문제 수</p></div>
+          <div class="ws-step-head"><p class="ws-label">${isExam ? "3. 문제 수 (총 100점)" : "3. 문제 수"}</p></div>
           <div class="gpicks">
-            ${[10, 20, 30].map(n => `<button type="button" class="gpick${n === wsCount ? " on" : ""}" data-wcnt="${n}">${n}문제</button>`).join("")}
+            ${cntList.map(n => `<button type="button" class="gpick${n === wsCount ? " on" : ""}" data-wcnt="${n}">${isExam ? `${n}문제 (${100 / n}점)` : `${n}문제`}</button>`).join("")}
           </div>
         </div>
         <div class="ws-acts">
-          <button type="button" class="btn fill" id="ws-make">학습지 만들기</button>
+          <button type="button" class="btn fill" id="ws-make">${isExam ? "단원 평가 만들기" : "학습지 만들기"}</button>
           ${wsItems ? `<button type="button" class="btn line" id="ws-regen">다른 문제로 바꾸기</button><button type="button" class="btn fill" id="ws-print">🖨️ 인쇄하기</button>` : ""}
         </div>
         <p class="ws-msg" id="ws-msg" role="alert"></p>
       </section>
       <div id="ws-out">${worksheetHTML()}</div>`;
 
+    app.querySelectorAll("[data-wmode]").forEach(b => b.addEventListener("click", () => {
+      const next = b.dataset.wmode === "exam" ? "exam" : "sheet";
+      if (next === wsMode) return;
+      wsMode = next;
+      if (!WS_COUNTS[wsMode].includes(wsCount)) wsCount = 20;
+      sheetPage(wsGrade, true);
+    }));
     app.querySelectorAll("[data-wgrade]").forEach(b => b.addEventListener("click", () => sheetPage(+b.dataset.wgrade)));
     app.querySelectorAll("[data-wcnt]").forEach(b => b.addEventListener("click", () => { wsCount = +b.dataset.wcnt; sheetPage(wsGrade, true); }));
     app.querySelectorAll("[data-wskill]").forEach(cb => cb.addEventListener("change", () => {
@@ -2736,7 +2777,7 @@
     $("#ws-make").addEventListener("click", () => {
       const ids = on.filter(s => wsPicked.has(s.id)).map(s => s.id);
       if (!ids.length) { $("#ws-msg").textContent = "배울 내용을 하나 이상 골라 주세요."; return; }
-      buildWorksheet(wsGrade, ids, wsCount);
+      buildWorksheet(wsGrade, ids, wsCount, wsMode);
       sheetPage(wsGrade, true);
     });
     const regen = $("#ws-regen");
@@ -2744,7 +2785,7 @@
       const ids = on.filter(s => wsPicked.has(s.id)).map(s => s.id);
       const useIds = ids.length ? ids : (wsMeta ? wsMeta.ids : []);
       if (!useIds.length) { $("#ws-msg").textContent = "배울 내용을 하나 이상 골라 주세요."; return; }
-      buildWorksheet(ids.length ? wsGrade : wsMeta.grade, useIds, wsCount);
+      buildWorksheet(ids.length ? wsGrade : wsMeta.grade, useIds, wsCount, wsMode);
       $("#ws-out").innerHTML = worksheetHTML();
     });
     const prt = $("#ws-print");

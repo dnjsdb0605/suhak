@@ -2930,6 +2930,309 @@
       return num(`${svg}${it.name}의 둘레는 몇 cm일까요?`, ans,
         `${it.name}의 둘레는 한 변 × ${j(it.n, "이에요")}. ${s} × ${it.n} = ${ans} cm예요.`);
     },
+    "g5-cong"() {
+      const wrap = (vw, vh, aria, inner) =>
+        `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${aria}">${inner}</svg>`;
+      const centroid = pts => [
+        pts.reduce((s, p) => s + p[0], 0) / pts.length,
+        pts.reduce((s, p) => s + p[1], 0) / pts.length
+      ];
+      const fitPoly = (raw, cx, cy, maxW, maxH) => {
+        const xs = raw.map(p => p[0]), ys = raw.map(p => p[1]);
+        const minX = Math.min(...xs), maxX = Math.max(...xs);
+        const minY = Math.min(...ys), maxY = Math.max(...ys);
+        const sc = Math.min(maxW / (maxX - minX || 1), maxH / (maxY - minY || 1));
+        const mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
+        return raw.map(([x, y]) => [+(cx + (x - mx) * sc).toFixed(1), +(cy + (y - my) * sc).toFixed(1)]);
+      };
+      const transformRaw = (raw, kind) => {
+        if (kind === "flipX") return raw.map(([x, y]) => [-x, y]);
+        if (kind === "flipY") return raw.map(([x, y]) => [x, -y]);
+        return raw.map(([x, y]) => [-x, -y]); // rot180
+      };
+      const vLabelsSVG = (pts, names, dist) => {
+        const [gx, gy] = centroid(pts);
+        return pts.map(([x, y], i) => {
+          const dx = x - gx, dy = y - gy, len = Math.hypot(dx, dy) || 1;
+          const lx = +(x + (dx / len) * dist).toFixed(1);
+          const ly = +(y + (dy / len) * dist).toFixed(1);
+          return `<text x="${lx}" y="${ly}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${names[i]}</text>`;
+        }).join("");
+      };
+      const edgeLabelSVG = (pts, i1, i2, text, dist) => {
+        const [gx, gy] = centroid(pts);
+        const [x1, y1] = pts[i1], [x2, y2] = pts[i2];
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        let nx = -(y2 - y1), ny = x2 - x1;
+        const len = Math.hypot(nx, ny) || 1;
+        nx /= len; ny /= len;
+        if (nx * (mx - gx) + ny * (my - gy) < 0) { nx = -nx; ny = -ny; }
+        const extraX = Math.abs(nx) * (text.length >= 5 ? 9 : 6);
+        const lx = +(mx + nx * (dist + extraX)).toFixed(1);
+        const ly = +(my + ny * dist).toFixed(1);
+        return `<text x="${lx}" y="${ly}" font-size="11.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${text}</text>`;
+      };
+      const angleMarkSVG = (pts, idx, degText, arcR, txtDist) => {
+        const n = pts.length;
+        const P = pts[idx], A = pts[(idx - 1 + n) % n], B = pts[(idx + 1) % n];
+        let u1x = A[0] - P[0], u1y = A[1] - P[1];
+        let u2x = B[0] - P[0], u2y = B[1] - P[1];
+        const l1 = Math.hypot(u1x, u1y) || 1, l2 = Math.hypot(u2x, u2y) || 1;
+        u1x /= l1; u1y /= l1; u2x /= l2; u2y /= l2;
+        const a1 = Math.atan2(u1y, u1x), a2 = Math.atan2(u2y, u2x);
+        let diff = a2 - a1;
+        while (diff <= -Math.PI) diff += 2 * Math.PI;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        const sweep = diff > 0 ? 1 : 0;
+        const sx = +(P[0] + u1x * arcR).toFixed(1), sy = +(P[1] + u1y * arcR).toFixed(1);
+        const ex = +(P[0] + u2x * arcR).toFixed(1), ey = +(P[1] + u2y * arcR).toFixed(1);
+        let bx = u1x + u2x, by = u1y + u2y;
+        const bl = Math.hypot(bx, by) || 1;
+        bx /= bl; by /= bl;
+        const tx = +(P[0] + bx * txtDist).toFixed(1), ty = +(P[1] + by * txtDist).toFixed(1);
+        const arc = `<path d="M ${sx} ${sy} A ${arcR} ${arcR} 0 0 ${sweep} ${ex} ${ey}" fill="none" stroke="#4A566B" stroke-width="1.5"/>`;
+        return degText
+          ? arc + `<text x="${tx}" y="${ty}" font-size="11" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${degText}</text>`
+          : arc;
+      };
+      const rightCornerSVG = (pts, idx, sz) => {
+        const n = pts.length;
+        const P = pts[idx], A = pts[(idx - 1 + n) % n], B = pts[(idx + 1) % n];
+        let u1x = A[0] - P[0], u1y = A[1] - P[1];
+        let u2x = B[0] - P[0], u2y = B[1] - P[1];
+        const l1 = Math.hypot(u1x, u1y) || 1, l2 = Math.hypot(u2x, u2y) || 1;
+        u1x = (u1x / l1) * sz; u1y = (u1y / l1) * sz;
+        u2x = (u2x / l2) * sz; u2y = (u2y / l2) * sz;
+        const p1x = +(P[0] + u1x).toFixed(1), p1y = +(P[1] + u1y).toFixed(1);
+        const p2x = +(P[0] + u1x + u2x).toFixed(1), p2y = +(P[1] + u1y + u2y).toFixed(1);
+        const p3x = +(P[0] + u2x).toFixed(1), p3y = +(P[1] + u2y).toFixed(1);
+        return `<path d="M ${p1x} ${p1y} L ${p2x} ${p2y} L ${p3x} ${p3y}" fill="none" stroke="#4A566B" stroke-width="1.5"/>`;
+      };
+
+      const m = R(0, 4);
+      if (m === 0) {
+        // 1) 합동인 두 삼각형 — 대응변 길이 구하기
+        const sets = [
+          [6, 8, 10], [5, 7, 9], [6, 8, 11], [5, 8, 10], [6, 9, 11], [7, 9, 12], [6, 10, 12]
+        ];
+        const [sCA, sBC, sAB] = pick(sets);
+        // ㄱ=(0,0), ㄴ=(sAB,0), ㄷ computed by law of cosines (note SVG y goes down so ㄷ at -y)
+        const cosA = (sAB * sAB + sCA * sCA - sBC * sBC) / (2 * sAB * sCA);
+        const cx3 = sCA * cosA, cy3 = -sCA * Math.sqrt(Math.max(0.01, 1 - cosA * cosA));
+        const raw = [[0, 0], [sAB, 0], [cx3, cy3]];
+        const kind = pick(["flipX", "rot180"]);
+        const p1 = fitPoly(raw, 65, 76, 74, 68);
+        const p2 = fitPoly(transformRaw(raw, kind), 195, 76, 74, 68);
+        const n1 = ["ㄱ", "ㄴ", "ㄷ"], n2 = ["ㄹ", "ㅁ", "ㅂ"];
+        const edges = [
+          { i1: 0, i2: 1, len: sAB, e1: "ㄱㄴ", e2: "ㄹㅁ" },
+          { i1: 1, i2: 2, len: sBC, e1: "ㄴㄷ", e2: "ㅁㅂ" },
+          { i1: 0, i2: 2, len: sCA, e1: "ㄱㄷ", e2: "ㄹㅂ" }
+        ];
+        const ask = pick(edges);
+        const inner =
+          `<polygon points="${p1.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+          `<polygon points="${p2.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+          vLabelsSVG(p1, n1, 12) + vLabelsSVG(p2, n2, 12) +
+          edges.map(e => edgeLabelSVG(p1, e.i1, e.i2, `${e.len} cm`, 12)).join("");
+        const svg = wrap(260, 148, "합동인 두 삼각형 그림", inner);
+        return num(
+          `${svg}삼각형 ㄱㄴㄷ과 삼각형 ㄹㅁㅂ은 합동이에요. 변 ${ask.e2}의 길이는 몇 cm일까요?`,
+          ask.len,
+          `합동인 두 도형에서는 대응변의 길이가 같아요. 변 ${ask.e2}의 대응변은 변 ${ask.e1}이므로 ${ask.len} cm예요.`
+        );
+      }
+      if (m === 1) {
+        // 2) 합동인 두 삼각형 — 대응각 크기 구하기
+        const sets = [
+          [50, 60, 70], [45, 65, 70], [45, 60, 75], [50, 55, 75], [40, 65, 75], [45, 55, 80]
+        ];
+        const [A, B, C] = pick(sets);
+        const rad = d => (d * Math.PI) / 180;
+        const sAB = 10;
+        const sCA = (sAB * Math.sin(rad(B))) / Math.sin(rad(C));
+        const raw = [[0, 0], [sAB, 0], [sCA * Math.cos(rad(A)), -sCA * Math.sin(rad(A))]];
+        const kind = pick(["flipX", "rot180"]);
+        const p1 = fitPoly(raw, 65, 76, 86, 76);
+        const p2 = fitPoly(transformRaw(raw, kind), 195, 76, 86, 76);
+        const n1 = ["ㄱ", "ㄴ", "ㄷ"], n2 = ["ㄹ", "ㅁ", "ㅂ"];
+        const degs = [A, B, C];
+        // Show 2 angles on triangle 1 (always pick two vertices so labels stay roomy), ask one of them on triangle 2
+        const shown = pick([[0, 1], [0, 2], [1, 2]]);
+        const askIdx = pick(shown);
+        const inner =
+          `<polygon points="${p1.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+          `<polygon points="${p2.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+          shown.map(idx => angleMarkSVG(p1, idx, `${degs[idx]}°`, 12, degs[idx] <= 45 ? 25 : 22)).join("") +
+          angleMarkSVG(p2, askIdx, "□", 12, degs[askIdx] <= 45 ? 25 : 22) +
+          vLabelsSVG(p1, n1, 12) + vLabelsSVG(p2, n2, 12);
+        const svg = wrap(260, 148, "합동인 두 삼각형 각도 그림", inner);
+        return num(
+          `${svg}삼각형 ㄱㄴㄷ과 삼각형 ㄹㅁㅂ은 합동이에요. 각 ${n2[askIdx]}의 크기(□)는 몇 도일까요?`,
+          degs[askIdx],
+          `합동인 두 도형에서는 대응각의 크기가 같아요. 각 ${n2[askIdx]}의 대응각은 각 ${n1[askIdx]}이므로 ${degs[askIdx]}°예요.`
+        );
+      }
+      if (m === 2) {
+        // 3) 합동인 두 사각형 — 대응변 길이 또는 대응각 크기 구하기
+        if (Math.random() < 0.6) {
+          // 대응변 (피타고라스 직각사다리꼴 — 네 변 길이 모두 서로 다른 자연수, 윗변 비율 ≥ 0.53)
+          const quads = [
+            { t: 6, h: 8, b: 12, s: 10 },
+            { t: 10, h: 12, b: 15, s: 13 },
+            { t: 7, h: 8, b: 13, s: 10 },
+            { t: 9, h: 8, b: 15, s: 10 },
+            { t: 11, h: 8, b: 17, s: 10 },
+            { t: 9, h: 12, b: 14, s: 13 }
+          ];
+          const q = pick(quads);
+          // ㄱ=top-left, ㄴ=bottom-left, ㄷ=bottom-right, ㄹ=top-right
+          const raw = [[0, 0], [0, q.h], [q.b, q.h], [q.t, 0]];
+          const kind = pick(["flipX", "rot180"]);
+          const p1 = fitPoly(raw, 74, 76, 68, 66);
+          const p2 = fitPoly(transformRaw(raw, kind), 200, 76, 68, 66);
+          const n1 = ["ㄱ", "ㄴ", "ㄷ", "ㄹ"], n2 = ["ㅁ", "ㅂ", "ㅅ", "ㅇ"];
+          const edges = [
+            { i1: 0, i2: 1, len: q.h, e1: "ㄱㄴ", e2: "ㅁㅂ" },
+            { i1: 1, i2: 2, len: q.b, e1: "ㄴㄷ", e2: "ㅂㅅ" },
+            { i1: 2, i2: 3, len: q.s, e1: "ㄷㄹ", e2: "ㅅㅇ" },
+            { i1: 3, i2: 0, len: q.t, e1: "ㄱㄹ", e2: "ㅁㅇ" }
+          ];
+          const ask = pick(edges);
+          const inner =
+            `<polygon points="${p1.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+            `<polygon points="${p2.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+            rightCornerSVG(p1, 0, 7) + rightCornerSVG(p1, 1, 7) +
+            rightCornerSVG(p2, 0, 7) + rightCornerSVG(p2, 1, 7) +
+            vLabelsSVG(p1, n1, 12) + vLabelsSVG(p2, n2, 12) +
+            edges.map(e => edgeLabelSVG(p1, e.i1, e.i2, `${e.len} cm`, 13)).join("");
+          const svg = wrap(260, 148, "합동인 두 사각형 그림", inner);
+          return num(
+            `${svg}사각형 ㄱㄴㄷㄹ과 사각형 ㅁㅂㅅㅇ은 합동이에요. 변 ${ask.e2}의 길이는 몇 cm일까요?`,
+            ask.len,
+            `합동인 두 도형에서는 대응변의 길이가 같아요. 변 ${ask.e2}의 대응변은 변 ${ask.e1}이므로 ${ask.len} cm예요.`
+          );
+        }
+        // 대응각 (직각사다리꼴 — 예각·둔각 정확히 일치)
+        const angPairs = [[60, 120], [55, 125], [65, 115], [70, 110]];
+        const [ac, ob] = pick(angPairs);
+        const h = 6, t = 5, b = t + h / Math.tan((ac * Math.PI) / 180);
+        const raw = [[0, 0], [0, h], [b, h], [t, 0]];
+        const kind = pick(["flipX", "rot180"]);
+        const p1 = fitPoly(raw, 65, 76, 82, 68);
+        const p2 = fitPoly(transformRaw(raw, kind), 195, 76, 82, 68);
+        const n1 = ["ㄱ", "ㄴ", "ㄷ", "ㄹ"], n2 = ["ㅁ", "ㅂ", "ㅅ", "ㅇ"];
+        const askIdx = pick([2, 3]);
+        const ans = askIdx === 2 ? ac : ob;
+        const inner =
+          `<polygon points="${p1.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+          `<polygon points="${p2.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2" stroke-linejoin="round"/>` +
+          rightCornerSVG(p1, 0, 7) + rightCornerSVG(p1, 1, 7) +
+          rightCornerSVG(p2, 0, 7) + rightCornerSVG(p2, 1, 7) +
+          angleMarkSVG(p1, 2, `${ac}°`, 12, 23) +
+          angleMarkSVG(p1, 3, `${ob}°`, 12, 21) +
+          angleMarkSVG(p2, askIdx, "□", 12, askIdx === 2 ? 23 : 21) +
+          vLabelsSVG(p1, n1, 13) + vLabelsSVG(p2, n2, 13);
+        const svg = wrap(260, 148, "합동인 두 사각형 각도 그림", inner);
+        return num(
+          `${svg}사각형 ㄱㄴㄷㄹ과 사각형 ㅁㅂㅅㅇ은 합동이에요. 각 ${n2[askIdx]}의 크기(□)는 몇 도일까요?`,
+          ans,
+          `합동인 두 도형에서는 대응각의 크기가 같아요. 각 ${n2[askIdx]}의 대응각은 각 ${n1[askIdx]}이므로 ${ans}°예요.`
+        );
+      }
+      if (m === 3) {
+        // 4) 선대칭도형 — 한쪽 변의 길이로 반대쪽 대응변 길이 구하기 (정확한 비율의 대칭 육각형)
+        const [s1, s2, s3] = pick([[5, 7, 6], [6, 8, 5], [7, 6, 8], [8, 5, 7], [5, 8, 6], [6, 9, 7]]);
+        const a1 = (56 * Math.PI) / 180, a3 = (54 * Math.PI) / 180;
+        const wUp = s1 * Math.sin(a1), wDn = s3 * Math.sin(a3);
+        const yUp = s1 * Math.cos(a1);
+        const dyMid = Math.sqrt(Math.max(1, s2 * s2 - (wDn - wUp) * (wDn - wUp)));
+        const yDn = yUp + dyMid, yBot = yDn + s3 * Math.cos(a3);
+        const raw = [[0, 0], [-wUp, yUp], [-wDn, yDn], [0, yBot], [wDn, yDn], [wUp, yUp]];
+        const cx = 124;
+        const pts = fitPoly(raw, cx, 76, 136, 114);
+        const names = ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ"];
+        const pairs = [
+          { l1: 0, l2: 1, r1: 0, r2: 5, len: s1, le: "ㄱㄴ", re: "ㄱㅂ" },
+          { l1: 1, l2: 2, r1: 5, r2: 4, len: s2, le: "ㄴㄷ", re: "ㅂㅁ" },
+          { l1: 2, l2: 3, r1: 4, r2: 3, len: s3, le: "ㄷㄹ", re: "ㅁㄹ" }
+        ];
+        const ask = pick(pairs);
+        const vOff = [
+          [+(pts[0][0] + 12).toFixed(1), +(pts[0][1] - 4).toFixed(1)],
+          [+(pts[1][0] - 12).toFixed(1), +(pts[1][1] - 2).toFixed(1)],
+          [+(pts[2][0] - 12).toFixed(1), +(pts[2][1] + 3).toFixed(1)],
+          [+(pts[3][0] + 12).toFixed(1), +(pts[3][1] + 5).toFixed(1)],
+          [+(pts[4][0] + 12).toFixed(1), +(pts[4][1] + 3).toFixed(1)],
+          [+(pts[5][0] + 12).toFixed(1), +(pts[5][1] - 2).toFixed(1)]
+        ];
+        const inner =
+          `<polygon points="${pts.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.3" stroke-linejoin="round"/>` +
+          `<line x1="${cx}" y1="6" x2="${cx}" y2="146" stroke="#4A566B" stroke-width="1.8" stroke-dasharray="5 3"/>` +
+          vOff.map(([x, y], i) => `<text x="${x}" y="${y}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${names[i]}</text>`).join("") +
+          pairs.map(pr2 => edgeLabelSVG(pts, pr2.l1, pr2.l2, `${pr2.len} cm`, 13)).join("") +
+          edgeLabelSVG(pts, ask.r1, ask.r2, "□", 12);
+        const svg = wrap(248, 152, "선대칭도형 그림", inner);
+        return num(
+          `${svg}선대칭도형에서 점선은 대칭축이에요. 변 ${ask.re}의 길이(□)는 몇 cm일까요?`,
+          ask.len,
+          `선대칭도형에서는 대응변의 길이가 같아요. 변 ${ask.re}의 대응변은 변 ${ask.le}이므로 ${ask.len} cm예요.`
+        );
+      }
+      // 5) 선대칭도형 — 대응점을 잇는 선분이 대칭축에서 반으로 나누어짐
+      const half = R(3, 9);
+      const full = half * 2;
+      const askFull = Math.random() < 0.5;
+      const cx = 124, yTop = 18, yUp = 52, yDn = 108, yBot = 136;
+      const wMid = 72;
+      const pts = [
+        [cx, yTop],
+        [cx - wMid, yUp],
+        [cx - wMid, yDn],
+        [cx, yBot],
+        [cx + wMid, yDn],
+        [cx + wMid, yUp]
+      ];
+      const names = ["ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ"];
+      const vOff = [
+        [cx + 12, yTop - 3],
+        [cx - wMid - 12, yUp],
+        [cx - wMid - 12, yDn],
+        [cx + 12, yBot + 4],
+        [cx + wMid + 12, yDn],
+        [cx + wMid + 12, yUp]
+      ];
+      const segDimY = 82;
+      const lenLabels = askFull
+        ? `<text x="${cx - wMid / 2}" y="${yUp + 16}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${half} cm</text>`
+        : `<line x1="${cx - wMid}" y1="${segDimY}" x2="${cx + wMid}" y2="${segDimY}" stroke="#4A566B" stroke-width="1.4"/>` +
+          `<line x1="${cx - wMid}" y1="${segDimY - 4}" x2="${cx - wMid}" y2="${segDimY + 4}" stroke="#4A566B" stroke-width="1.4"/>` +
+          `<line x1="${cx + wMid}" y1="${segDimY - 4}" x2="${cx + wMid}" y2="${segDimY + 4}" stroke="#4A566B" stroke-width="1.4"/>` +
+          `<rect x="${cx - 22}" y="${segDimY + 5}" width="44" height="17" rx="4" fill="#EEF4FF"/>` +
+          `<text x="${cx}" y="${segDimY + 14}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${full} cm</text>`;
+      const inner =
+        `<polygon points="${pts.map(p => p.join(",")).join(" ")}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.3" stroke-linejoin="round"/>` +
+        `<line x1="${cx}" y1="6" x2="${cx}" y2="146" stroke="#4A566B" stroke-width="1.8" stroke-dasharray="5 3"/>` +
+        `<line x1="${cx - wMid}" y1="${yUp}" x2="${cx + wMid}" y2="${yUp}" stroke="#4A566B" stroke-width="1.7" stroke-dasharray="4 3"/>` +
+        `<path d="M ${cx + 8} ${yUp} L ${cx + 8} ${yUp - 8} L ${cx} ${yUp - 8}" fill="none" stroke="#4A566B" stroke-width="1.5"/>` +
+        `<circle cx="${cx}" cy="${yUp}" r="2.8" fill="#1B2433"/>` +
+        `<text x="${cx + 11}" y="${yUp + 11}" font-size="11.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">ㅇ</text>` +
+        vOff.map(([x, y], i) => `<text x="${x}" y="${y}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${names[i]}</text>`).join("") +
+        lenLabels;
+      const svg = wrap(248, 152, "선대칭도형 대칭축과 대응점 그림", inner);
+      if (askFull) {
+        return num(
+          `${svg}선대칭도형에서 점선은 대칭축이고, 점 ㅇ은 대칭축과 선분 ㄴㅂ이 만나는 점이에요. 선분 ㄴㅇ이 ${half} cm일 때, 선분 ㄴㅂ의 길이는 몇 cm일까요?`,
+          full,
+          `선대칭도형에서 대응점을 이은 선분은 대칭축에 의해 반으로 나누어져요. ${half} × 2 = ${full} cm예요.`
+        );
+      }
+      return num(
+        `${svg}선대칭도형에서 점선은 대칭축이고, 점 ㅇ은 대칭축과 선분 ㄴㅂ이 만나는 점이에요. 선분 ㄴㅂ이 ${full} cm일 때, 선분 ㄴㅇ의 길이는 몇 cm일까요?`,
+        half,
+        `선대칭도형에서 대응점을 이은 선분은 대칭축에 의해 반으로 나누어져요. ${full} ÷ 2 = ${half} cm예요.`
+      );
+    },
     "g5-avg"() {
       const themes = [
         {
@@ -3004,6 +3307,165 @@
       const tbl = makeTable(bi);
       return num(`${tbl}${th.title}의 평균이 ${avg}${u}일 때, ${th.missQ(items[bi])}`, ans,
         `평균이 ${avg}${u}이므로 전체 합은 ${avg} × ${cnt} = ${j(sum, "이에요")}. 나머지 합(${restVals.join(" + ")} = ${restSum})을 빼면 ${sum} − ${restSum} = ${ans}${u}${th.end}.`);
+    },
+    "g5-chance"() {
+      const WORDS = ["불가능하다", "~아닐 것 같다", "반반이다", "~일 것 같다", "확실하다"];
+      const wordChoices = ans => shuffle([ans, ...shuffle(WORDS.filter(w => w !== ans)).slice(0, 3)]);
+      const bagSVG = balls => {
+        const vw = 220, vh = 82;
+        const n = balls.length;
+        const topN = Math.ceil(n / 2), botN = n - topN;
+        const gap = 32;
+        const drawRow = (arr, y) => {
+          const sx = (vw - (arr.length - 1) * gap) / 2;
+          return arr.map((b, i) =>
+            `<circle cx="${+(sx + i * gap).toFixed(1)}" cy="${y}" r="11" fill="${b.fill}" stroke="${b.stroke}" stroke-width="1.6"/>`
+          ).join("");
+        };
+        const circles = botN > 0
+          ? drawRow(balls.slice(0, topN), 27) + drawRow(balls.slice(topN), 55)
+          : drawRow(balls, 41);
+        return `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="주머니 속 공 그림"><rect x="12" y="8" width="196" height="66" rx="14" fill="#F8FAFD" stroke="#8A96A8" stroke-width="2"/>${circles}</svg>`;
+      };
+      const COLORS = [
+        { name: "빨간 공", fill: "#EA4335", stroke: "#C5221F" },
+        { name: "파란 공", fill: "#4285F4", stroke: "#1A56C4" },
+        { name: "노란 공", fill: "#FBBC05", stroke: "#C98A00" }
+      ];
+
+      const mode = R(0, 9);
+      if (mode <= 1) {
+        // 1) 가능성을 수로 나타내기 (0, 1/2, 1)
+        const c1 = pick(COLORS);
+        const c2 = pick(COLORS.filter(c => c.name !== c1.name));
+        const nHalf = pick([3, 4, 5]);
+        const nOnly = pick([6, 8]);
+        const numItems = [
+          {
+            q: "주사위 한 개를 굴릴 때, 7의 눈이 나올 가능성을 수로 나타내면?",
+            ans: "0",
+            why: "주사위에는 1부터 6까지의 눈만 있어서 7은 나올 수 없어요. 불가능한 일의 가능성은 0이에요."
+          },
+          {
+            q: `${bagSVG(Array(nOnly).fill(c2))}${c2.name}만 ${nOnly}개 들어 있는 주머니에서 공을 1개 꺼낼 때, ${c1.name}이 나올 가능성을 수로 나타내면?`,
+            ans: "0",
+            why: `${c1.name}이 하나도 없으므로 나올 수 없어요. 불가능한 일의 가능성은 0이에요.`
+          },
+          {
+            q: "짝수(2, 4, 6, 8)만 적힌 카드 4장에서 한 장을 뽑을 때, 홀수가 나올 가능성을 수로 나타내면?",
+            ans: "0",
+            why: "카드에 홀수가 하나도 없으므로 불가능해요. 불가능한 일의 가능성은 0이에요."
+          },
+          {
+            q: "동전 한 개를 던질 때, 앞면이 나올 가능성을 수로 나타내면?",
+            ans: "1/2",
+            why: "동전은 앞면과 뒷면 두 가지가 나올 가능성이 같으므로 반반, 즉 1/2이에요."
+          },
+          {
+            q: "주사위 한 개를 굴릴 때, 짝수의 눈이 나올 가능성을 수로 나타내면?",
+            ans: "1/2",
+            why: "주사위 눈 6개 중 짝수(2, 4, 6)가 3개로 절반이므로 가능성은 1/2이에요."
+          },
+          {
+            q: `${bagSVG([...Array(nHalf).fill(c1), ...Array(nHalf).fill(c2)])}${c1.name} ${nHalf}개, ${c2.name} ${nHalf}개가 들어 있는 주머니에서 공을 1개 꺼낼 때, ${c1.name}이 나올 가능성을 수로 나타내면?`,
+            ans: "1/2",
+            why: `${c1.name}과 ${c2.name}의 수가 ${nHalf}개로 같아서 반반이므로 가능성은 1/2이에요.`
+          },
+          {
+            q: "주사위 한 개를 굴릴 때, 6 이하의 눈이 나올 가능성을 수로 나타내면?",
+            ans: "1",
+            why: "주사위의 눈(1~6)은 모두 6 이하이므로 확실해요. 확실한 일의 가능성은 1이에요."
+          },
+          {
+            q: `${bagSVG(Array(nOnly).fill(c1))}${c1.name}만 ${nOnly}개 들어 있는 주머니에서 공을 1개 꺼낼 때, ${c1.name}이 나올 가능성을 수로 나타내면?`,
+            ans: "1",
+            why: `모두 ${c1.name}이라서 꺼내면 언제나 ${c1.name}이 나와요. 확실한 일의 가능성은 1이에요.`
+          },
+          {
+            q: "1부터 6까지의 수 카드에서 한 장을 뽑을 때, 1 이상의 수가 나올 가능성을 수로 나타내면?",
+            ans: "1",
+            why: "카드에 적힌 수가 모두 1 이상이므로 확실해요. 확실한 일의 가능성은 1이에요."
+          }
+        ];
+        const it = pick(numItems);
+        return { q: it.q, type: "choice", ans: it.ans, choices: ["0", "1/2", "1"], why: it.why };
+      }
+
+      if (mode <= 6) {
+        // 2) 주머니 속 공 그림 (5가지 가능성 모두 출제)
+        const c1 = pick(COLORS);
+        const c2 = pick(COLORS.filter(c => c.name !== c1.name));
+        const kind = R(0, 4);
+        if (kind === 0) {
+          const n = R(6, 10);
+          return {
+            q: `${bagSVG(Array(n).fill(c2))}${c2.name}만 ${n}개 들어 있는 주머니에서 공을 1개 꺼낼 때, ${c1.name}이 나올 가능성은?`,
+            type: "choice",
+            ans: "불가능하다",
+            choices: wordChoices("불가능하다"),
+            why: `주머니에 ${c1.name}이 하나도 없으므로 '불가능하다'예요.`
+          };
+        }
+        if (kind === 1) {
+          const [a, b] = pick([[1, 9], [2, 8], [1, 7], [2, 7], [1, 6]]);
+          return {
+            q: `${bagSVG([...Array(a).fill(c1), ...Array(b).fill(c2)])}${c1.name} ${a}개, ${c2.name} ${b}개가 들어 있는 주머니에서 공을 1개 꺼낼 때, ${c1.name}이 나올 가능성은?`,
+            type: "choice",
+            ans: "~아닐 것 같다",
+            choices: wordChoices("~아닐 것 같다"),
+            why: `${c1.name}(${a}개)이 ${c2.name}(${b}개)보다 훨씬 적어서 나오지 않을 가능성이 높으므로 '~아닐 것 같다'예요.`
+          };
+        }
+        if (kind === 2) {
+          const k = R(3, 5);
+          return {
+            q: `${bagSVG([...Array(k).fill(c1), ...Array(k).fill(c2)])}${c1.name} ${k}개, ${c2.name} ${k}개가 들어 있는 주머니에서 공을 1개 꺼낼 때, ${c1.name}이 나올 가능성은?`,
+            type: "choice",
+            ans: "반반이다",
+            choices: wordChoices("반반이다"),
+            why: `${c1.name}과 ${c2.name}이 각각 ${k}개로 수가 같으므로 '반반이다'예요.`
+          };
+        }
+        if (kind === 3) {
+          const [a, b] = pick([[9, 1], [8, 2], [7, 1], [7, 2], [6, 1]]);
+          return {
+            q: `${bagSVG([...Array(a).fill(c1), ...Array(b).fill(c2)])}${c1.name} ${a}개, ${c2.name} ${b}개가 들어 있는 주머니에서 공을 1개 꺼낼 때, ${c1.name}이 나올 가능성은?`,
+            type: "choice",
+            ans: "~일 것 같다",
+            choices: wordChoices("~일 것 같다"),
+            why: `${c1.name}(${a}개)이 ${c2.name}(${b}개)보다 훨씬 많지만 ${c2.name}도 있으므로 '~일 것 같다'예요.`
+          };
+        }
+        const n = R(6, 10);
+        return {
+          q: `${bagSVG(Array(n).fill(c1))}${c1.name}만 ${n}개 들어 있는 주머니에서 공을 1개 꺼낼 때, ${c1.name}이 나올 가능성은?`,
+          type: "choice",
+          ans: "확실하다",
+          choices: wordChoices("확실하다"),
+          why: `주머니에 모두 ${c1.name}만 들어 있으므로 '확실하다'예요.`
+        };
+      }
+
+      // 3) 동전·주사위·수 카드 등 수학적으로 분명한 상황
+      const mathItems = [
+        { q: "주사위 한 개를 굴릴 때, 눈의 수가 7이 나올 가능성은?", ans: "불가능하다", why: "주사위의 눈은 1부터 6까지뿐이므로 7은 나올 수 없어 '불가능하다'예요." },
+        { q: "1부터 6까지의 수 카드에서 한 장을 뽑을 때, 10이 나올 가능성은?", ans: "불가능하다", why: "카드에 10이 없으므로 '불가능하다'예요." },
+        { q: "짝수(2, 4, 6, 8)만 적힌 카드 4장에서 한 장을 뽑을 때, 홀수가 나올 가능성은?", ans: "불가능하다", why: "홀수가 적힌 카드가 하나도 없으므로 '불가능하다'예요." },
+        { q: "주사위 한 개를 굴릴 때, 눈의 수가 1이 나올 가능성은?", ans: "~아닐 것 같다", why: "주사위 눈 6개 중 1은 하나뿐이라서 절반보다 훨씬 적어 '~아닐 것 같다'예요." },
+        { q: "1부터 10까지의 수 카드에서 한 장을 뽑을 때, 10이 나올 가능성은?", ans: "~아닐 것 같다", why: "10장 중 10은 1장뿐이라서 절반보다 훨씬 적어 '~아닐 것 같다'예요." },
+        { q: "1부터 10까지의 수 카드에서 한 장을 뽑을 때, 2 이하의 수가 나올 가능성은?", ans: "~아닐 것 같다", why: "10장 중 2 이하(1, 2)는 2장뿐이라서 절반보다 적어 '~아닐 것 같다'예요." },
+        { q: "동전 한 개를 던질 때, 앞면이 나올 가능성은?", ans: "반반이다", why: "동전은 앞면과 뒷면이 나올 가능성이 같으므로 '반반이다'예요." },
+        { q: "주사위 한 개를 굴릴 때, 짝수의 눈이 나올 가능성은?", ans: "반반이다", why: "주사위 눈 6개 중 짝수(2, 4, 6)가 3개로 딱 절반이므로 '반반이다'예요." },
+        { q: "1부터 6까지의 수 카드에서 한 장을 뽑을 때, 3 이하의 수가 나올 가능성은?", ans: "반반이다", why: "6장 중 3 이하(1, 2, 3)가 3장으로 딱 절반이므로 '반반이다'예요." },
+        { q: "주사위 한 개를 굴릴 때, 눈의 수가 2 이상으로 나올 가능성은?", ans: "~일 것 같다", why: "주사위 눈 6개 중 2 이상(2, 3, 4, 5, 6)이 5개로 절반보다 훨씬 많아 '~일 것 같다'예요." },
+        { q: "1부터 10까지의 수 카드에서 한 장을 뽑을 때, 9 이하의 수가 나올 가능성은?", ans: "~일 것 같다", why: "10장 중 9 이하가 9장으로 절반보다 훨씬 많지만 10도 있으므로 '~일 것 같다'예요." },
+        { q: "1부터 10까지의 수 카드에서 한 장을 뽑을 때, 3 이상의 수가 나올 가능성은?", ans: "~일 것 같다", why: "10장 중 3 이상이 8장으로 절반보다 훨씬 많아 '~일 것 같다'예요." },
+        { q: "주사위 한 개를 굴릴 때, 눈의 수가 6 이하로 나올 가능성은?", ans: "확실하다", why: "주사위 눈(1~6)은 모두 6 이하이므로 언제나 일어나 '확실하다'예요." },
+        { q: "짝수(2, 4, 6, 8)만 적힌 카드 4장에서 한 장을 뽑을 때, 짝수가 나올 가능성은?", ans: "확실하다", why: "모든 카드가 짝수이므로 언제나 짝수가 나와 '확실하다'예요." },
+        { q: "1부터 6까지의 수 카드에서 한 장을 뽑을 때, 1 이상의 수가 나올 가능성은?", ans: "확실하다", why: "카드에 적힌 수가 모두 1 이상이므로 '확실하다'예요." }
+      ];
+      const it = pick(mathItems);
+      return { q: it.q, type: "choice", ans: it.ans, choices: wordChoices(it.ans), why: it.why };
     },
 
     /* ---------- 6학년 ---------- */
