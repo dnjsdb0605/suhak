@@ -805,6 +805,145 @@ dialog .row { justify-content: flex-start; }
 }
 .bg-res-stats b { color: var(--ink); font-weight: 900; margin-left: 4px; }
 
+/* ---------- 도형 퍼즐 ---------- */
+.pz-lvgrid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.8vw, 16px); margin-bottom: 12px;
+}
+.pz-lvcard {
+  background: var(--card); border: 2px solid var(--line); border-radius: 20px;
+  padding: 14px 12px 16px; text-decoration: none; color: inherit;
+  box-shadow: 0 3px 0 var(--line);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  transition: transform .12s, border-color .12s, box-shadow .12s;
+}
+.pz-lvcard:hover { transform: translateY(-2px); border-color: var(--blue); box-shadow: 0 6px 16px rgba(26, 36, 51, .08); }
+.pz-lvcard.done { border-color: #9ed9af; background: #f6fdf8; }
+.pz-lvtop {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.pz-lvnum { font-size: 13.5px; font-weight: 900; color: var(--muted); }
+.pz-lvcard.done .pz-lvnum { color: #1d7a3a; }
+.pz-lvbadge {
+  padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  background: var(--paper); color: var(--muted); border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.pz-lvbadge.ok { background: var(--green-soft); color: #1d7a3a; border-color: #a6dfb6; }
+.pz-lvart {
+  width: 100%; height: 84px; display: flex; align-items: center; justify-content: center;
+  padding: 4px;
+}
+.pz-lvart svg { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+.pz-lvname { font-size: 17px; font-weight: 900; color: var(--ink); word-break: keep-all; text-align: center; }
+.pz-lvmeta { font-size: 13px; font-weight: 700; color: var(--muted); }
+
+.pz-wrap {
+  display: flex; flex-direction: column; gap: clamp(10px, 1.6vw, 16px);
+  user-select: none; -webkit-user-select: none;
+}
+.pz-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.pz-top-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pz-top-left .crumb { margin: 0; }
+.pz-title { font-size: clamp(20px, 3vw, 28px); font-weight: 900; margin: 0; letter-spacing: -.02em; }
+.pz-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.pz-board-card {
+  background: var(--card); border-radius: 24px; border: 2px solid var(--line);
+  box-shadow: 0 3px 0 var(--line);
+  padding: clamp(14px, 2.4vw, 24px);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.pz-board-card.pz-shake { animation: bg-shake .36s ease; border-color: var(--red); }
+.pz-svg-wrap {
+  width: 100%; display: flex; align-items: center; justify-content: center;
+  min-height: clamp(210px, 36vh, 380px);
+}
+.pz-svg {
+  width: min(100%, 540px); max-height: clamp(240px, 44vh, 420px); height: auto;
+  display: block; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.pz-cell { cursor: pointer; transition: fill .1s; }
+.pz-cell:hover { fill: rgba(66, 133, 244, .12); }
+.pz-placed { cursor: pointer; transition: opacity .12s; }
+.pz-placed:hover { opacity: .88; }
+
+.pz-msg {
+  margin: 0; min-height: 24px; font-size: clamp(15px, 2vw, 18px); font-weight: 800;
+  color: var(--muted); text-align: center; word-break: keep-all;
+}
+.pz-msg.ok { color: #1d7a3a; }
+.pz-msg.ng { color: #c5221f; }
+
+.pz-win {
+  width: 100%; background: var(--green-soft); border: 2px solid #9ed9af; border-radius: 18px;
+  padding: 16px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.pz-win[hidden] { display: none; }
+.pz-win-head {
+  font-size: clamp(20px, 3.2vw, 26px); font-weight: 900; color: #1d7a3a;
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+}
+.pz-win-head span {
+  font-size: clamp(15px, 2vw, 18px); color: var(--ink);
+  background: #fff; border: 1.5px solid #9ed9af; border-radius: 999px; padding: 3px 12px;
+}
+.pz-win-hint {
+  margin: 0; font-size: clamp(15px, 2vw, 18px); font-weight: 800; color: var(--ink); word-break: keep-all;
+}
+.pz-win-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+.pz-dock {
+  background: var(--card); border-radius: 24px; border: 2px solid var(--line);
+  box-shadow: 0 3px 0 var(--line); padding: clamp(12px, 2vw, 20px);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.pz-blocks {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(8px, 1.4vw, 14px);
+}
+.pz-bbtn {
+  background: var(--paper); border: 2.5px solid var(--line); border-radius: 18px;
+  padding: 10px 6px; min-height: clamp(92px, 13vh, 118px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  box-shadow: 0 3px 0 var(--line); touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .08s, border-color .12s, background .12s, box-shadow .12s;
+}
+.pz-bbtn:hover { border-color: var(--ink); background: #fff; }
+.pz-bbtn:active { transform: translateY(2px); }
+.pz-bbtn.on {
+  background: var(--blue-soft); border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(66, 133, 244, .22), 0 3px 0 #2660c4;
+}
+.pz-bico {
+  width: 100%; height: clamp(40px, 6vw, 52px);
+  display: flex; align-items: center; justify-content: center;
+}
+.pz-bico svg { max-width: 92%; max-height: 100%; width: auto; height: auto; display: block; }
+.pz-bname { font-size: clamp(13px, 2vw, 16px); font-weight: 900; color: var(--ink); line-height: 1.15; white-space: nowrap; }
+.pz-bcnt { font-size: clamp(11.5px, 1.6vw, 13px); font-weight: 800; color: var(--muted); }
+.pz-bbtn.on .pz-bcnt { color: #1a56c4; }
+
+.pz-acts { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.pz-acts .btn { min-height: 48px; font-size: clamp(15px, 2vw, 18px); padding: 10px 22px; }
+.pz-rotbtn { flex: 1 1 180px; max-width: 280px; }
+
+@media (max-width: 720px) {
+  .pz-lvgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+  .pz-board-card { padding: 12px 10px; border-radius: 18px; }
+  .pz-dock { padding: 10px 8px; border-radius: 18px; }
+  .pz-blocks { gap: 6px; }
+  .pz-bbtn { padding: 8px 3px; min-height: 86px; border-radius: 14px; gap: 4px; }
+  .pz-bname { font-size: 12.5px; }
+  .pz-bcnt { font-size: 11px; }
+  .pz-acts .btn { flex: 1 1 0; padding: 10px 12px; font-size: 15px; }
+}
+
 /* ---------- 학습지 만들기 ---------- */
 .ws-ctrl {
   background: var(--card); border-radius: 22px; padding: clamp(18px, 3vw, 26px);

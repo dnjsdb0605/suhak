@@ -3807,6 +3807,164 @@
         ans,
         `부피 = 가로 × 세로 × 높이이므로 ${vol} ÷ (${k1} × ${k2}) = ${vol} ÷ ${k1 * k2} = ${j(ans, "이에요")}.`
       );
+    },
+    "g6-blocks"() {
+      const m = R(0, 9);
+      const mode = m <= 4 ? "total" : m <= 7 ? "floor" : "first";
+      const floor = mode === "floor" ? pick([2, 3]) : 1;
+
+      // 2×2 ~ 3×3 안에서 연결된 위에서 본 모양 격자 만들기
+      const dims = mode === "first" ? [[2, 3], [3, 2], [3, 3]] : [[2, 2], [2, 3], [3, 2], [3, 3]];
+      const [rows, cols] = pick(dims);
+      const maxCells = rows * cols;
+      const minCells = rows === 2 && cols === 2 ? 3 : 4;
+      const target = mode === "first" ? R(minCells, maxCells - 1) : R(minCells, Math.min(maxCells, 7));
+
+      const cells = [[R(0, rows - 1), R(0, cols - 1)]];
+      const hasCell = (r, c) => cells.some(([x, y]) => x === r && y === c);
+      while (cells.length < target) {
+        const frontier = [];
+        for (const [r, c] of cells) {
+          for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !hasCell(nr, nc) && !frontier.some(([x, y]) => x === nr && y === nc)) {
+              frontier.push([nr, nc]);
+            }
+          }
+        }
+        cells.push(pick(frontier));
+      }
+
+      // 빈 외곽 행·열을 정리하고 위→아래, 왼→오른쪽 순서로 정렬
+      const minR = Math.min(...cells.map(p => p[0])), maxR = Math.max(...cells.map(p => p[0]));
+      const minC = Math.min(...cells.map(p => p[1])), maxC = Math.max(...cells.map(p => p[1]));
+      const gRows = maxR - minR + 1, gCols = maxC - minC + 1;
+      const sorted = cells.map(([r, c]) => [r - minR, c - minC]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+
+      let vals;
+      do {
+        vals = sorted.map(() => R(1, 4));
+      } while (
+        mode === "floor" &&
+        (!vals.some(v => v >= floor) || !vals.some(v => v < floor))
+      );
+
+      // 위에서 본 모양 인라인 SVG (빈 칸은 그리지 않고, 채운 칸에만 개수 표시)
+      const sz = 42, padX = 14, padTop = 12;
+      const vw = gCols * sz + padX * 2;
+      const vh = gRows * sz + padTop + 26;
+      const rects = sorted.map(([r, c], i) => {
+        const x = padX + c * sz, y = padTop + r * sz;
+        return (
+          `<rect x="${x}" y="${y}" width="${sz}" height="${sz}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2" stroke-linejoin="round"/>` +
+          `<text x="${x + sz / 2}" y="${y + sz / 2}" font-size="18" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${vals[i]}</text>`
+        );
+      }).join("");
+      const frontLbl = `<text x="${vw / 2}" y="${padTop + gRows * sz + 17}" font-size="12" font-weight="700" fill="#5F6B7A" text-anchor="middle">앞</text>`;
+      const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="쌓기나무를 위에서 본 모양 그림">${rects}${frontLbl}</svg>`;
+
+      if (mode === "total") {
+        const ans = vals.reduce((s, v) => s + v, 0);
+        return num(
+          `${svg}위에서 본 모양에 각 자리에 쌓은 쌓기나무의 개수를 적은 그림이에요. 쌓기나무는 모두 몇 개일까요?`,
+          ans,
+          `각 자리의 쌓기나무 개수를 모두 더해요. ${vals.join(" + ")} = ${ans}개예요.`
+        );
+      }
+      if (mode === "floor") {
+        const hits = vals.filter(v => v >= floor);
+        const ans = hits.length;
+        return num(
+          `${svg}위에서 본 모양에 각 자리에 쌓은 쌓기나무의 개수를 적은 그림이에요. ${floor}층에 있는 쌓기나무는 몇 개일까요?`,
+          ans,
+          `${floor} 이상이 적힌 칸이 ${ans}칸(${hits.join(", ")})이므로 ${floor}층에 있는 쌓기나무는 ${ans}개예요.`
+        );
+      }
+      const ans = vals.length;
+      return num(
+        `${svg}위에서 본 모양에 각 자리에 쌓은 쌓기나무의 개수를 적은 그림이에요. 1층에 있는 쌓기나무는 몇 개일까요?`,
+        ans,
+        `위에서 본 모양에서 숫자가 적힌 칸이 모두 ${ans}칸이므로 1층에 있는 쌓기나무는 ${ans}개예요.`
+      );
+    },
+    "g6-circle"() {
+      const circleSVG = (len, mode, hideLen) => {
+        const vw = 200, vh = 152, cx = 100, cy = 76, rad = 56;
+        const lbl = hideLen ? "□ cm" : `${len} cm`;
+        const line = mode === "r"
+          ? `<line x1="${cx}" y1="${cy}" x2="${cx + rad}" y2="${cy}" stroke="#1B2433" stroke-width="2.1"/>`
+          : `<line x1="${cx - rad}" y1="${cy}" x2="${cx + rad}" y2="${cy}" stroke="#1B2433" stroke-width="2.1"/>`;
+        const tx = mode === "r" ? cx + rad / 2 : cx;
+        const ty = mode === "r" ? cy - 11 : cy - 12;
+        const aria = mode === "r" ? "반지름이 표시된 원 그림" : "지름이 표시된 원 그림";
+        return (
+          `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${aria}">` +
+          `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2"/>` +
+          `${line}` +
+          `<circle cx="${cx}" cy="${cy}" r="3.2" fill="#1B2433"/>` +
+          `<text x="${tx}" y="${ty}" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${lbl}</text>` +
+          `</svg>`
+        );
+      };
+
+      const m = R(0, 9);
+      if (m <= 3) {
+        // 1) 원주 구하기 = 지름 × 3.14 (type dec)
+        if (Math.random() < 0.55) {
+          const d = R(2, 15);
+          const ans = Math.round(d * 314) / 100;
+          const svg = circleSVG(d, "d", false);
+          return {
+            q: `${svg}지름이 ${d} cm인 원의 원주는 몇 cm일까요? (원주율은 3.14로 계산해요.)`,
+            type: "dec",
+            ans,
+            why: `지름 × 3.14 = ${d} × 3.14 = ${dec(ans)} cm예요.`
+          };
+        }
+        const r = R(2, 15);
+        const d = r * 2;
+        const ans = Math.round(d * 314) / 100;
+        const svg = circleSVG(r, "r", false);
+        return {
+          q: `${svg}반지름이 ${r} cm인 원의 원주는 몇 cm일까요? (원주율은 3.14로 계산해요.)`,
+          type: "dec",
+          ans,
+          why: `지름은 ${r} × 2 = ${d} cm예요. 지름 × 3.14 = ${d} × 3.14 = ${dec(ans)} cm예요.`
+        };
+      }
+      if (m <= 7) {
+        // 2) 원의 넓이 구하기 = 반지름 × 반지름 × 3.14 (type dec)
+        if (Math.random() < 0.7) {
+          const r = R(2, 15);
+          const ans = Math.round(r * r * 314) / 100;
+          const svg = circleSVG(r, "r", false);
+          return {
+            q: `${svg}반지름이 ${r} cm인 원의 넓이는 몇 cm²일까요? (원주율은 3.14로 계산해요.)`,
+            type: "dec",
+            ans,
+            why: `반지름 × 반지름 × 3.14 = ${r} × ${r} × 3.14 = ${r * r} × 3.14 = ${dec(ans)} cm²예요.`
+          };
+        }
+        const r = R(2, 7);
+        const d = r * 2;
+        const ans = Math.round(r * r * 314) / 100;
+        const svg = circleSVG(d, "d", false);
+        return {
+          q: `${svg}지름이 ${d} cm인 원의 넓이는 몇 cm²일까요? (원주율은 3.14로 계산해요.)`,
+          type: "dec",
+          ans,
+          why: `반지름은 ${d} ÷ 2 = ${r} cm예요. 반지름 × 반지름 × 3.14 = ${r} × ${r} × 3.14 = ${dec(ans)} cm²예요.`
+        };
+      }
+      // 3) 원주가 주어지고 지름 구하기 (type num)
+      const d = R(2, 15);
+      const circ = Math.round(d * 314) / 100;
+      const svg = circleSVG(d, "d", true);
+      return num(
+        `${svg}원주가 ${dec(circ)} cm인 원의 지름(□)은 몇 cm일까요? (원주율은 3.14로 계산해요.)`,
+        d,
+        `지름 = 원주 ÷ 3.14 = ${dec(circ)} ÷ 3.14 = ${d} cm예요.`
+      );
     }
   };
 

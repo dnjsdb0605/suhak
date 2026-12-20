@@ -98,7 +98,7 @@
     } catch { return false; }
   }
   function redrawUserPages() {
-    if (P || TA || M || B || TM || LN || BG) return;
+    if (P || TA || M || B || TM || LN || BG || PZ) return;
     if (currentPage === "home") home();
     else if (currentPage === "grade" && currentGrade) gradePage(currentGrade, true);
     else if (currentPage === "hero") heroPage();
@@ -196,6 +196,8 @@
     const vals = Object.values((S.games && S.games.bingo) || {}).map(v => +v || 0).filter(v => v > 0);
     return vals.length ? Math.min(...vals) : 0;
   };
+  const puzzleCleared = n => !!((S.games && S.games.puzzle && S.games.puzzle["lv" + n]) > 0);
+  const puzzleDoneCount = () => PUZZLE_LEVELS.filter(l => puzzleCleared(l.id)).length;
   window.SUHAK_STORE = { get: () => S, merge, setUser, logout, onSave: f => listeners.push(f) };
 
   function renderStats() {
@@ -291,8 +293,9 @@
   let TM = null; // 지금 하고 있는 두 팀 대결
   let LN = null; // 지금 하고 있는 수직선 점프
   let BG = null; // 지금 하고 있는 수 빙고
+  let PZ = null; // 지금 하고 있는 도형 퍼즐
   let currentPage = "", currentGrade = 0;
-  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null;
+  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null, pzMsgTimer = null;
   let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10, bgGrade = 0; // 게임에서 고른 학년·목표 점수
 
   function stopTimers() {
@@ -309,6 +312,7 @@
     clearTimeout(bgWinTimer); bgWinTimer = null;
     clearTimeout(bgMsgTimer); bgMsgTimer = null;
     clearTimeout(bgShoutTimer); bgShoutTimer = null;
+    clearTimeout(pzMsgTimer); pzMsgTimer = null;
     if (TM && TM.teams) {
       TM.teams.forEach(t => {
         clearTimeout(t.lockTimer); t.lockTimer = null;
@@ -339,6 +343,7 @@
     TM = null;
     LN = null;
     BG = null;
+    PZ = null;
     currentPage = "";
     currentGrade = 0;
     if (h === "#/daily") { setTab("daily"); return dailyPage(); }
@@ -357,6 +362,8 @@
     if ((m = h.match(/^#\/game\/line\/([1-6])$/))) { setTab("games"); return startLine(+m[1]); }
     if (h === "#/game/bingo") { setTab("games"); return bingoPickerPage(); }
     if ((m = h.match(/^#\/game\/bingo\/([\w-]+)$/)) && SKILLS[m[1]] && isBingoSkill(m[1])) { setTab("games"); return startBingo(m[1]); }
+    if (h === "#/game/puzzle") { setTab("games"); return puzzlePickerPage(); }
+    if ((m = h.match(/^#\/game\/puzzle\/([1-8])$/))) { setTab("games"); return startPuzzle(+m[1]); }
     if (h === "#/sheet") { setTab("sheet"); return sheetPage(); }
     if (h === "#/notes") { setTab("notes"); return notesPage(); }
     if ((m = h.match(/^#\/note\/([\w-]+)$/)) && SKILLS[m[1]] && NOTES[m[1]]) { setTab("notes"); return noteDetailPage(m[1]); }
@@ -562,7 +569,7 @@
   /* ---------- 수학 게임 목록 ---------- */
   function gamesPage() {
     document.title = "수학 게임 · 1you 수학교실";
-    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest(), bgBest = minBingoBest();
+    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest(), bgBest = minBingoBest(), pzDone = puzzleDoneCount();
     app.innerHTML = `
       <section class="hero">
         <h1>수학 게임</h1>
@@ -615,6 +622,14 @@
             <b>수 빙고</b>
             <small>문제의 답을 빙고판에서 찾아 가로·세로·대각선 줄을 완성해요</small>
             <span class="gcard-tag">${bgBest > 0 ? `내 최고 기록 ${bgBest}초` : "바로 도전하기 →"}</span>
+          </span>
+        </a>
+        <a class="gcard" href="#/game/puzzle">
+          <span class="gcard-ico" aria-hidden="true">🧩</span>
+          <span class="gcard-body">
+            <b>도형 퍼즐</b>
+            <small>패턴 블록으로 빈 모양을 빈틈없이 채워요</small>
+            <span class="gcard-tag">완성한 단계 ${pzDone}/${PUZZLE_LEVELS.length}</span>
           </span>
         </a>
       </div>
@@ -2596,6 +2611,477 @@
       </section>`;
     app.querySelector("[data-bgagain]").addEventListener("click", () => startBingo(sk.id));
     confetti();
+  }
+
+  /* ---------- 도형 퍼즐 (패턴 블록) ---------- */
+  const PZ_S = 64, PZ_H = PZ_S * Math.sqrt(3) / 2;
+  const pzKey = (r, c) => `${r},${c}`;
+  const pzUp = (r, c) => ((r + c) & 1) === 0;
+  const pzTriVerts = (r, c, s = PZ_S) => {
+    const h = s * Math.sqrt(3) / 2;
+    const x0 = c * (s / 2), x1 = (c + 1) * (s / 2), x2 = (c + 2) * (s / 2);
+    const y0 = r * h, y1 = (r + 1) * h;
+    return pzUp(r, c)
+      ? [[x1, y0], [x2, y1], [x0, y1]]
+      : [[x0, y0], [x2, y0], [x1, y1]];
+  };
+  const pzCenter = (r, c, s = PZ_S) => {
+    const h = s * Math.sqrt(3) / 2;
+    return [(c + 1) * (s / 2), (r + (pzUp(r, c) ? 2 / 3 : 1 / 3)) * h];
+  };
+  // 여러 정삼각형 칸의 바깥 윤곽선 다각형 구하기
+  function pzOuterLoops(cells, s = PZ_S) {
+    const ptKey = ([x, y]) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
+    const edges = new Map(), pts = new Map();
+    for (const [r, c] of cells) {
+      const vs = pzTriVerts(r, c, s);
+      for (let i = 0; i < 3; i++) {
+        const a = vs[i], b = vs[(i + 1) % 3];
+        const ka = ptKey(a), kb = ptKey(b);
+        pts.set(ka, a); pts.set(kb, b);
+        const rev = `${kb}|${ka}`;
+        if (edges.has(rev)) edges.delete(rev);
+        else edges.set(`${ka}|${kb}`, [ka, kb]);
+      }
+    }
+    const next = new Map();
+    for (const [ka, kb] of edges.values()) {
+      if (!next.has(ka)) next.set(ka, []);
+      next.get(ka).push(kb);
+    }
+    const loops = [], used = new Set();
+    for (const [ek, [ka, kb]] of edges.entries()) {
+      if (used.has(ek)) continue;
+      const loop = [ka];
+      used.add(ek);
+      let nxt = kb;
+      while (nxt !== ka) {
+        loop.push(nxt);
+        const cands = (next.get(nxt) || []).filter(k => !used.has(`${nxt}|${k}`));
+        if (!cands.length) break;
+        const nn = cands[0];
+        used.add(`${nxt}|${nn}`);
+        nxt = nn;
+      }
+      loops.push(loop.map(k => pts.get(k)));
+    }
+    return loops;
+  }
+  const pzPtsStr = pts => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+
+  const PZ_BLOCKS = [
+    {
+      id: "tri", name: "정삼각형", count: 1, fill: "#34A853", stroke: "#1E7B3A",
+      orients: [
+        [[0, 0]],
+        [[0, 1]]
+      ]
+    },
+    {
+      id: "rhom", name: "마름모", count: 2, fill: "#4285F4", stroke: "#1F5CC4",
+      orients: [
+        [[0, 0], [0, 1]],
+        [[0, 1], [0, 2]],
+        [[0, 0], [1, 0]]
+      ]
+    },
+    {
+      id: "trap", name: "사다리꼴", count: 3, fill: "#EA4335", stroke: "#B52319",
+      orients: [
+        [[0, 0], [0, 1], [0, 2]],
+        [[0, 1], [0, 2], [1, 2]],
+        [[0, 2], [1, 2], [1, 1]],
+        [[1, 2], [1, 1], [1, 0]],
+        [[1, 1], [1, 0], [0, 0]],
+        [[1, 0], [0, 0], [0, 1]]
+      ]
+    },
+    {
+      id: "hex", name: "정육각형", count: 6, fill: "#FBBC04", stroke: "#B88600",
+      orients: [
+        [[0, 0], [0, 1], [0, 2], [1, 2], [1, 1], [1, 0]]
+      ]
+    }
+  ];
+  const PZ_BLOCK_MAP = Object.fromEntries(PZ_BLOCKS.map(b => [b.id, b]));
+  const pzShapeAt = (type, rot) => {
+    const b = PZ_BLOCK_MAP[type];
+    return b.orients[((rot % b.orients.length) + b.orients.length) % b.orients.length];
+  };
+
+  const PUZZLE_LEVELS = [
+    { id: 1, name: "정육각형", tag: "쉬움", min: 1, cells: [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]] },
+    { id: 2, name: "사다리꼴", tag: "쉬움", min: 2, cells: [[0,0],[0,1],[0,2],[0,3],[0,4]] },
+    { id: 3, name: "큰 정삼각형", tag: "쉬움", min: 2, cells: [[0,2],[1,1],[1,2],[1,3]] },
+    { id: 4, name: "평행사변형", tag: "보통", min: 2, cells: [[0,0],[0,1],[0,2],[0,3],[0,4],[0,5]] },
+    { id: 5, name: "왕관", tag: "보통", min: 3, cells: [[0,0],[0,2],[0,4],[1,0],[1,1],[1,2],[1,3],[1,4]] },
+    { id: 6, name: "피라미드", tag: "보통", min: 3, cells: [[0,2],[1,1],[1,2],[1,3],[2,0],[2,1],[2,2],[2,3],[2,4]] },
+    { id: 7, name: "별 모양", tag: "도전", min: 6, cells: [[0,2],[1,0],[1,1],[1,2],[1,3],[1,4],[2,0],[2,1],[2,2],[2,3],[2,4],[3,2]] },
+    {
+      id: 8, name: "큰 육각형", tag: "도전", min: 6,
+      cells: [
+        [0,2],[0,3],[0,4],[0,5],[0,6],
+        [1,1],[1,2],[1,3],[1,4],[1,5],[1,6],[1,7],
+        [2,1],[2,2],[2,3],[2,4],[2,5],[2,6],[2,7],
+        [3,2],[3,3],[3,4],[3,5],[3,6]
+      ]
+    }
+  ];
+
+  // 단계 미리보기·블록 단추용 작은 SVG 만들기
+  function pzMiniSVG(cells, fill, stroke, size = 26) {
+    const loops = pzOuterLoops(cells, size);
+    const allPts = loops.flat();
+    const minX = Math.min(...allPts.map(p => p[0])), maxX = Math.max(...allPts.map(p => p[0]));
+    const minY = Math.min(...allPts.map(p => p[1])), maxY = Math.max(...allPts.map(p => p[1]));
+    const pad = 5;
+    const vx = (minX - pad).toFixed(1), vy = (minY - pad).toFixed(1);
+    const vw = (maxX - minX + pad * 2).toFixed(1), vh = (maxY - minY + pad * 2).toFixed(1);
+    const polys = loops.map(lp => `<polygon points="${pzPtsStr(lp)}" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>`).join("");
+    return `<svg viewBox="${vx} ${vy} ${vw} ${vh}" aria-hidden="true">${polys}</svg>`;
+  }
+
+  function puzzlePickerPage() {
+    document.title = "도형 퍼즐 · 1you 수학교실";
+    const done = puzzleDoneCount();
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero">
+        <h1>🧩 도형 퍼즐</h1>
+        <p>패턴 블록으로 빈 모양을 빈틈없이 채워 보세요. <b>완성한 단계 ${done}/${PUZZLE_LEVELS.length}</b></p>
+      </section>
+      <div class="pz-lvgrid">
+        ${PUZZLE_LEVELS.map(lv => {
+          const ok = puzzleCleared(lv.id);
+          const fill = ok ? "#D7F3DF" : "#E5EBF3";
+          const stroke = ok ? "#2C974B" : "#7D8CA3";
+          return `
+            <a class="pz-lvcard${ok ? " done" : ""}" href="#/game/puzzle/${lv.id}">
+              <span class="pz-lvtop">
+                <span class="pz-lvnum">${lv.id}단계</span>
+                <span class="pz-lvbadge${ok ? " ok" : ""}">${ok ? "✓ 완성" : lv.tag}</span>
+              </span>
+              <span class="pz-lvart">${pzMiniSVG(lv.cells, fill, stroke, 24)}</span>
+              <b class="pz-lvname">${lv.name}</b>
+              <small class="pz-lvmeta">칸 ${lv.cells.length}개</small>
+            </a>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function startPuzzle(lvNum) {
+    const lv = PUZZLE_LEVELS.find(l => l.id === lvNum);
+    if (!lv) { location.hash = "#/game/puzzle"; return; }
+    stopTimers();
+    const targetSet = new Set(lv.cells.map(([r, c]) => pzKey(r, c)));
+    // 보드 viewBox 계산
+    const allVerts = lv.cells.flatMap(([r, c]) => pzTriVerts(r, c));
+    const minX = Math.min(...allVerts.map(p => p[0])), maxX = Math.max(...allVerts.map(p => p[0]));
+    const minY = Math.min(...allVerts.map(p => p[1])), maxY = Math.max(...allVerts.map(p => p[1]));
+    const pad = 16;
+    PZ = {
+      lv,
+      targetSet,
+      viewBox: `${(minX - pad).toFixed(1)} ${(minY - pad).toFixed(1)} ${(maxX - minX + pad * 2).toFixed(1)} ${(maxY - minY + pad * 2).toFixed(1)}`,
+      outerLoops: pzOuterLoops(lv.cells),
+      block: "trap",
+      rot: 0,
+      placed: [], // { id, type, cells: [[r,c],...], loops }
+      occ: new Map(), // "r,c" -> placedId
+      nextId: 1,
+      hoverCells: null,
+      done: false
+    };
+    if (lv.id === 1) PZ.block = "hex";
+    document.title = `${lv.id}단계 ${lv.name} · 도형 퍼즐 · 1you 수학교실`;
+    app.innerHTML = `
+      <div class="pz-wrap">
+        <div class="pz-top">
+          <div class="pz-top-left">
+            <nav class="crumb"><a href="#/game/puzzle">← 단계 고르기</a></nav>
+            <h1 class="pz-title">${lv.id}단계 · ${lv.name}</h1>
+          </div>
+          <div class="pz-chips">
+            <span class="tchip" data-pzfill>채운 칸 0/${lv.cells.length}</span>
+            <span class="tchip score" data-pzused>쓴 블록 0개</span>
+          </div>
+        </div>
+
+        <section class="pz-board-card" data-pzcard>
+          <div class="pz-svg-wrap">
+            <svg class="pz-svg" data-pzsvg viewBox="${PZ.viewBox}" role="img" aria-label="${lv.name} 도형 퍼즐 판"></svg>
+          </div>
+          <p class="pz-msg" data-pzmsg aria-live="polite">블록을 고르고 빈 칸을 눌러 채워 보세요. 놓인 블록을 누르면 빠져요.</p>
+          <div class="pz-win" data-pzwin hidden></div>
+        </section>
+
+        <section class="pz-dock" aria-label="패턴 블록 고르기">
+          <div class="pz-blocks" data-pzblocks></div>
+          <div class="pz-acts">
+            <button type="button" class="btn fill pz-rotbtn" data-pzrot>↻ 돌리기 (60°)</button>
+            <button type="button" class="btn line" data-pzreset>↺ 처음부터</button>
+          </div>
+        </section>
+      </div>`;
+
+    const svgEl = app.querySelector("[data-pzsvg]");
+    const blocksEl = app.querySelector("[data-pzblocks]");
+    const rotBtn = app.querySelector("[data-pzrot]");
+    const resetBtn = app.querySelector("[data-pzreset]");
+
+    svgEl.addEventListener("click", e => {
+      if (!PZ) return;
+      const placedG = e.target.closest("[data-pid]");
+      if (placedG) {
+        removePuzzleBlock(+placedG.dataset.pid);
+        return;
+      }
+      const cellEl = e.target.closest("[data-r]");
+      if (!cellEl) return;
+      const r = +cellEl.dataset.r, c = +cellEl.dataset.c;
+      const pt = pzEventSvgPoint(svgEl, e);
+      tryPlacePuzzleBlock(r, c, pt);
+    });
+
+    svgEl.addEventListener("pointermove", e => {
+      if (!PZ || e.pointerType !== "mouse" || PZ.done) return;
+      const cellEl = e.target.closest("[data-r]");
+      if (!cellEl || e.target.closest("[data-pid]")) {
+        if (PZ.hoverCells) { PZ.hoverCells = null; renderPuzzleBoard(); }
+        return;
+      }
+      const r = +cellEl.dataset.r, c = +cellEl.dataset.c;
+      const pt = pzEventSvgPoint(svgEl, e);
+      const best = findBestPuzzlePlacement(r, c, pt);
+      const sig = best ? best.map(([pr, pc]) => pzKey(pr, pc)).sort().join("|") : "";
+      const prevSig = PZ.hoverCells ? PZ.hoverCells.map(([pr, pc]) => pzKey(pr, pc)).sort().join("|") : "";
+      if (sig !== prevSig) {
+        PZ.hoverCells = best;
+        renderPuzzleBoard();
+      }
+    });
+    svgEl.addEventListener("pointerleave", () => {
+      if (PZ && PZ.hoverCells) { PZ.hoverCells = null; renderPuzzleBoard(); }
+    });
+
+    blocksEl.addEventListener("click", e => {
+      const btn = e.target.closest("[data-btype]");
+      if (!btn || !PZ) return;
+      PZ.block = btn.dataset.btype;
+      PZ.hoverCells = null;
+      renderPuzzleDock();
+      renderPuzzleBoard();
+    });
+
+    rotBtn.addEventListener("click", () => {
+      if (!PZ) return;
+      PZ.rot = (PZ.rot + 1) % 6;
+      PZ.hoverCells = null;
+      renderPuzzleDock();
+      renderPuzzleBoard();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      if (!PZ) return;
+      PZ.placed = [];
+      PZ.occ.clear();
+      PZ.done = false;
+      PZ.hoverCells = null;
+      setPuzzleMsg("블록을 고르고 빈 칸을 눌러 채워 보세요. 놓인 블록을 누르면 빠져요.");
+      const winEl = app.querySelector("[data-pzwin]");
+      if (winEl) { winEl.hidden = true; winEl.innerHTML = ""; }
+      renderPuzzleBoard();
+    });
+
+    renderPuzzleDock();
+    renderPuzzleBoard();
+  }
+
+  function pzEventSvgPoint(svgEl, e) {
+    try {
+      const ctm = svgEl.getScreenCTM();
+      if (!ctm) return null;
+      const pt = svgEl.createSVGPoint();
+      pt.x = e.clientX; pt.y = e.clientY;
+      const res = pt.matrixTransform(ctm.inverse());
+      return [res.x, res.y];
+    } catch { return null; }
+  }
+
+  // 누른 칸 (r, c)을 포함하는 자리 중 목표 안이고 겹치지 않는 최적의 자리 찾기
+  function findBestPuzzlePlacement(r, c, clickPt) {
+    if (!PZ) return null;
+    const shape = pzShapeAt(PZ.block, PZ.rot);
+    const clickedUp = pzUp(r, c);
+    const cands = [];
+    const seen = new Set();
+    for (const [sr, sc] of shape) {
+      if (pzUp(sr, sc) !== clickedUp) continue;
+      const dr = r - sr, dc = c - sc;
+      const placed = shape.map(([tr, tc]) => [tr + dr, tc + dc]);
+      if (!placed.every(([pr, pc]) => PZ.targetSet.has(pzKey(pr, pc)) && !PZ.occ.has(pzKey(pr, pc)))) continue;
+      const sig = placed.map(([pr, pc]) => pzKey(pr, pc)).sort().join("|");
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      const cs = placed.map(([pr, pc]) => pzCenter(pr, pc));
+      const mx = cs.reduce((a, p) => a + p[0], 0) / cs.length;
+      const my = cs.reduce((a, p) => a + p[1], 0) / cs.length;
+      const ref = clickPt || pzCenter(r, c);
+      const dist = Math.hypot(mx - ref[0], my - ref[1]);
+      cands.push({ placed, dist });
+    }
+    if (!cands.length) return null;
+    cands.sort((a, b) => a.dist - b.dist);
+    return cands[0].placed;
+  }
+
+  function setPuzzleMsg(text, cls = "") {
+    clearTimeout(pzMsgTimer);
+    const el = app.querySelector("[data-pzmsg]");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "pz-msg" + (cls ? " " + cls : "");
+    if (cls === "ng") {
+      pzMsgTimer = setTimeout(() => {
+        if (!PZ || PZ.done) return;
+        const m = app.querySelector("[data-pzmsg]");
+        if (m) {
+          m.textContent = "블록을 돌리거나 다른 블록을 골라 보세요.";
+          m.className = "pz-msg";
+        }
+      }, 1800);
+    }
+  }
+
+  function tryPlacePuzzleBlock(r, c, clickPt) {
+    if (!PZ || PZ.done) return;
+    const cells = findBestPuzzlePlacement(r, c, clickPt);
+    if (!cells) {
+      beep(false);
+      setPuzzleMsg("여기에는 들어가지 않아요", "ng");
+      const card = app.querySelector("[data-pzcard]");
+      if (card) {
+        card.classList.remove("pz-shake");
+        void card.offsetWidth;
+        card.classList.add("pz-shake");
+        card.addEventListener("animationend", () => card.classList.remove("pz-shake"), { once: true });
+      }
+      return;
+    }
+    const card = app.querySelector("[data-pzcard]");
+    if (card) card.classList.remove("pz-shake");
+    const id = PZ.nextId++;
+    const loops = pzOuterLoops(cells);
+    PZ.placed.push({ id, type: PZ.block, cells, loops });
+    cells.forEach(([pr, pc]) => PZ.occ.set(pzKey(pr, pc), id));
+    PZ.hoverCells = null;
+    beep(true);
+    setPuzzleMsg("좋아요! 빈 칸을 마저 채워 보세요.", "ok");
+    renderPuzzleBoard();
+
+    if (PZ.occ.size === PZ.lv.cells.length) {
+      completePuzzle();
+    }
+  }
+
+  function removePuzzleBlock(pid) {
+    if (!PZ) return;
+    const idx = PZ.placed.findIndex(p => p.id === pid);
+    if (idx < 0) return;
+    const item = PZ.placed[idx];
+    item.cells.forEach(([pr, pc]) => PZ.occ.delete(pzKey(pr, pc)));
+    PZ.placed.splice(idx, 1);
+    PZ.done = false;
+    PZ.hoverCells = null;
+    const winEl = app.querySelector("[data-pzwin]");
+    if (winEl) { winEl.hidden = true; winEl.innerHTML = ""; }
+    setPuzzleMsg("블록을 뺐어요. 다른 모양으로 채워 보세요.");
+    renderPuzzleBoard();
+  }
+
+  function completePuzzle() {
+    if (!PZ || PZ.done) return;
+    PZ.done = true;
+    const lv = PZ.lv, used = PZ.placed.length;
+    if (!S.games || typeof S.games !== "object") S.games = {};
+    if (!S.games.puzzle || typeof S.games.puzzle !== "object") S.games.puzzle = {};
+    S.games.puzzle["lv" + lv.id] = 1;
+    save(true);
+    setPuzzleMsg(`🎉 완성! 블록 ${used}개로 빈 모양을 모두 채웠어요.`, "ok");
+    const hint = used <= lv.min
+      ? `가장 적은 블록 ${lv.min}개로 완벽하게 채웠어요! 정말 대단해요!`
+      : `힌트: 블록 ${lv.min}개로도 채울 수 있어요. 다시 도전해 볼까요?`;
+    const nextLv = lv.id < PUZZLE_LEVELS.length ? lv.id + 1 : 0;
+    const winEl = app.querySelector("[data-pzwin]");
+    if (winEl) {
+      winEl.hidden = false;
+      winEl.innerHTML = `
+        <div class="pz-win-head">🎉 완성! <span>쓴 블록 <b>${used}개</b></span></div>
+        <p class="pz-win-hint">${hint}</p>
+        <div class="pz-win-acts">
+          ${nextLv ? `<a class="btn fill" href="#/game/puzzle/${nextLv}">다음 단계 (${nextLv}단계) →</a>` : ""}
+          <button type="button" class="btn line" data-pzagain>다시 도전</button>
+          <a class="btn line" href="#/game/puzzle">단계 고르기</a>
+        </div>`;
+      winEl.querySelector("[data-pzagain]").addEventListener("click", () => {
+        const resetBtn = app.querySelector("[data-pzreset]");
+        if (resetBtn) resetBtn.click();
+      });
+    }
+    confetti();
+  }
+
+  function renderPuzzleDock() {
+    if (!PZ) return;
+    const blocksEl = app.querySelector("[data-pzblocks]");
+    if (!blocksEl) return;
+    blocksEl.innerHTML = PZ_BLOCKS.map(b => {
+      const on = PZ.block === b.id;
+      const shape = pzShapeAt(b.id, PZ.rot);
+      return `
+        <button type="button" class="pz-bbtn${on ? " on" : ""}" data-btype="${b.id}" aria-pressed="${on}">
+          <span class="pz-bico">${pzMiniSVG(shape, b.fill, b.stroke, 22)}</span>
+          <span class="pz-bname">${b.name}</span>
+          <span class="pz-bcnt">칸 ${b.count}개</span>
+        </button>`;
+    }).join("");
+  }
+
+  function renderPuzzleBoard() {
+    if (!PZ) return;
+    const svgEl = app.querySelector("[data-pzsvg]");
+    if (!svgEl) return;
+    const fillChip = app.querySelector("[data-pzfill]");
+    const usedChip = app.querySelector("[data-pzused]");
+    if (fillChip) fillChip.textContent = `채운 칸 ${PZ.occ.size}/${PZ.lv.cells.length}`;
+    if (usedChip) usedChip.textContent = `쓴 블록 ${PZ.placed.length}개`;
+
+    // 1) 빈 모양 배경 + 정삼각형 격자 칸
+    const bgPolys = PZ.outerLoops.map(lp => `<polygon points="${pzPtsStr(lp)}" fill="#E7EDF5" stroke="#8C9BB0" stroke-width="2.6" stroke-linejoin="round"/>`).join("");
+    const gridCells = PZ.lv.cells.map(([r, c]) => {
+      const pts = pzPtsStr(pzTriVerts(r, c));
+      return `<polygon class="pz-cell" data-r="${r}" data-c="${c}" points="${pts}" fill="transparent" stroke="#C5D0E0" stroke-width="1.3" stroke-linejoin="round"/>`;
+    }).join("");
+
+    // 2) 마우스 올림 미리보기
+    let ghost = "";
+    if (PZ.hoverCells && !PZ.done) {
+      const b = PZ_BLOCK_MAP[PZ.block];
+      const loops = pzOuterLoops(PZ.hoverCells);
+      ghost = loops.map(lp => `<polygon points="${pzPtsStr(lp)}" fill="${b.fill}" fill-opacity="0.34" stroke="${b.stroke}" stroke-width="2" stroke-dasharray="5 3" stroke-linejoin="round" pointer-events="none"/>`).join("");
+    }
+
+    // 3) 놓인 패턴 블록
+    const placedSvg = PZ.placed.map(p => {
+      const b = PZ_BLOCK_MAP[p.type];
+      const innerTris = p.cells.length > 1
+        ? p.cells.map(([r, c]) => `<polygon points="${pzPtsStr(pzTriVerts(r, c))}" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="1.1"/>`).join("")
+        : "";
+      const outer = p.loops.map(lp => `<polygon points="${pzPtsStr(lp)}" fill="${b.fill}" stroke="${b.stroke}" stroke-width="2.4" stroke-linejoin="round"/>`).join("");
+      return `<g class="pz-placed" data-pid="${p.id}" role="button" aria-label="${b.name} 블록 빼기">${outer}${innerTris}</g>`;
+    }).join("");
+
+    svgEl.innerHTML = `${bgPolys}${gridCells}${ghost}${placedSvg}`;
   }
 
   /* ---------- 학습지 만들기 ---------- */
