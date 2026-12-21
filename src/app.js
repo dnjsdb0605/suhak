@@ -50,7 +50,7 @@
         const gloc = target.games[gk] && typeof target.games[gk] === "object" ? target.games[gk] : (target.games[gk] = {});
         for (const [id, val] of Object.entries(grem)) {
           if (typeof val !== "number" || !Number.isFinite(val)) continue;
-          if (gk === "match" || gk === "bingo") {
+          if (gk === "match" || gk === "bingo" || gk === "updown") {
             if (val > 0) gloc[id] = gloc[id] > 0 ? Math.min(gloc[id], val) : val;
           } else {
             gloc[id] = Math.max(gloc[id] || 0, val);
@@ -98,7 +98,7 @@
     } catch { return false; }
   }
   function redrawUserPages() {
-    if (P || TA || M || B || TM || LN || BG || PZ) return;
+    if (P || TA || M || B || TM || LN || BG || PZ || MK || UD || SH) return;
     if (currentPage === "home") home();
     else if (currentPage === "grade" && currentGrade) gradePage(currentGrade, true);
     else if (currentPage === "hero") heroPage();
@@ -198,6 +198,15 @@
   };
   const puzzleCleared = n => !!((S.games && S.games.puzzle && S.games.puzzle["lv" + n]) > 0);
   const puzzleDoneCount = () => PUZZLE_LEVELS.filter(l => puzzleCleared(l.id)).length;
+  const makeBest = id => (S.games && S.games.make && S.games.make[id]) || 0;
+  const maxMakeBest = () => Math.max(0, ...Object.values((S.games && S.games.make) || {}).map(v => +v || 0));
+  const updownBest = id => (S.games && S.games.updown && S.games.updown[id]) || 0;
+  const minUpdownBest = () => {
+    const vals = Object.values((S.games && S.games.updown) || {}).map(v => +v || 0).filter(v => v > 0);
+    return vals.length ? Math.min(...vals) : 0;
+  };
+  const shopBest = id => (S.games && S.games.shop && S.games.shop[id]) || 0;
+  const maxShopBest = () => Math.max(0, ...Object.values((S.games && S.games.shop) || {}).map(v => +v || 0));
   window.SUHAK_STORE = { get: () => S, merge, setUser, logout, onSave: f => listeners.push(f) };
 
   function renderStats() {
@@ -294,8 +303,11 @@
   let LN = null; // 지금 하고 있는 수직선 점프
   let BG = null; // 지금 하고 있는 수 빙고
   let PZ = null; // 지금 하고 있는 도형 퍼즐
+  let MK = null; // 지금 하고 있는 수 만들기 퍼즐
+  let UD = null; // 지금 하고 있는 업다운 수 맞히기
+  let SH = null; // 지금 하고 있는 문구점 거스름돈
   let currentPage = "", currentGrade = 0;
-  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null, pzMsgTimer = null;
+  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null, pzMsgTimer = null, mkTimer = null, shTimer = null;
   let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10, bgGrade = 0; // 게임에서 고른 학년·목표 점수
 
   function stopTimers() {
@@ -313,6 +325,8 @@
     clearTimeout(bgMsgTimer); bgMsgTimer = null;
     clearTimeout(bgShoutTimer); bgShoutTimer = null;
     clearTimeout(pzMsgTimer); pzMsgTimer = null;
+    clearTimeout(mkTimer); mkTimer = null;
+    clearTimeout(shTimer); shTimer = null;
     if (TM && TM.teams) {
       TM.teams.forEach(t => {
         clearTimeout(t.lockTimer); t.lockTimer = null;
@@ -344,6 +358,9 @@
     LN = null;
     BG = null;
     PZ = null;
+    MK = null;
+    UD = null;
+    SH = null;
     currentPage = "";
     currentGrade = 0;
     if (h === "#/daily") { setTab("daily"); return dailyPage(); }
@@ -364,6 +381,12 @@
     if ((m = h.match(/^#\/game\/bingo\/([\w-]+)$/)) && SKILLS[m[1]] && isBingoSkill(m[1])) { setTab("games"); return startBingo(m[1]); }
     if (h === "#/game/puzzle") { setTab("games"); return puzzlePickerPage(); }
     if ((m = h.match(/^#\/game\/puzzle\/([1-8])$/))) { setTab("games"); return startPuzzle(+m[1]); }
+    if (h === "#/game/make") { setTab("games"); return makePickerPage(); }
+    if ((m = h.match(/^#\/game\/make\/(g12|g34|g56)$/))) { setTab("games"); return startMake(m[1]); }
+    if (h === "#/game/updown") { setTab("games"); return updownPickerPage(); }
+    if ((m = h.match(/^#\/game\/updown\/(g12|g34|g56)$/))) { setTab("games"); return startUpdown(m[1]); }
+    if (h === "#/game/shop") { setTab("games"); return shopPickerPage(); }
+    if ((m = h.match(/^#\/game\/shop\/(easy|hard)$/))) { setTab("games"); return startShop(m[1]); }
     if (h === "#/sheet") { setTab("sheet"); return sheetPage(); }
     if (h === "#/notes") { setTab("notes"); return notesPage(); }
     if ((m = h.match(/^#\/note\/([\w-]+)$/)) && SKILLS[m[1]] && NOTES[m[1]]) { setTab("notes"); return noteDetailPage(m[1]); }
@@ -569,7 +592,7 @@
   /* ---------- 수학 게임 목록 ---------- */
   function gamesPage() {
     document.title = "수학 게임 · 1you 수학교실";
-    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest(), bgBest = minBingoBest(), pzDone = puzzleDoneCount();
+    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest(), bgBest = minBingoBest(), pzDone = puzzleDoneCount(), mkBest = maxMakeBest(), udBest = minUpdownBest(), shBest = maxShopBest();
     app.innerHTML = `
       <section class="hero">
         <h1>수학 게임</h1>
@@ -630,6 +653,30 @@
             <b>도형 퍼즐</b>
             <small>패턴 블록으로 빈 모양을 빈틈없이 채워요</small>
             <span class="gcard-tag">완성한 단계 ${pzDone}/${PUZZLE_LEVELS.length}</span>
+          </span>
+        </a>
+        <a class="gcard green" href="#/game/make">
+          <span class="gcard-ico" aria-hidden="true">🔢</span>
+          <span class="gcard-body">
+            <b>수 만들기 퍼즐</b>
+            <small>수 카드와 +−×÷로 목표 수를 만들어요</small>
+            <span class="gcard-tag">${mkBest > 0 ? `내 최고 기록 ${mkBest}문제` : "바로 도전하기 →"}</span>
+          </span>
+        </a>
+        <a class="gcard purple" href="#/game/updown">
+          <span class="gcard-ico" aria-hidden="true">🔍</span>
+          <span class="gcard-body">
+            <b>업다운 수 맞히기</b>
+            <small>힌트를 보고 숨은 수를 적은 횟수로 맞혀요</small>
+            <span class="gcard-tag">${udBest > 0 ? `내 최소 기록 ${udBest}번` : "바로 도전하기 →"}</span>
+          </span>
+        </a>
+        <a class="gcard yellow" href="#/game/shop">
+          <span class="gcard-ico" aria-hidden="true">🏪</span>
+          <span class="gcard-body">
+            <b>문구점 거스름돈</b>
+            <small>물건값을 동전·지폐로 내고 거스름돈을 계산해요</small>
+            <span class="gcard-tag">${shBest > 0 ? `내 최고 기록 ${shBest}문제` : "바로 도전하기 →"}</span>
           </span>
         </a>
       </div>
@@ -3082,6 +3129,1164 @@
     }).join("");
 
     svgEl.innerHTML = `${bgPolys}${gridCells}${ghost}${placedSvg}`;
+  }
+
+  /* ---------- 수 만들기 퍼즐 ---------- */
+  const MAKE_PER = 5;
+  const MAKE_LEVELS = [
+    { id: "g12", name: "1·2학년", cards: 3, ops: ["+", "−"], desc: "수 카드 3장 · + −", hint: "더하기와 빼기로 목표 수를 만들어요" },
+    { id: "g34", name: "3·4학년", cards: 3, ops: ["+", "−", "×"], desc: "수 카드 3장 · + − ×", hint: "곱셈을 먼저 계산해요" },
+    { id: "g56", name: "5·6학년", cards: 4, ops: ["+", "−", "×", "÷"], desc: "수 카드 4장 · + − × ÷", hint: "곱셈과 나눗셈을 먼저 계산해요" }
+  ];
+  const MAKE_LEVEL_MAP = Object.fromEntries(MAKE_LEVELS.map(l => [l.id, l]));
+
+  // eval 없이 교과서 연산 순서(×, ÷ 먼저 왼쪽→오른쪽, 다음 +, − 왼쪽→오른쪽)로 계산
+  function evalMakeExpr(nums, ops) {
+    if (!nums.length || ops.length !== nums.length - 1) return { ok: false, reason: "incomplete" };
+    const remVals = [nums[0]];
+    const remOps = [];
+    for (let i = 0; i < ops.length; i++) {
+      const op = ops[i];
+      const b = nums[i + 1];
+      if (op === "×") {
+        remVals[remVals.length - 1] = remVals[remVals.length - 1] * b;
+      } else if (op === "÷") {
+        const a = remVals[remVals.length - 1];
+        if (b === 0 || a % b !== 0) return { ok: false, reason: "div" };
+        remVals[remVals.length - 1] = a / b;
+      } else {
+        remOps.push(op);
+        remVals.push(b);
+      }
+    }
+    let acc = remVals[0];
+    let hadNeg = acc < 0;
+    for (let i = 0; i < remOps.length; i++) {
+      acc = remOps[i] === "+" ? acc + remVals[i + 1] : acc - remVals[i + 1];
+      if (acc < 0) hadNeg = true;
+    }
+    return { ok: true, value: acc, hadNeg };
+  }
+
+  function mkFormatExpr(nums, ops) {
+    let s = String(nums[0]);
+    for (let i = 0; i < ops.length; i++) s += ` ${ops[i]} ${nums[i + 1]}`;
+    return s;
+  }
+
+  function mkWithParticle(n) {
+    const d = Math.abs(n) % 10;
+    const hasBatchim = n === 0 || (d !== 2 && d !== 4 && d !== 5 && d !== 9);
+    const numStr = n < 0 ? `−${Math.abs(n)}` : String(n);
+    return `${numStr}${hasBatchim ? "이" : "가"}`;
+  }
+
+  function genMakeOne(lv, prevTarget) {
+    const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    for (let tries = 0; tries < 500; tries++) {
+      const nums = [];
+      for (let i = 0; i < lv.cards; i++) nums.push(ri(1, 9));
+      const ops = [];
+      for (let i = 0; i < lv.cards - 1; i++) ops.push(lv.ops[ri(0, lv.ops.length - 1)]);
+      const res = evalMakeExpr(nums, ops);
+      if (!res.ok || res.hadNeg || res.value < 1 || res.value > 100 || res.value === prevTarget) continue;
+      const cards = nums.slice();
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = ri(0, i);
+        const t = cards[i]; cards[i] = cards[j]; cards[j] = t;
+      }
+      return { cards, target: res.value, sample: mkFormatExpr(nums, ops) };
+    }
+    // 안전한 예비 문제
+    const nums = lv.cards === 4 ? [2, 3, 4, 1] : [3, 4, 2];
+    const ops = lv.cards === 4 ? ["+", "+", "+"] : ["+", "+"];
+    const target = evalMakeExpr(nums, ops).value;
+    return { cards: nums.slice().reverse(), target, sample: mkFormatExpr(nums, ops) };
+  }
+
+  function genMakeRound(lv) {
+    const list = [];
+    let prev = -1;
+    for (let i = 0; i < MAKE_PER; i++) {
+      const q = genMakeOne(lv, prev);
+      prev = q.target;
+      list.push(q);
+    }
+    return list;
+  }
+
+  function makePickerPage() {
+    document.title = "수 만들기 퍼즐 · 1you 수학교실";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero">
+        <h1>🔢 수 만들기 퍼즐</h1>
+        <p>주어진 수 카드를 모두 한 번씩 써서 목표 수를 만들어 보세요. 한 판에 ${MAKE_PER}문제예요.</p>
+      </section>
+      <div class="mk-lvgrid">
+        ${MAKE_LEVELS.map(lv => {
+          const b = makeBest(lv.id);
+          return `<a class="mk-lvcard" href="#/game/make/${lv.id}">
+            <span class="mk-lvhead">
+              <b>${lv.name}</b>
+              <span class="mk-lvbest ${b > 0 ? "on" : ""}">${b > 0 ? `최고 ${b}/${MAKE_PER}문제` : "도전하기 →"}</span>
+            </span>
+            <span class="mk-lvdesc">${lv.desc}</span>
+            <small class="mk-lvhint">${lv.hint}</small>
+          </a>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function startMake(lvId) {
+    const lv = MAKE_LEVEL_MAP[lvId] || MAKE_LEVELS[0];
+    stopTimers();
+    MK = {
+      lv,
+      qs: genMakeRound(lv),
+      i: 0,
+      score: 0,
+      tokens: [], // { type: "num", idx, val } | { type: "op", val }
+      locked: false,
+      skipped: false,
+      msg: "",
+      msgKind: "",
+      log: []
+    };
+    document.title = `수 만들기 퍼즐 · ${lv.name} · 1you 수학교실`;
+    renderMake();
+    window.scrollTo(0, 0);
+  }
+
+  function mkAdvance() {
+    if (!MK) return;
+    clearTimeout(mkTimer); mkTimer = null;
+    MK.i++;
+    if (MK.i >= MAKE_PER) { finishMake(); return; }
+    MK.tokens = [];
+    MK.locked = false;
+    MK.skipped = false;
+    MK.msg = "";
+    MK.msgKind = "";
+    renderMake();
+  }
+
+  function mkShakeStage() {
+    const stage = app.querySelector("[data-mkstage]");
+    if (!stage) return;
+    stage.classList.remove("mk-shake");
+    void stage.offsetWidth;
+    stage.classList.add("mk-shake");
+    stage.addEventListener("animationend", () => stage.classList.remove("mk-shake"), { once: true });
+  }
+
+  function mkClearFeedback() {
+    if (!MK) return;
+    MK.msg = "";
+    MK.msgKind = "";
+    const stage = app.querySelector("[data-mkstage]");
+    if (stage) stage.classList.remove("mk-shake");
+  }
+
+  function renderMake() {
+    if (!MK) return;
+    const lv = MK.lv;
+    const q = MK.qs[MK.i];
+    const totalSlots = lv.cards * 2 - 1;
+    const usedIdx = new Set(MK.tokens.filter(t => t.type === "num").map(t => t.idx));
+    const complete = MK.tokens.length === totalSlots;
+    const expectNum = MK.tokens.length % 2 === 0;
+    const canReplaceOp = !MK.locked && !complete && MK.tokens.length > 0 && expectNum;
+
+    const slotsHtml = Array.from({ length: totalSlots }, (_, idx) => {
+      const isNum = idx % 2 === 0;
+      const tok = MK.tokens[idx];
+      const isCur = !MK.locked && !complete && idx === MK.tokens.length;
+      if (tok) {
+        return `<span class="mk-slot filled ${isNum ? "num" : "op"}">${tok.val}</span>`;
+      }
+      return `<span class="mk-slot empty ${isNum ? "num" : "op"}${isCur ? " cur" : ""}">${isNum ? "?" : "○"}</span>`;
+    }).join("");
+
+    const defaultMsg = MK.locked ? "" : (complete ? "식이 완성되었어요. 확인을 눌러 보세요!" : (expectNum ? "수 카드를 눌러 식에 넣어 보세요." : "연산 기호를 골라 주세요."));
+    const msgText = MK.msg || defaultMsg;
+    const msgCls = MK.msgKind ? ` ${MK.msgKind}` : "";
+    const stageState = MK.msgKind === "ok" ? " ok" : "";
+
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/make">← 단계 고르기</a></nav>
+      <div class="mk-wrap">
+        <div class="mk-top">
+          <span class="mk-lvtag">🔢 ${lv.name}</span>
+          <div class="mk-chips">
+            <span class="chip">${MK.i + 1} / ${MAKE_PER}</span>
+            <span class="chip ok">맞힘 ${MK.score}</span>
+          </div>
+        </div>
+
+        <section class="mk-stage${stageState}" data-mkstage>
+          <div class="mk-target-row">
+            <span class="mk-target-lbl">목표 수</span>
+            <strong class="mk-target-num">${q.target}</strong>
+          </div>
+          <div class="mk-expr" aria-label="만든 식">${slotsHtml}</div>
+          <p class="mk-msg${msgCls}" aria-live="polite">${msgText}</p>
+        </section>
+
+        <section class="mk-pad">
+          <div class="mk-cards c${lv.cards}">
+            ${q.cards.map((n, idx) => {
+              const used = usedIdx.has(idx);
+              const disabled = MK.locked || used || !expectNum || complete;
+              return `<button type="button" class="mk-card${used ? " used" : ""}" data-mknum="${idx}"${disabled ? " disabled" : ""} aria-label="수 카드 ${n}">${n}</button>`;
+            }).join("")}
+          </div>
+
+          <div class="mk-ops o${lv.ops.length}">
+            ${lv.ops.map(op => {
+              const active = canReplaceOp && MK.tokens[MK.tokens.length - 1].val === op;
+              const disabled = MK.locked || complete || (expectNum && !canReplaceOp);
+              return `<button type="button" class="mk-op${active ? " on" : ""}" data-mkop="${op}"${disabled ? " disabled" : ""} aria-label="${op === "+" ? "더하기" : op === "−" ? "빼기" : op === "×" ? "곱하기" : "나누기"}">${op}</button>`;
+            }).join("")}
+          </div>
+
+          <div class="mk-acts">
+            <button type="button" class="btn line mk-act" data-mkdel${MK.locked || !MK.tokens.length ? " disabled" : ""}>지우기</button>
+            <button type="button" class="btn line mk-act" data-mkclr${MK.locked || !MK.tokens.length ? " disabled" : ""}>다시</button>
+            ${MK.skipped
+              ? `<button type="button" class="btn fill mk-act mk-go" data-mknext>${MK.i + 1 < MAKE_PER ? "다음 문제 →" : "결과 보기 →"}</button>`
+              : `<button type="button" class="btn ${complete ? "fill" : "line"} mk-act mk-go" data-mkok${MK.locked ? " disabled" : ""}>확인</button>`
+            }
+            <button type="button" class="btn line mk-act mk-skip" data-mkskip${MK.locked ? " disabled" : ""}>건너뛰기</button>
+          </div>
+        </section>
+      </div>`;
+
+    app.querySelectorAll("[data-mknum]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!MK || MK.locked) return;
+        const idx = +btn.dataset.mknum;
+        if (MK.tokens.length % 2 !== 0 || MK.tokens.length >= totalSlots) return;
+        if (MK.tokens.some(t => t.type === "num" && t.idx === idx)) return;
+        mkClearFeedback();
+        MK.tokens.push({ type: "num", idx, val: q.cards[idx] });
+        renderMake();
+      });
+    });
+
+    app.querySelectorAll("[data-mkop]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (!MK || MK.locked) return;
+        const op = btn.dataset.mkop;
+        if (MK.tokens.length >= totalSlots) return;
+        mkClearFeedback();
+        if (MK.tokens.length % 2 === 1) {
+          MK.tokens.push({ type: "op", val: op });
+          renderMake();
+        } else if (MK.tokens.length > 0) {
+          MK.tokens[MK.tokens.length - 1] = { type: "op", val: op };
+          renderMake();
+        }
+      });
+    });
+
+    const delBtn = app.querySelector("[data-mkdel]");
+    if (delBtn) delBtn.addEventListener("click", () => {
+      if (!MK || MK.locked || !MK.tokens.length) return;
+      mkClearFeedback();
+      MK.tokens.pop();
+      renderMake();
+    });
+
+    const clrBtn = app.querySelector("[data-mkclr]");
+    if (clrBtn) clrBtn.addEventListener("click", () => {
+      if (!MK || MK.locked || !MK.tokens.length) return;
+      mkClearFeedback();
+      MK.tokens = [];
+      renderMake();
+    });
+
+    const okBtn = app.querySelector("[data-mkok]");
+    if (okBtn) okBtn.addEventListener("click", () => {
+      if (!MK || MK.locked) return;
+      if (MK.tokens.length < totalSlots) {
+        beep(false);
+        MK.msg = "수 카드를 모두 써서 식을 완성해 보세요.";
+        MK.msgKind = "ng";
+        renderMake();
+        mkShakeStage();
+        return;
+      }
+      const nums = MK.tokens.filter(t => t.type === "num").map(t => t.val);
+      const ops = MK.tokens.filter(t => t.type === "op").map(t => t.val);
+      const res = evalMakeExpr(nums, ops);
+      if (!res.ok && res.reason === "div") {
+        beep(false);
+        MK.msg = "나누어떨어지지 않아요";
+        MK.msgKind = "ng";
+        renderMake();
+        mkShakeStage();
+        return;
+      }
+      if (res.ok && res.value === q.target) {
+        MK.locked = true;
+        MK.score++;
+        const exprStr = mkFormatExpr(nums, ops);
+        MK.log.push({ target: q.target, expr: exprStr, sample: q.sample, ok: true });
+        MK.msg = `정답이에요! ${exprStr} = ${q.target}`;
+        MK.msgKind = "ok";
+        beep(true);
+        renderMake();
+        mkTimer = setTimeout(mkAdvance, 1050);
+        return;
+      }
+      beep(false);
+      MK.msg = `${mkWithParticle(res.value)} 나왔어요. 다시 해 봐요`;
+      MK.msgKind = "ng";
+      renderMake();
+      mkShakeStage();
+    });
+
+    const skipBtn = app.querySelector("[data-mkskip]");
+    if (skipBtn) skipBtn.addEventListener("click", () => {
+      if (!MK || MK.locked) return;
+      MK.locked = true;
+      MK.skipped = true;
+      MK.log.push({ target: q.target, expr: "", sample: q.sample, ok: false });
+      MK.msg = `예시 식: ${q.sample} = ${q.target}`;
+      MK.msgKind = "info";
+      renderMake();
+      mkTimer = setTimeout(mkAdvance, 2400);
+    });
+
+    const nextBtn = app.querySelector("[data-mknext]");
+    if (nextBtn) nextBtn.addEventListener("click", () => mkAdvance());
+  }
+
+  function finishMake() {
+    if (!MK) return;
+    stopTimers();
+    const lv = MK.lv;
+    const score = MK.score;
+    const log = MK.log;
+    if (!S.games.make) S.games.make = {};
+    const prev = makeBest(lv.id);
+    const isNewBest = score > prev;
+    if (isNewBest) S.games.make[lv.id] = score;
+    save(true);
+    MK = null;
+
+    const cheer = score === MAKE_PER
+      ? "모든 문제를 다 맞혔어요! 대단해요!"
+      : score >= 3 ? "잘했어요! 식을 멋지게 만들어 냈어요."
+      : "끝까지 도전해서 멋져요! 한 번 더 해 볼까요?";
+
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/make">← 수 만들기 퍼즐</a></nav>
+      <section class="result mk-res">
+        <p class="rname">🔢 수 만들기 퍼즐 · ${lv.name}</p>
+        ${isNewBest ? `<p class="mk-newbest">🎉 새 최고 기록이에요!</p>` : ""}
+        <h1>${MAKE_PER}문제 중 ${score}문제 맞혔어요</h1>
+        <p>${cheer}</p>
+        <ul class="mk-log">
+          ${log.map((item, idx) => `
+            <li class="${item.ok ? "ok" : "skip"}">
+              <span class="mk-log-n">${idx + 1}</span>
+              <span class="mk-log-eq">${item.ok ? `${item.expr} = <b>${item.target}</b>` : `<small>예시</small> ${item.sample} = <b>${item.target}</b>`}</span>
+              <span class="mk-log-st">${item.ok ? "⭕" : "건너뜀"}</span>
+            </li>`).join("")}
+        </ul>
+        <div class="row">
+          <button type="button" class="btn fill" data-mkagain>다시 하기</button>
+          <a class="btn line" href="#/game/make">다른 단계</a>
+          <a class="btn line" href="#/games">수학 게임 목록</a>
+        </div>
+      </section>`;
+    window.scrollTo(0, 0);
+    app.querySelector("[data-mkagain]").addEventListener("click", () => startMake(lv.id));
+    if (isNewBest || score === MAKE_PER) confetti();
+  }
+
+  /* ---------- 업다운 수 맞히기 ---------- */
+  // 모든 값은 정수로 비교(g12: 1~100, g34: 소수×10 → 1~100, g56: 분자(분모 8) → 1~40)
+  const UPDOWN_LEVELS = [
+    { id: "g12", name: "1·2학년", min: 1, max: 100, axisMax: 100, range: "1 ~ 100 자연수", hint: "1부터 100 사이의 자연수를 맞혀요" },
+    { id: "g34", name: "3·4학년", min: 1, max: 100, axisMax: 100, range: "0.1 ~ 10.0 소수 한 자리", hint: "0.1부터 10.0 사이의 소수를 맞혀요" },
+    { id: "g56", name: "5·6학년", min: 1, max: 40, axisMax: 40, range: "분모가 8인 분수 (1/8 ~ 5)", hint: "자연수와 분자를 넣어 대분수로 맞혀요" }
+  ];
+  const UPDOWN_LEVEL_MAP = Object.fromEntries(UPDOWN_LEVELS.map(l => [l.id, l]));
+
+  function udFmtText(lv, v) {
+    if (lv.id === "g12") return String(v);
+    if (lv.id === "g34") return `${Math.floor(v / 10)}.${v % 10}`;
+    const w = Math.floor(v / 8), n = v % 8;
+    if (n === 0) return String(w);
+    return w > 0 ? `${w}과 ${n}/8` : `${n}/8`;
+  }
+
+  function udFmtHTML(lv, v) {
+    if (lv.id !== "g56") return udFmtText(lv, v);
+    const w = Math.floor(v / 8), n = v % 8;
+    if (n === 0) return String(w);
+    const frac = `<span class="ud-f"><b>${n}</b><i></i><span>8</span></span>`;
+    return w > 0 ? `<span class="ud-mf"><strong>${w}</strong>${frac}</span>` : frac;
+  }
+
+  function udParseInput(lv, vals) {
+    if (lv.id === "g12") {
+      const raw = String(vals.main || "").trim();
+      if (!raw) return { ok: false, msg: "수를 입력해 주세요." };
+      if (!/^\d+$/.test(raw)) return { ok: false, msg: "1부터 100 사이의 자연수만 입력해 주세요." };
+      const v = parseInt(raw, 10);
+      if (v < 1 || v > 100) return { ok: false, msg: "1부터 100 사이의 자연수를 입력해 주세요." };
+      return { ok: true, val: v };
+    }
+    if (lv.id === "g34") {
+      const raw = String(vals.main || "").trim();
+      if (!raw) return { ok: false, msg: "수를 입력해 주세요." };
+      if (/^\d+\.\d{2,}$/.test(raw)) return { ok: false, msg: "소수 첫째 자리까지만 입력해 주세요. (예: 3.5)" };
+      if (!/^\d+(\.\d)?$/.test(raw)) return { ok: false, msg: "0.1부터 10.0 사이의 소수 한 자리로 입력해 주세요." };
+      const parts = raw.split(".");
+      const v = parseInt(parts[0], 10) * 10 + (parts[1] ? parseInt(parts[1], 10) : 0);
+      if (v < 1 || v > 100) return { ok: false, msg: "0.1부터 10.0 사이의 수를 입력해 주세요." };
+      return { ok: true, val: v };
+    }
+    // g56: 대분수(자연수 0~5, 분자 0~7, 분모 8 고정, 1/8 ~ 5)
+    const wRaw = String(vals.whole || "").trim();
+    const nRaw = String(vals.num || "").trim();
+    if (!wRaw && !nRaw) return { ok: false, msg: "자연수나 분자를 입력해 주세요." };
+    if ((wRaw && !/^\d+$/.test(wRaw)) || (nRaw && !/^\d+$/.test(nRaw))) {
+      return { ok: false, msg: "숫자만 입력해 주세요." };
+    }
+    const w = wRaw ? parseInt(wRaw, 10) : 0;
+    const n = nRaw ? parseInt(nRaw, 10) : 0;
+    if (w < 0 || w > 5) return { ok: false, msg: "자연수는 0부터 5까지만 넣을 수 있어요." };
+    if (n < 0 || n > 7) return { ok: false, msg: "분자는 0부터 7까지만 넣을 수 있어요." };
+    const v = w * 8 + n;
+    if (v === 0) return { ok: false, msg: "0보다 큰 수를 입력해 주세요. (1/8부터 5까지)" };
+    if (v > 40) return { ok: false, msg: "5 이하의 수만 입력할 수 있어요." };
+    return { ok: true, val: v };
+  }
+
+  // 수직선 SVG — 숨은 수 자리는 절대 그리지 않음
+  function udLineSVG(lv, lowBound, highBound, history) {
+    const x0 = 20, x1 = 340, W = x1 - x0, y = 34;
+    const xOf = v => x0 + (v / lv.axisMax) * W;
+
+    const lo = lowBound !== null ? lowBound : lv.min;
+    const hi = highBound !== null ? highBound : lv.max;
+    const rx = xOf(lo);
+    const rw = Math.max(3, xOf(hi) - rx);
+
+    let ticks = "";
+    if (lv.id === "g12" || lv.id === "g34") {
+      for (let t = 0; t <= 100; t += 10) {
+        const x = xOf(t);
+        const major = t % 20 === 0;
+        ticks += `<line x1="${x.toFixed(1)}" y1="${y - (major ? 7 : 4)}" x2="${x.toFixed(1)}" y2="${y + (major ? 7 : 4)}" stroke="${major ? "#7a869a" : "#cbd5e1"}" stroke-width="${major ? 1.8 : 1.2}"/>`;
+        if (major) {
+          const lbl = lv.id === "g12" ? String(t) : String(t / 10);
+          ticks += `<text x="${x.toFixed(1)}" y="${y + 22}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#64748b">${lbl}</text>`;
+        }
+      }
+    } else {
+      for (let t = 0; t <= 40; t++) {
+        const x = xOf(t);
+        const major = t % 8 === 0;
+        const half = t % 4 === 0 && !major;
+        ticks += `<line x1="${x.toFixed(1)}" y1="${y - (major ? 7 : half ? 5 : 3)}" x2="${x.toFixed(1)}" y2="${y + (major ? 7 : half ? 5 : 3)}" stroke="${major ? "#7a869a" : "#cbd5e1"}" stroke-width="${major ? 1.8 : 1}"/>`;
+        if (major) {
+          ticks += `<text x="${x.toFixed(1)}" y="${y + 22}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#64748b">${t / 8}</text>`;
+        }
+      }
+    }
+
+    const dots = history.map((h, idx) => {
+      const cx = xOf(h.val).toFixed(1);
+      const isLast = idx === history.length - 1;
+      const fill = h.dir === "up" ? "#4285F4" : "#9333EA";
+      const r = isLast ? 5.2 : 3.4;
+      const arrow = isLast ? `<text x="${cx}" y="${y - 12}" text-anchor="middle" font-size="12" font-weight="900" fill="${fill}">${h.dir === "up" ? "▶" : "◀"}</text>` : "";
+      return `${arrow}<circle cx="${cx}" cy="${y}" r="${r}" fill="${fill}" stroke="#fff" stroke-width="1.5"/>`;
+    }).join("");
+
+    const loMark = lowBound !== null ? `<circle cx="${xOf(lowBound).toFixed(1)}" cy="${y}" r="4.8" fill="#fff" stroke="#4285F4" stroke-width="2.2"/>` : "";
+    const hiMark = highBound !== null ? `<circle cx="${xOf(highBound).toFixed(1)}" cy="${y}" r="4.8" fill="#fff" stroke="#9333EA" stroke-width="2.2"/>` : "";
+
+    return `<svg class="ud-svg" viewBox="0 0 360 66" role="img" aria-label="숨은 수가 있을 수 있는 범위를 나타낸 수직선">
+      <line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#d5dde8" stroke-width="4" stroke-linecap="round"/>
+      <rect x="${rx.toFixed(1)}" y="${y - 6}" width="${rw.toFixed(1)}" height="12" rx="6" fill="#4285F4" fill-opacity="0.24" stroke="#4285F4" stroke-width="1.6"/>
+      ${ticks}
+      ${dots}
+      ${loMark}
+      ${hiMark}
+    </svg>`;
+  }
+
+  function udRangeHTML(lv, lowBound, highBound) {
+    if (lowBound !== null && highBound !== null) {
+      return `숨은 수는 <b class="ud-lo">${udFmtHTML(lv, lowBound)}</b>보다 크고 <b class="ud-hi">${udFmtHTML(lv, highBound)}</b>보다 작아요.`;
+    }
+    if (lowBound !== null) {
+      return `숨은 수는 <b class="ud-lo">${udFmtHTML(lv, lowBound)}</b>보다 크고 <b>${udFmtHTML(lv, lv.max)}</b> 이하예요.`;
+    }
+    if (highBound !== null) {
+      return `숨은 수는 <b>${udFmtHTML(lv, lv.min)}</b> 이상이고 <b class="ud-hi">${udFmtHTML(lv, highBound)}</b>보다 작아요.`;
+    }
+    return `범위: <b>${udFmtHTML(lv, lv.min)}</b>부터 <b>${udFmtHTML(lv, lv.max)}</b> 사이예요.`;
+  }
+
+  function updownPickerPage() {
+    document.title = "업다운 수 맞히기 · 1you 수학교실";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero">
+        <h1>🔍 업다운 수 맞히기</h1>
+        <p>힌트를 보고 숨은 수를 최대한 적은 횟수로 맞혀 보세요.</p>
+      </section>
+      <div class="ud-lvgrid">
+        ${UPDOWN_LEVELS.map(lv => {
+          const b = updownBest(lv.id);
+          return `<a class="ud-lvcard" href="#/game/updown/${lv.id}">
+            <span class="ud-lvhead">
+              <b>${lv.name}</b>
+              <span class="ud-lvbest ${b > 0 ? "on" : ""}">${b > 0 ? `최소 ${b}번` : "도전하기 →"}</span>
+            </span>
+            <span class="ud-lvrange">${lv.range}</span>
+            <small class="ud-lvhint">${lv.hint}</small>
+          </a>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function startUpdown(lvId) {
+    const lv = UPDOWN_LEVEL_MAP[lvId] || UPDOWN_LEVELS[0];
+    stopTimers();
+    const secret = lv.min + Math.floor(Math.random() * (lv.max - lv.min + 1));
+    UD = {
+      lv,
+      secret,
+      low: null,
+      high: null,
+      history: [], // { val, dir: "up" | "down" }
+      msg: "숨은 수를 맞혀 보세요! 가운데 수부터 넣으면 빨라요.",
+      msgKind: "",
+      draft: { main: "", whole: "", num: "" }
+    };
+    document.title = `업다운 수 맞히기 · ${lv.name} · 1you 수학교실`;
+    renderUpdown(true);
+    window.scrollTo(0, 0);
+  }
+
+  function udShakeBox() {
+    const box = app.querySelector("[data-udbox]");
+    if (!box) return;
+    box.classList.remove("ud-shake");
+    void box.offsetWidth;
+    box.classList.add("ud-shake");
+    box.addEventListener("animationend", () => box.classList.remove("ud-shake"), { once: true });
+  }
+
+  function renderUpdown(focusInput) {
+    if (!UD) return;
+    const lv = UD.lv;
+    const best = updownBest(lv.id);
+    const tries = UD.history.length;
+
+    const inputHtml = lv.id === "g56"
+      ? `<div class="ud-mix-wrap">
+          <label class="ud-mix-field">
+            <span>자연수</span>
+            <input type="text" inputmode="numeric" maxlength="2" autocomplete="off" class="ud-inp ud-inp-sm" data-udwhole value="${escHTML(UD.draft.whole)}" placeholder="0~5" aria-label="자연수 (0부터 5)">
+          </label>
+          <div class="ud-frac-inp">
+            <label class="ud-mix-field">
+              <span>분자</span>
+              <input type="text" inputmode="numeric" maxlength="2" autocomplete="off" class="ud-inp ud-inp-sm" data-udnum value="${escHTML(UD.draft.num)}" placeholder="0~7" aria-label="분자 (0부터 7)">
+            </label>
+            <span class="ud-fbar" aria-hidden="true"></span>
+            <span class="ud-fden" aria-label="분모 8">8</span>
+          </div>
+        </div>`
+      : `<input type="text" inputmode="${lv.id === "g34" ? "decimal" : "numeric"}" maxlength="6" autocomplete="off" class="ud-inp" data-udmain value="${escHTML(UD.draft.main)}" placeholder="${lv.id === "g34" ? "0.1 ~ 10.0" : "1 ~ 100"}" aria-label="숨은 수 입력">`;
+
+    const histHtml = tries
+      ? `<section class="ud-hist">
+          <h2 class="ud-hist-title">지금까지 도전한 수 (${tries}번)</h2>
+          <ul class="ud-hist-list">
+            ${UD.history.slice().reverse().map((h, revIdx) => {
+              const idx = tries - revIdx;
+              const isUp = h.dir === "up";
+              return `<li class="${h.dir}">
+                <span class="ud-hnum">${idx}</span>
+                <span class="ud-hval">${udFmtHTML(lv, h.val)}</span>
+                <span class="ud-hdir">${isUp ? "더 커요 ⬆" : "더 작아요 ⬇"}</span>
+              </li>`;
+            }).join("")}
+          </ul>
+        </section>`
+      : "";
+
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/updown">← 단계 고르기</a></nav>
+      <div class="ud-wrap">
+        <div class="ud-top">
+          <span class="ud-lvtag">🔍 ${lv.name}</span>
+          <div class="ud-chips">
+            <span class="chip">도전 ${tries}번</span>
+            ${best > 0 ? `<span class="chip ok">최소 ${best}번</span>` : ""}
+          </div>
+        </div>
+
+        <section class="ud-stage">
+          <p class="ud-range">${udRangeHTML(lv, UD.low, UD.high)}</p>
+          ${udLineSVG(lv, UD.low, UD.high, UD.history)}
+          <p class="ud-msg${UD.msgKind ? ` ${UD.msgKind}` : ""}" aria-live="polite">${UD.msg}</p>
+        </section>
+
+        <form class="ud-form" data-udform data-udbox novalidate>
+          ${inputHtml}
+          <div class="ud-btns">
+            <button type="submit" class="btn fill ud-btn">확인</button>
+            <button type="button" class="btn line ud-btn ud-giveup" data-udgiveup>포기하기</button>
+          </div>
+        </form>
+
+        ${histHtml}
+      </div>`;
+
+    const form = app.querySelector("[data-udform]");
+    const mainEl = app.querySelector("[data-udmain]");
+    const wholeEl = app.querySelector("[data-udwhole]");
+    const numEl = app.querySelector("[data-udnum]");
+
+    if (mainEl) mainEl.addEventListener("input", () => { if (UD) UD.draft.main = mainEl.value; });
+    if (wholeEl) wholeEl.addEventListener("input", () => { if (UD) UD.draft.whole = wholeEl.value; });
+    if (numEl) numEl.addEventListener("input", () => { if (UD) UD.draft.num = numEl.value; });
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      if (!UD) return;
+      const parsed = udParseInput(lv, {
+        main: mainEl ? mainEl.value : "",
+        whole: wholeEl ? wholeEl.value : "",
+        num: numEl ? numEl.value : ""
+      });
+      if (!parsed.ok) {
+        beep(false);
+        UD.msg = parsed.msg;
+        UD.msgKind = "ng";
+        renderUpdown(true);
+        udShakeBox();
+        return;
+      }
+      const v = parsed.val;
+      if (UD.history.some(h => h.val === v)) {
+        beep(false);
+        UD.msg = "이미 해 본 수예요";
+        UD.msgKind = "ng";
+        UD.draft = { main: "", whole: "", num: "" };
+        renderUpdown(true);
+        udShakeBox();
+        return;
+      }
+      if (v === UD.secret) {
+        UD.history.push({ val: v, dir: "ok" });
+        beep(true);
+        finishUpdown(false);
+        return;
+      }
+      const dir = v < UD.secret ? "up" : "down";
+      if (dir === "up") {
+        UD.low = UD.low === null ? v : Math.max(UD.low, v);
+        UD.msg = "숨은 수는 이보다 더 커요 ⬆";
+      } else {
+        UD.high = UD.high === null ? v : Math.min(UD.high, v);
+        UD.msg = "숨은 수는 이보다 더 작아요 ⬇";
+      }
+      UD.msgKind = dir;
+      UD.history.push({ val: v, dir });
+      UD.draft = { main: "", whole: "", num: "" };
+      renderUpdown(true);
+    });
+
+    app.querySelector("[data-udgiveup]").addEventListener("click", () => {
+      if (!UD) return;
+      finishUpdown(true);
+    });
+
+    if (focusInput) {
+      const targetEl = mainEl || wholeEl;
+      if (targetEl) targetEl.focus();
+    }
+  }
+
+  function finishUpdown(gaveUp) {
+    if (!UD) return;
+    const lv = UD.lv;
+    const secret = UD.secret;
+    const tries = UD.history.length;
+    const history = UD.history.slice();
+    let isNewBest = false;
+
+    if (!gaveUp) {
+      if (!S.games.updown) S.games.updown = {};
+      const prev = updownBest(lv.id);
+      isNewBest = prev === 0 || tries < prev;
+      if (isNewBest) {
+        S.games.updown[lv.id] = tries;
+        save(true);
+      }
+    }
+    UD = null;
+
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/updown">← 업다운 수 맞히기</a></nav>
+      <section class="result ud-res">
+        <p class="rname">🔍 업다운 수 맞히기 · ${lv.name}</p>
+        ${!gaveUp && isNewBest ? `<p class="ud-newbest">🎉 새 최소 기록이에요!</p>` : ""}
+        ${gaveUp
+          ? `<h1>아쉽지만 다음에는 맞힐 수 있어요!</h1>
+             <div class="ud-reveal"><span>숨은 수</span><strong>${udFmtHTML(lv, secret)}</strong></div>
+             <p class="ud-subnote">포기한 판은 기록에 남지 않아요.</p>`
+          : `<p class="ud-okbadge">맞았어요!</p>
+             <h1>${tries}번 만에 맞혔어요</h1>
+             <div class="ud-reveal ok"><span>숨은 수</span><strong>${udFmtHTML(lv, secret)}</strong></div>`
+        }
+        <p class="ud-tip">💡 팁: 가운데 수를 고르면 범위를 반씩 줄여서 빨리 찾을 수 있어요.</p>
+        ${history.length
+          ? `<div class="ud-path">
+              ${history.map(h => `<span class="ud-pill ${h.dir}">${udFmtHTML(lv, h.val)}${h.dir === "up" ? " ⬆" : h.dir === "down" ? " ⬇" : " ⭕"}</span>`).join("")}
+            </div>`
+          : ""
+        }
+        <div class="row">
+          <button type="button" class="btn fill" data-udagain>다시 하기</button>
+          <a class="btn line" href="#/game/updown">다른 단계</a>
+          <a class="btn line" href="#/games">수학 게임 목록</a>
+        </div>
+      </section>`;
+    window.scrollTo(0, 0);
+    app.querySelector("[data-udagain]").addEventListener("click", () => startUpdown(lv.id));
+    if (!gaveUp && isNewBest) confetti();
+  }
+
+  /* ---------- 문구점 거스름돈 ---------- */
+  const SHOP_PER = 10;
+  const SHOP_LEVELS = [
+    {
+      id: "easy", name: "쉬움",
+      minPrice: 100, maxPrice: 1000,
+      coins: [10, 50, 100, 500], bills: [1000],
+      range: "물건값 100 ~ 1,000원 (10원 단위)",
+      hint: "10·50·100·500원 동전과 1,000원 지폐"
+    },
+    {
+      id: "hard", name: "어려움",
+      minPrice: 1000, maxPrice: 10000,
+      coins: [10, 50, 100, 500], bills: [1000, 5000, 10000],
+      range: "물건값 1,000 ~ 10,000원 (10원 단위)",
+      hint: "동전 4종과 1,000·5,000·10,000원 지폐"
+    }
+  ];
+  const SHOP_LEVEL_MAP = Object.fromEntries(SHOP_LEVELS.map(l => [l.id, l]));
+
+  const SHOP_ITEMS_EASY = [
+    { ico: "✏️", name: "연필", obj: "을" },
+    { ico: "🧽", name: "지우개", obj: "를" },
+    { ico: "📏", name: "자", obj: "를" },
+    { ico: "🧴", name: "풀", obj: "을" },
+    { ico: "📎", name: "클립", obj: "을" },
+    { ico: "🖊️", name: "볼펜", obj: "을" },
+    { ico: "⭐", name: "스티커", obj: "를" },
+    { ico: "📓", name: "미니 공책", obj: "을" },
+    { ico: "🖍️", name: "색연필", obj: "을" },
+    { ico: "🔖", name: "책갈피", obj: "를" }
+  ];
+  const SHOP_ITEMS_HARD = [
+    { ico: "📓", name: "공책", obj: "을" },
+    { ico: "✂️", name: "가위", obj: "를" },
+    { ico: "🖍️", name: "크레파스", obj: "를" },
+    { ico: "🎨", name: "스케치북", obj: "을" },
+    { ico: "🖌️", name: "물감", obj: "을" },
+    { ico: "📐", name: "삼각자 세트", obj: "를" },
+    { ico: "✏️", name: "필통", obj: "을" },
+    { ico: "🗂️", name: "파일철", obj: "을" },
+    { ico: "🖊️", name: "형광펜 세트", obj: "를" },
+    { ico: "📝", name: "메모지 세트", obj: "를" }
+  ];
+
+  const shFmt = n => Math.trunc(n).toLocaleString("ko-KR");
+
+  function shPickPaid(lv, price) {
+    const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    if (lv.id === "easy") {
+      if (price < 500) {
+        return Math.random() < 0.55
+          ? { paid: 500, pieces: [500] }
+          : { paid: 1000, pieces: [1000] };
+      }
+      return { paid: 1000, pieces: [1000] };
+    }
+    // hard: 1,000 ~ 9,990원 → 자연스러운 지폐 조합 (5000, 10000 또는 1000원 지폐 여러 장)
+    const nextK = (Math.floor(price / 1000) + 1) * 1000;
+    const opts = [];
+    if (price < 4000) {
+      opts.push({ paid: nextK, pieces: Array(nextK / 1000).fill(1000) });
+      opts.push({ paid: 5000, pieces: [5000] });
+      opts.push({ paid: 10000, pieces: [10000] });
+    } else if (price < 5000) {
+      opts.push({ paid: 5000, pieces: [5000] });
+      opts.push({ paid: 10000, pieces: [10000] });
+    } else if (price < 9000) {
+      const extra = (nextK - 5000) / 1000;
+      opts.push({ paid: nextK, pieces: [5000, ...Array(extra).fill(1000)] });
+      opts.push({ paid: 10000, pieces: [10000] });
+    } else {
+      opts.push({ paid: 10000, pieces: [10000] });
+    }
+    return opts[ri(0, opts.length - 1)];
+  }
+
+  function genShopRound(lv) {
+    const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    const pool = (lv.id === "easy" ? SHOP_ITEMS_EASY : SHOP_ITEMS_HARD).slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = ri(0, i);
+      const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    const qs = [];
+    for (let i = 0; i < SHOP_PER; i++) {
+      const mode = i % 2 === 0 ? "pay" : "change";
+      const item = pool[i % pool.length];
+      if (mode === "pay") {
+        const price = ri(lv.minPrice / 10, lv.maxPrice / 10) * 10;
+        qs.push({ mode, item, price });
+      } else {
+        const maxC = lv.maxPrice - 10; // 거스름돈이 최소 10원 이상 되도록
+        const price = ri(lv.minPrice / 10, maxC / 10) * 10;
+        const { paid, pieces } = shPickPaid(lv, price);
+        qs.push({ mode, item, price, paid, pieces, change: paid - price });
+      }
+    }
+    return qs;
+  }
+
+  function shMoneyUnitHTML(d, extraCls) {
+    const isBill = d >= 1000;
+    return `<span class="sh-money ${isBill ? "bill" : "coin"} d${d}${extraCls ? ` ${extraCls}` : ""}"><b>${shFmt(d)}</b><small>원</small></span>`;
+  }
+
+  function shopPickerPage() {
+    document.title = "문구점 거스름돈 · 1you 수학교실";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero">
+        <h1>🏪 문구점 거스름돈</h1>
+        <p>물건값을 동전과 지폐로 내고, 거스름돈을 계산해 보세요. 한 판에 ${SHOP_PER}문제예요.</p>
+      </section>
+      <div class="sh-lvgrid">
+        ${SHOP_LEVELS.map(lv => {
+          const b = shopBest(lv.id);
+          return `<a class="sh-lvcard" href="#/game/shop/${lv.id}">
+            <span class="sh-lvhead">
+              <b>${lv.name}</b>
+              <span class="sh-lvbest ${b > 0 ? "on" : ""}">${b > 0 ? `최고 ${b}/${SHOP_PER}문제` : "도전하기 →"}</span>
+            </span>
+            <span class="sh-lvrange">${lv.range}</span>
+            <small class="sh-lvhint">${lv.hint}</small>
+          </a>`;
+        }).join("")}
+      </div>`;
+  }
+
+  function startShop(lvId) {
+    const lv = SHOP_LEVEL_MAP[lvId] || SHOP_LEVELS[0];
+    stopTimers();
+    SH = {
+      lv,
+      qs: genShopRound(lv),
+      i: 0,
+      score: 0,
+      paidStack: [],
+      triedWrong: false,
+      locked: false,
+      showNext: false,
+      msg: "",
+      msgKind: "",
+      draft: "",
+      log: []
+    };
+    document.title = `문구점 거스름돈 · ${lv.name} · 1you 수학교실`;
+    renderShop(true);
+    window.scrollTo(0, 0);
+  }
+
+  function shAdvance() {
+    if (!SH) return;
+    clearTimeout(shTimer); shTimer = null;
+    SH.i++;
+    if (SH.i >= SHOP_PER) { finishShop(); return; }
+    SH.paidStack = [];
+    SH.triedWrong = false;
+    SH.locked = false;
+    SH.showNext = false;
+    SH.msg = "";
+    SH.msgKind = "";
+    SH.draft = "";
+    renderShop(true);
+  }
+
+  function shShakeStage() {
+    const el = app.querySelector("[data-shstage]");
+    if (!el) return;
+    el.classList.remove("sh-shake");
+    void el.offsetWidth;
+    el.classList.add("sh-shake");
+    el.addEventListener("animationend", () => el.classList.remove("sh-shake"), { once: true });
+  }
+
+  function renderShop(focusInput) {
+    if (!SH) return;
+    const lv = SH.lv;
+    const q = SH.qs[SH.i];
+    const isPay = q.mode === "pay";
+    const stageCls = SH.msgKind === "ok" ? " ok" : "";
+
+    let bodyHtml = "";
+    if (isPay) {
+      const total = SH.paidStack.reduce((a, b) => a + b, 0);
+      const counts = new Map();
+      for (const d of SH.paidStack) counts.set(d, (counts.get(d) || 0) + 1);
+      const allDenoms = [...lv.bills.slice().reverse(), ...lv.coins.slice().reverse()];
+      const summaryItems = allDenoms.filter(d => counts.has(d)).map(d =>
+        `<span class="sh-tray-chip">${shMoneyUnitHTML(d, "mini")}<b>× ${counts.get(d)}</b></span>`
+      ).join("");
+      const defaultMsg = "동전과 지폐를 눌러 물건값만큼 내 보세요.";
+      bodyHtml = `
+        <section class="sh-stage${stageCls}" data-shstage>
+          <span class="sh-mode-badge pay">값 내기</span>
+          <div class="sh-item-row">
+            <span class="sh-item-ico" aria-hidden="true">${q.item.ico}</span>
+            <div class="sh-item-info">
+              <strong class="sh-item-name">${q.item.name}</strong>
+              <span class="sh-item-price">${shFmt(q.price)}원</span>
+            </div>
+          </div>
+          <div class="sh-tray">
+            <div class="sh-tray-head">
+              <span>내가 낸 돈</span>
+              <strong class="sh-tray-sum">${shFmt(total)}원</strong>
+            </div>
+            <div class="sh-tray-list">${summaryItems || `<span class="sh-tray-empty">아직 낸 돈이 없어요</span>`}</div>
+          </div>
+          <p class="sh-msg${SH.msgKind ? ` ${SH.msgKind}` : ""}" aria-live="polite">${SH.msg || defaultMsg}</p>
+        </section>
+
+        <section class="sh-pad">
+          <div class="sh-coins">
+            ${lv.coins.map(d => `<button type="button" class="sh-mbtn coin d${d}" data-shadd="${d}"${SH.locked ? " disabled" : ""} aria-label="${shFmt(d)}원 동전 추가"><b>${shFmt(d)}</b><small>원</small></button>`).join("")}
+          </div>
+          <div class="sh-bills b${lv.bills.length}">
+            ${lv.bills.map(d => `<button type="button" class="sh-mbtn bill d${d}" data-shadd="${d}"${SH.locked ? " disabled" : ""} aria-label="${shFmt(d)}원 지폐 추가"><b>${shFmt(d)}</b><small>원</small></button>`).join("")}
+          </div>
+          <div class="sh-acts">
+            <button type="button" class="btn line sh-act" data-shpop${SH.locked || !SH.paidStack.length ? " disabled" : ""}>하나 빼기</button>
+            <button type="button" class="btn line sh-act" data-shclr${SH.locked || !SH.paidStack.length ? " disabled" : ""}>다시</button>
+            <button type="button" class="btn fill sh-act sh-paybtn" data-shpay${SH.locked ? " disabled" : ""}>내기</button>
+          </div>
+        </section>`;
+    } else {
+      const defaultMsg = "거스름돈을 계산해서 숫자로 입력해 주세요.";
+      bodyHtml = `
+        <section class="sh-stage${stageCls}" data-shstage>
+          <span class="sh-mode-badge change">거스름돈</span>
+          <div class="sh-item-row">
+            <span class="sh-item-ico" aria-hidden="true">${q.item.ico}</span>
+            <div class="sh-item-info">
+              <strong class="sh-item-name">${q.item.name}</strong>
+              <span class="sh-item-price">${shFmt(q.price)}원</span>
+            </div>
+          </div>
+          <p class="sh-qtext"><b>${shFmt(q.price)}원</b>짜리 ${q.item.name}${q.item.obj} 사고 <b>${shFmt(q.paid)}원</b>을 냈어요.<br>거스름돈은 얼마일까요?</p>
+          <div class="sh-paid-vis" aria-label="낸 돈 ${shFmt(q.paid)}원">
+            <span class="sh-paid-lbl">낸 돈</span>
+            <div class="sh-paid-pcs">${q.pieces.map(d => shMoneyUnitHTML(d, "")).join("")}</div>
+          </div>
+          <p class="sh-msg${SH.msgKind ? ` ${SH.msgKind}` : ""}" aria-live="polite">${SH.msg || defaultMsg}</p>
+        </section>
+
+        <form class="sh-form" data-shform novalidate>
+          <div class="sh-inp-row">
+            <input type="text" inputmode="numeric" maxlength="7" autocomplete="off" class="sh-inp" data-shinp value="${escHTML(SH.draft)}" placeholder="거스름돈" aria-label="거스름돈 입력"${SH.locked ? " disabled" : ""}>
+            <span class="sh-won">원</span>
+          </div>
+          ${SH.showNext
+            ? `<button type="button" class="btn fill sh-submit" data-shnext>${SH.i + 1 < SHOP_PER ? "다음 문제 →" : "결과 보기 →"}</button>`
+            : `<button type="submit" class="btn fill sh-submit"${SH.locked ? " disabled" : ""}>확인</button>`
+          }
+        </form>`;
+    }
+
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/shop">← 단계 고르기</a></nav>
+      <div class="sh-wrap">
+        <div class="sh-top">
+          <span class="sh-lvtag">🏪 ${lv.name}</span>
+          <div class="sh-chips">
+            <span class="chip">${SH.i + 1} / ${SHOP_PER}</span>
+            <span class="chip ok">맞힘 ${SH.score}</span>
+          </div>
+        </div>
+        ${bodyHtml}
+      </div>`;
+
+    if (isPay) {
+      app.querySelectorAll("[data-shadd]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (!SH || SH.locked) return;
+          SH.paidStack.push(+btn.dataset.shadd);
+          SH.msg = "";
+          SH.msgKind = "";
+          renderShop(false);
+        });
+      });
+      const popBtn = app.querySelector("[data-shpop]");
+      if (popBtn) popBtn.addEventListener("click", () => {
+        if (!SH || SH.locked || !SH.paidStack.length) return;
+        SH.paidStack.pop();
+        SH.msg = "";
+        SH.msgKind = "";
+        renderShop(false);
+      });
+      const clrBtn = app.querySelector("[data-shclr]");
+      if (clrBtn) clrBtn.addEventListener("click", () => {
+        if (!SH || SH.locked || !SH.paidStack.length) return;
+        SH.paidStack = [];
+        SH.msg = "";
+        SH.msgKind = "";
+        renderShop(false);
+      });
+      const payBtn = app.querySelector("[data-shpay]");
+      if (payBtn) payBtn.addEventListener("click", () => {
+        if (!SH || SH.locked) return;
+        const total = SH.paidStack.reduce((a, b) => a + b, 0);
+        if (total < q.price) {
+          SH.triedWrong = true;
+          beep(false);
+          SH.msg = `${shFmt(q.price - total)}원이 모자라요`;
+          SH.msgKind = "ng";
+          renderShop(false);
+          shShakeStage();
+          return;
+        }
+        if (total > q.price) {
+          SH.triedWrong = true;
+          beep(false);
+          SH.msg = `${shFmt(total - q.price)}원을 더 냈어요`;
+          SH.msgKind = "ng";
+          renderShop(false);
+          shShakeStage();
+          return;
+        }
+        SH.locked = true;
+        const firstTry = !SH.triedWrong;
+        if (firstTry) SH.score++;
+        SH.log.push({ mode: "pay", item: q.item, price: q.price, ok: firstTry });
+        SH.msg = firstTry ? `정답이에요! ${shFmt(q.price)}원을 딱 맞게 냈어요 👏` : `${shFmt(q.price)}원을 맞췄어요! 다음 문제로 갈게요.`;
+        SH.msgKind = "ok";
+        beep(true);
+        renderShop(false);
+        shTimer = setTimeout(shAdvance, 1150);
+      });
+    } else {
+      const form = app.querySelector("[data-shform]");
+      const inp = app.querySelector("[data-shinp]");
+      if (inp) inp.addEventListener("input", () => { if (SH) SH.draft = inp.value; });
+      if (form) form.addEventListener("submit", e => {
+        e.preventDefault();
+        if (!SH || SH.locked) return;
+        const clean = String(inp ? inp.value : "").replace(/[,\s]/g, "");
+        if (!clean || !/^\d+$/.test(clean)) {
+          beep(false);
+          SH.msg = "거스름돈을 숫자로 입력해 주세요.";
+          SH.msgKind = "ng";
+          renderShop(true);
+          shShakeStage();
+          return;
+        }
+        const ans = parseInt(clean, 10);
+        SH.locked = true;
+        if (ans === q.change) {
+          SH.score++;
+          SH.log.push({ mode: "change", item: q.item, price: q.price, paid: q.paid, change: q.change, ok: true });
+          SH.msg = `정답이에요! ${shFmt(q.paid)}원 − ${shFmt(q.price)}원 = ${shFmt(q.change)}원`;
+          SH.msgKind = "ok";
+          beep(true);
+          renderShop(false);
+          shTimer = setTimeout(shAdvance, 1150);
+        } else {
+          SH.log.push({ mode: "change", item: q.item, price: q.price, paid: q.paid, change: q.change, ok: false });
+          SH.msg = `아쉬워요. ${shFmt(q.paid)}원 − ${shFmt(q.price)}원 = ${shFmt(q.change)}원이에요.`;
+          SH.msgKind = "ng";
+          SH.showNext = true;
+          beep(false);
+          renderShop(false);
+          shShakeStage();
+          shTimer = setTimeout(shAdvance, 2600);
+        }
+      });
+      const nextBtn = app.querySelector("[data-shnext]");
+      if (nextBtn) nextBtn.addEventListener("click", () => shAdvance());
+      if (focusInput && inp && !SH.locked) inp.focus();
+    }
+  }
+
+  function finishShop() {
+    if (!SH) return;
+    stopTimers();
+    const lv = SH.lv;
+    const score = SH.score;
+    const log = SH.log;
+    if (!S.games.shop || typeof S.games.shop !== "object") S.games.shop = {};
+    const prev = shopBest(lv.id);
+    const isNewBest = score > prev;
+    if (isNewBest) S.games.shop[lv.id] = score;
+    save(true);
+    SH = null;
+
+    const cheer = score === SHOP_PER
+      ? "문구점 계산 박사예요! 모든 문제를 다 맞혔어요!"
+      : score >= 7 ? "잘했어요! 물건값과 거스름돈 계산을 척척 해냈어요."
+      : "끝까지 계산해서 멋져요! 한 번 더 도전해 볼까요?";
+
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/shop">← 문구점 거스름돈</a></nav>
+      <section class="result sh-res">
+        <p class="rname">🏪 문구점 거스름돈 · ${lv.name}</p>
+        ${isNewBest ? `<p class="sh-newbest">🎉 새 최고 기록이에요!</p>` : ""}
+        <h1>${SHOP_PER}문제 중 ${score}문제 맞혔어요</h1>
+        <p>${cheer}</p>
+        <ul class="sh-log">
+          ${log.map((it, idx) => `
+            <li class="${it.ok ? "ok" : "ng"}">
+              <span class="sh-log-n">${idx + 1}</span>
+              <span class="sh-log-txt">${it.mode === "pay"
+                ? `${it.item.ico} ${it.item.name} <b>${shFmt(it.price)}원</b> 내기`
+                : `${it.item.ico} ${shFmt(it.paid)} − ${shFmt(it.price)} = <b>${shFmt(it.change)}원</b>`
+              }</span>
+              <span class="sh-log-st">${it.ok ? "⭕" : "다시"}</span>
+            </li>`).join("")}
+        </ul>
+        <div class="row">
+          <button type="button" class="btn fill" data-shagain>다시 하기</button>
+          <a class="btn line" href="#/game/shop">다른 단계</a>
+          <a class="btn line" href="#/games">수학 게임 목록</a>
+        </div>
+      </section>`;
+    window.scrollTo(0, 0);
+    app.querySelector("[data-shagain]").addEventListener("click", () => startShop(lv.id));
+    if (isNewBest || score === SHOP_PER) confetti();
   }
 
   /* ---------- 학습지 만들기 ---------- */
