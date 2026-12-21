@@ -3965,6 +3965,364 @@
         d,
         `지름 = 원주 ÷ 3.14 = ${dec(circ)} ÷ 3.14 = ${d} cm예요.`
       );
+    },
+    "g6-solid"() {
+      const wrap = (vw, vh, aria, inner) =>
+        `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${aria}">${inner}</svg>`;
+      const cylSVG = () => wrap(200, 152, "입체도형 겨냥도 그림",
+        `<path d="M 52 34 L 52 118 A 48 16 0 0 0 148 118 L 148 34 Z" fill="#EEF4FF"/>` +
+        `<ellipse cx="100" cy="34" rx="48" ry="16" fill="#F7FAFF" stroke="#1B2433" stroke-width="2.1"/>` +
+        `<path d="M 52 118 A 48 16 0 0 1 148 118" fill="none" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>` +
+        `<path d="M 52 34 L 52 118 A 48 16 0 0 0 148 118 L 148 34" fill="none" stroke="#1B2433" stroke-width="2.1"/>`
+      );
+      const coneSVG = (part) => {
+        let mark = "";
+        if (part === "height") {
+          mark =
+            `<line x1="100" y1="18" x2="100" y2="122" stroke="#1D4ED8" stroke-width="3" stroke-dasharray="5 3"/>` +
+            `<line x1="100" y1="122" x2="152" y2="122" stroke="#4A566B" stroke-width="1.4" stroke-dasharray="3 3"/>` +
+            `<path d="M 109 122 L 109 113 L 100 113" fill="none" stroke="#1D4ED8" stroke-width="1.6"/>` +
+            `<circle cx="100" cy="18" r="3.2" fill="#1D4ED8"/><circle cx="100" cy="122" r="3.2" fill="#1D4ED8"/>` +
+            `<text x="86" y="76" font-size="14" font-weight="900" fill="#1D4ED8" text-anchor="middle">㉠</text>`;
+        } else if (part === "slant") {
+          mark =
+            `<line x1="100" y1="18" x2="152" y2="122" stroke="#1D4ED8" stroke-width="3.4"/>` +
+            `<circle cx="100" cy="18" r="3.2" fill="#1D4ED8"/><circle cx="152" cy="122" r="3.2" fill="#1D4ED8"/>` +
+            `<text x="142" y="66" font-size="14" font-weight="900" fill="#1D4ED8" text-anchor="middle">㉠</text>`;
+        } else if (part === "radius") {
+          mark =
+            `<line x1="100" y1="122" x2="152" y2="122" stroke="#1D4ED8" stroke-width="3.2"/>` +
+            `<circle cx="100" cy="122" r="3.2" fill="#1D4ED8"/><circle cx="152" cy="122" r="3.2" fill="#1D4ED8"/>` +
+            `<text x="126" y="112" font-size="14" font-weight="900" fill="#1D4ED8" text-anchor="middle">㉠</text>`;
+        }
+        return wrap(200, 152, part ? "원뿔의 구성 요소 그림" : "입체도형 겨냥도 그림",
+          `<path d="M 100 18 L 48 122 A 52 17 0 0 0 152 122 Z" fill="#EEF4FF"/>` +
+          `<path d="M 48 122 A 52 17 0 0 1 152 122" fill="none" stroke="#4A566B" stroke-width="1.6" stroke-dasharray="4 3"/>` +
+          `<path d="M 48 122 A 52 17 0 0 0 152 122" fill="none" stroke="#1B2433" stroke-width="2.1"/>` +
+          `<line x1="100" y1="18" x2="48" y2="122" stroke="#1B2433" stroke-width="2.1"/>` +
+          `<line x1="100" y1="18" x2="152" y2="122" stroke="#1B2433" stroke-width="2.1"/>` +
+          mark
+        );
+      };
+      const sphereSVG = (len, mode) => {
+        let extra = "";
+        if (mode === "r") {
+          extra =
+            `<line x1="100" y1="76" x2="154" y2="76" stroke="#1B2433" stroke-width="2.2"/>` +
+            `<circle cx="100" cy="76" r="3.2" fill="#1B2433"/>` +
+            `<text x="127" y="65" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${len} cm</text>`;
+        } else if (mode === "d") {
+          extra =
+            `<line x1="46" y1="76" x2="154" y2="76" stroke="#1B2433" stroke-width="2.2"/>` +
+            `<circle cx="100" cy="76" r="3.2" fill="#1B2433"/>` +
+            `<text x="100" y="65" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle">${len} cm</text>`;
+        }
+        return wrap(200, 152, mode ? "구의 반지름과 지름 그림" : "입체도형 겨냥도 그림",
+          `<circle cx="100" cy="76" r="54" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2"/>` +
+          `<path d="M 46 76 A 54 17 0 0 1 154 76" fill="none" stroke="#4A566B" stroke-width="1.5" stroke-dasharray="4 3"/>` +
+          `<path d="M 46 76 A 54 17 0 0 0 154 76" fill="none" stroke="#4A566B" stroke-width="1.6"/>` +
+          extra
+        );
+      };
+      const cylNetSVG = (circLbl, circMode, hLbl, askWidth) => {
+        const cr = 21, cx1 = 104, cy1 = 31, cx2 = 160, cy2 = 143;
+        const rx = 56, ry = 52, rw = 152, rh = 70;
+        const cLine = circMode === "r"
+          ? `<line x1="${cx1}" y1="${cy1}" x2="${cx1 + cr}" y2="${cy1}" stroke="#1B2433" stroke-width="1.9"/>`
+          : `<line x1="${cx1 - cr}" y1="${cy1}" x2="${cx1 + cr}" y2="${cy1}" stroke="#1B2433" stroke-width="1.9"/>`;
+        const wDim = askWidth
+          ? `<line x1="${rx + 4}" y1="${ry + rh / 2}" x2="${rx + rw - 4}" y2="${ry + rh / 2}" stroke="#4A566B" stroke-width="1.4" stroke-dasharray="4 3"/>` +
+            `<line x1="${rx + 4}" y1="${ry + rh / 2 - 5}" x2="${rx + 4}" y2="${ry + rh / 2 + 5}" stroke="#4A566B" stroke-width="1.5"/>` +
+            `<line x1="${rx + rw - 4}" y1="${ry + rh / 2 - 5}" x2="${rx + rw - 4}" y2="${ry + rh / 2 + 5}" stroke="#4A566B" stroke-width="1.5"/>` +
+            `<rect x="${rx + rw / 2 - 26}" y="${ry + rh / 2 - 11}" width="52" height="22" rx="4" fill="#EEF4FF"/>` +
+            `<text x="${rx + rw / 2}" y="${ry + rh / 2}" font-size="13.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">□ cm</text>`
+          : "";
+        return wrap(264, 174, "원기둥의 전개도 그림",
+          `<circle cx="${cx1}" cy="${cy1}" r="${cr}" fill="#F7FAFF" stroke="#1B2433" stroke-width="2"/>` +
+          `<circle cx="${cx2}" cy="${cy2}" r="${cr}" fill="#F7FAFF" stroke="#1B2433" stroke-width="2"/>` +
+          `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.1"/>` +
+          cLine +
+          `<circle cx="${cx1}" cy="${cy1}" r="2.6" fill="#1B2433"/>` +
+          `<text x="${cx1 + cr + 8}" y="${cy1}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="start" dominant-baseline="central">${circLbl}</text>` +
+          `<text x="${rx - 8}" y="${ry + rh / 2}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="end" dominant-baseline="central">${hLbl}</text>` +
+          wDim
+        );
+      };
+
+      const m = R(0, 9);
+      if (m <= 2) {
+        // 1) 원기둥·원뿔·구 겨냥도 보고 이름 고르기
+        const it = pick([
+          { name: "원기둥", svg: cylSVG(), why: "위와 아래에 있는 두 밑면이 서로 평행하고 합동인 원이고 옆면이 굽은 면이므로 원기둥이에요." },
+          { name: "원뿔", svg: coneSVG(""), why: "밑면이 원이고 옆면이 굽은 면으로 뾰족한 꼭짓점이 하나 있는 입체도형이므로 원뿔이에요." },
+          { name: "구", svg: sphereSVG(0, ""), why: "어느 방향에서 보아도 원 모양으로 둥근 입체도형이므로 구예요." }
+        ]);
+        const extra = pick(["각기둥", "각뿔"]);
+        return {
+          q: `${it.svg}그림과 같은 입체도형의 이름은 무엇일까요?`,
+          type: "choice",
+          ans: it.name,
+          choices: shuffle(["원기둥", "원뿔", "구", extra]),
+          why: it.why
+        };
+      }
+      if (m <= 6) {
+        // 2) 원기둥 전개도에서 옆면의 가로 길이(= 밑면의 원주) 또는 세로 길이(= 높이) 구하기
+        if (Math.random() < 0.78) {
+          const h = R(4, 15);
+          if (Math.random() < 0.55) {
+            const r = R(2, 9);
+            const d = r * 2;
+            const ans = Math.round(d * 314) / 100;
+            const svg = cylNetSVG(`${r} cm`, "r", `${h} cm`, true);
+            return {
+              q: `${svg}밑면의 반지름이 ${r} cm, 높이가 ${h} cm인 원기둥의 전개도예요. 옆면의 가로 길이(□)는 몇 cm일까요? (원주율은 3.14로 계산해요.)`,
+              type: "dec",
+              ans,
+              why: `옆면의 가로는 밑면의 원주와 같아요. ${r} × 2 × 3.14 = ${d} × 3.14 = ${dec(ans)} cm예요.`
+            };
+          }
+          const d = R(3, 14);
+          const ans = Math.round(d * 314) / 100;
+          const svg = cylNetSVG(`${d} cm`, "d", `${h} cm`, true);
+          return {
+            q: `${svg}밑면의 지름이 ${d} cm, 높이가 ${h} cm인 원기둥의 전개도예요. 옆면의 가로 길이(□)는 몇 cm일까요? (원주율은 3.14로 계산해요.)`,
+            type: "dec",
+            ans,
+            why: `옆면의 가로는 밑면의 원주와 같아요. 지름 × 3.14 = ${d} × 3.14 = ${dec(ans)} cm예요.`
+          };
+        }
+        const r = R(2, 8), h = R(5, 16);
+        const svg = cylNetSVG(`${r} cm`, "r", "□ cm", false);
+        return num(
+          `${svg}밑면의 반지름이 ${r} cm, 높이가 ${h} cm인 원기둥의 전개도예요. 옆면의 세로 길이(□)는 몇 cm일까요?`,
+          h,
+          `원기둥 전개도에서 옆면의 세로는 원기둥의 높이와 같으므로 ${h} cm예요.`
+        );
+      }
+      if (m <= 8) {
+        // 3-a) 원뿔의 높이·모선·밑면의 반지름 고르기
+        const it = pick([
+          { part: "height", ans: "높이", why: "원뿔의 꼭짓점에서 밑면에 수직인 선분의 길이를 '높이'라고 해요." },
+          { part: "slant", ans: "모선", why: "원뿔의 꼭짓점과 밑면인 원의 둘레의 한 점을 이은 선분을 '모선'이라고 해요." },
+          { part: "radius", ans: "밑면의 반지름", why: "밑면인 원의 중심과 원 위의 한 점을 이은 선분은 '밑면의 반지름'이에요." }
+        ]);
+        return {
+          q: `${coneSVG(it.part)}원뿔에서 굵게 표시한 선분 ㉠은 무엇을 나타내나요?`,
+          type: "choice",
+          ans: it.ans,
+          choices: shuffle(["높이", "모선", "밑면의 반지름", "밑면의 지름"]),
+          why: it.why
+        };
+      }
+      // 3-b) 구의 반지름 ↔ 지름 구하기
+      const r = R(2, 18);
+      if (Math.random() < 0.55) {
+        return num(
+          `${sphereSVG(r, "r")}반지름이 ${r} cm인 구의 지름은 몇 cm일까요?`,
+          r * 2,
+          `구의 지름은 반지름의 2배예요. ${r} × 2 = ${r * 2} cm예요.`
+        );
+      }
+      return num(
+        `${sphereSVG(r * 2, "d")}지름이 ${r * 2} cm인 구의 반지름은 몇 cm일까요?`,
+        r,
+        `구의 반지름은 지름의 반이에요. ${r * 2} ÷ 2 = ${r} cm예요.`
+      );
+    },
+    "g6-graph"() {
+      const THEMES = [
+        { title: "좋아하는 운동", items: ["축구", "피구", "수영", "농구", "기타"] },
+        { title: "좋아하는 과목", items: ["수학", "체육", "미술", "음악", "기타"] },
+        { title: "좋아하는 과일", items: ["딸기", "사과", "포도", "귤", "기타"] },
+        { title: "방과 후 활동", items: ["독서", "운동", "그림", "악기", "기타"] },
+        { title: "읽고 싶은 책", items: ["동화", "만화", "과학", "역사", "기타"] }
+      ];
+      const COLS = ["#DCEBFF", "#D7F3DF", "#FFF0C2", "#FDE0DC", "#E9E1FC"];
+      const theme = pick(THEMES);
+      const isPie = Math.random() < 0.5;
+      const gName = isPie ? "원그래프" : "띠그래프";
+
+      // 띠그래프 SVG (좁은 칸은 아래로 선을 빼서 겹치지 않게 표시)
+      const stripSVG = (title, data, hideIdx) => {
+        const vw = 320, x0 = 20, sw = 280, sy = 44, sh = 44;
+        const ticks = [0, 20, 40, 60, 80, 100].map(v => {
+          const x = +(x0 + (sw * v) / 100).toFixed(1);
+          return `<line x1="${x}" y1="${sy - 5}" x2="${x}" y2="${sy}" stroke="#64748B" stroke-width="1.2"/>` +
+            `<text x="${x}" y="${sy - 9}" font-size="10.5" font-weight="700" fill="#64748B" text-anchor="middle">${v}</text>`;
+        }).join("");
+        let acc = 0, segs = "", inLabels = "";
+        const outs = [];
+        data.forEach((it, i) => {
+          const x = +(x0 + (sw * acc) / 100).toFixed(1);
+          const w = +(sw * it.pct / 100).toFixed(1);
+          const mx = +(x + w / 2).toFixed(1);
+          acc += it.pct;
+          const pTxt = i === hideIdx ? "□%" : `${it.pct}%`;
+          segs += `<rect x="${x}" y="${sy}" width="${w}" height="${sh}" fill="${COLS[i % COLS.length]}" stroke="#1B2433" stroke-width="1.6"/>`;
+          const needW = Math.max(it.name.length * 11, pTxt.length * 7.4) + 8;
+          if (w >= needW) {
+            inLabels +=
+              `<text x="${mx}" y="${sy + 16}" font-size="11.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${it.name}</text>` +
+              `<text x="${mx}" y="${sy + 31}" font-size="11.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${pTxt}</text>`;
+          } else {
+            outs.push({ mx, txt: `${it.name} ${pTxt}` });
+          }
+        });
+        let outSvg = "", vh = 102;
+        if (outs.length) {
+          // 바깥 라벨이 서로 겹치지 않도록 행별 끝 좌표를 추적해 배치
+          const rowEnds = [-999, -999, -999];
+          let maxRow = 0;
+          outs.forEach(o => {
+            const estW = o.txt.length * 10.5 + 10;
+            const lx = Math.max(estW / 2 + 4, Math.min(vw - estW / 2 - 4, o.mx));
+            const x1 = lx - estW / 2, x2 = lx + estW / 2;
+            let row = 0;
+            while (row < rowEnds.length - 1 && x1 < rowEnds[row] + 6) row++;
+            rowEnds[row] = Math.max(rowEnds[row], x2);
+            if (row > maxRow) maxRow = row;
+            const ly = sy + sh + 20 + row * 19;
+            outSvg +=
+              `<circle cx="${o.mx}" cy="${sy + sh - 2}" r="2.2" fill="#1B2433"/>` +
+              `<polyline points="${o.mx},${sy + sh} ${o.mx},${ly - 7} ${lx},${ly - 7}" fill="none" stroke="#4A566B" stroke-width="1.3"/>` +
+              `<text x="${lx}" y="${ly + 3}" font-size="11.5" font-weight="800" fill="#1B2433" text-anchor="middle">${o.txt}</text>`;
+          });
+          vh = sy + sh + 28 + maxRow * 19;
+        }
+        return `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${title} 띠그래프 그림">` +
+          `<text x="${vw / 2}" y="15" font-size="13" font-weight="900" fill="#1B2433" text-anchor="middle">${title} (%)</text>` +
+          `${ticks}${segs}${inLabels}${outSvg}</svg>`;
+      };
+
+      // 원그래프 SVG (12시 방향 0에서 시계 방향, 좁은 부채꼴은 바깥 지시선으로 표시)
+      const pieSVG = (title, data, hideIdx) => {
+        const vw = 316, vh = 208, cx = 158, cy = 112, rad = 62;
+        const pt = (ang, r) => [+(cx + r * Math.cos(ang)).toFixed(1), +(cy + r * Math.sin(ang)).toFixed(1)];
+        let acc = 0, wedges = "", inLabels = "";
+        const leftOuts = [], rightOuts = [];
+        data.forEach((it, i) => {
+          const a0 = -Math.PI / 2 + (acc / 100) * Math.PI * 2;
+          const a1 = -Math.PI / 2 + ((acc + it.pct) / 100) * Math.PI * 2;
+          const mid = (a0 + a1) / 2;
+          acc += it.pct;
+          const [x1, y1] = pt(a0, rad), [x2, y2] = pt(a1, rad);
+          const large = it.pct > 50 ? 1 : 0;
+          wedges += `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${rad} ${rad} 0 ${large} 1 ${x2} ${y2} Z" fill="${COLS[i % COLS.length]}" stroke="#1B2433" stroke-width="1.6" stroke-linejoin="round"/>`;
+          const pTxt = i === hideIdx ? "□%" : `${it.pct}%`;
+          const insideOk = it.pct >= 15 && (it.name.length <= 2 || it.pct >= 20);
+          if (insideOk) {
+            const [lx, ly] = pt(mid, it.pct >= 30 ? rad * 0.56 : rad * 0.64);
+            inLabels +=
+              `<text x="${lx}" y="${(ly - 6.5).toFixed(1)}" font-size="11.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${it.name}</text>` +
+              `<text x="${lx}" y="${(ly + 7.5).toFixed(1)}" font-size="11.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${pTxt}</text>`;
+          } else {
+            const [sx, sy] = pt(mid, rad * 0.84);
+            const [ex, ey] = pt(mid, rad + 15);
+            const isRight = Math.cos(mid) >= -0.05;
+            (isRight ? rightOuts : leftOuts).push({ sx, sy, ex, ey, y: ey, txt: `${it.name} ${pTxt}` });
+          }
+        });
+        // 좌·우 바깥 지시선 라벨 간 최소 세로 간격(16px) 확보 및 경계 유지
+        const layoutSide = (arr, isRight) => {
+          arr.sort((a, b) => a.y - b.y);
+          for (let i = 0; i < arr.length; i++) {
+            arr[i].y = Math.max(36, Math.min(vh - 14, arr[i].y));
+            if (i > 0 && arr[i].y - arr[i - 1].y < 17) arr[i].y = arr[i - 1].y + 17;
+          }
+          for (let i = arr.length - 1; i >= 0; i--) {
+            if (arr[i].y > vh - 12) arr[i].y = vh - 12;
+            if (i < arr.length - 1 && arr[i + 1].y - arr[i].y < 17) arr[i].y = arr[i + 1].y - 17;
+          }
+          return arr.map(o => {
+            const tx = isRight ? cx + rad + 22 : cx - rad - 22;
+            const anchor = isRight ? "start" : "end";
+            const ty = +o.y.toFixed(1);
+            return (
+              `<polyline points="${o.sx},${o.sy} ${o.ex},${ty} ${isRight ? tx - 3 : tx + 3},${ty}" fill="none" stroke="#4A566B" stroke-width="1.3"/>` +
+              `<text x="${tx}" y="${ty}" font-size="11.5" font-weight="800" fill="#1B2433" text-anchor="${anchor}" dominant-baseline="central">${o.txt}</text>`
+            );
+          }).join("");
+        };
+        const outSvg = layoutSide(rightOuts, true) + layoutSide(leftOuts, false);
+        const rim =
+          `<text x="${cx}" y="${cy - rad - 7}" font-size="10.5" font-weight="700" fill="#64748B" text-anchor="middle">0</text>` +
+          `<text x="${cx + rad + 9}" y="${cy}" font-size="10.5" font-weight="700" fill="#64748B" text-anchor="start" dominant-baseline="central">25</text>` +
+          `<text x="${cx}" y="${cy + rad + 13}" font-size="10.5" font-weight="700" fill="#64748B" text-anchor="middle">50</text>` +
+          `<text x="${cx - rad - 9}" y="${cy}" font-size="10.5" font-weight="700" fill="#64748B" text-anchor="end" dominant-baseline="central">75</text>`;
+        return `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${title} 원그래프 그림">` +
+          `<text x="${cx}" y="15" font-size="13" font-weight="900" fill="#1B2433" text-anchor="middle">${title} (%)</text>` +
+          `${wedges}${rim}${inLabels}${outSvg}</svg>`;
+      };
+
+      const drawGraph = (data, hideIdx) => (isPie ? pieSVG(theme.title, data, hideIdx) : stripSVG(theme.title, data, hideIdx));
+      const makeItems = pcts => {
+        const k = pcts.length;
+        const pool = shuffle(theme.items.slice(0, 4));
+        const names = k === 5 ? [...pool, "기타"] : k === 4 ? [...pool.slice(0, 3), "기타"] : pool.slice(0, 3);
+        return pcts.map((pct, i) => ({ name: names[i], pct }));
+      };
+
+      const m = R(0, 9);
+      if (m <= 3) {
+        // 1) □에 알맞은 백분율 구하기 (100 - 나머지 합)
+        const splits = [
+          [45, 35, 20], [50, 30, 20], [40, 35, 25],
+          [40, 25, 20, 15], [35, 30, 20, 15], [45, 25, 20, 10], [40, 30, 20, 10], [35, 25, 25, 15],
+          [35, 25, 20, 15, 5], [30, 25, 20, 15, 10], [40, 20, 15, 15, 10], [35, 25, 15, 15, 10]
+        ];
+        const data = makeItems(pick(splits));
+        const hideIdx = R(0, data.length - 1);
+        const target = data[hideIdx];
+        const others = data.filter((_, i) => i !== hideIdx).map(d => d.pct);
+        const rest = 100 - target.pct;
+        const svg = drawGraph(data, hideIdx);
+        return num(
+          `${svg}${j(theme.title, "을를")} 조사하여 나타낸 ${gName}예요. ${target.name}의 백분율(□)은 몇 %일까요?`,
+          target.pct,
+          `백분율의 합은 100%예요. 100 − (${others.join(" + ")}) = 100 − ${rest} = ${target.pct}%예요.`
+        );
+      }
+      if (m <= 7) {
+        // 2) 전체 학생 수가 주어질 때 어떤 항목의 학생 수 구하기 (정확히 나누어떨어짐)
+        const splits = [
+          [50, 30, 20], [45, 35, 20],
+          [40, 25, 20, 15], [35, 30, 25, 10], [45, 25, 20, 10], [40, 30, 20, 10],
+          [35, 25, 20, 15, 5], [30, 25, 20, 15, 10], [40, 20, 15, 15, 10]
+        ];
+        const data = makeItems(pick(splits));
+        const total = pick([20, 40, 60, 80, 100, 120, 160, 200]);
+        const idx = R(0, data.length - 1);
+        const target = data[idx];
+        const ans = (total * target.pct) / 100;
+        const svg = drawGraph(data, -1);
+        return num(
+          `${svg}전체 학생 ${total}명을 대상으로 ${j(theme.title, "을를")} 조사한 ${gName}예요. ${j(target.name, "을를")} 고른 학생은 몇 명일까요?`,
+          ans,
+          `전체 ${total}명의 ${target.pct}%이므로 ${total} × ${target.pct} ÷ 100 = ${ans}명이에요.`
+        );
+      }
+      // 3) 가장 많은 항목이 두 번째로 많은 항목의 몇 배인지 구하기 (나누어떨어지고 1·2등 유일)
+      const ratioSplits = [
+        [60, 30, 10],
+        [50, 25, 15, 10],
+        [50, 25, 20, 5],
+        [40, 20, 15, 15, 10],
+        [50, 25, 10, 10, 5],
+        [60, 20, 15, 5],
+        [60, 20, 10, 10],
+        [60, 20, 10, 5, 5],
+        [60, 15, 10, 10, 5]
+      ];
+      const data = makeItems(pick(ratioSplits));
+      const p1 = data[0].pct, p2 = data[1].pct;
+      const ans = p1 / p2;
+      const svg = drawGraph(data, -1);
+      return num(
+        `${svg}${j(theme.title, "을를")} 조사하여 나타낸 ${gName}예요. 가장 많은 항목(${data[0].name})은 두 번째로 많은 항목(${data[1].name})의 몇 배일까요?`,
+        ans,
+        `가장 많은 항목은 ${p1}%, 두 번째로 많은 항목은 ${p2}%예요. ${p1} ÷ ${p2} = ${ans}배예요.`
+      );
     }
   };
 
