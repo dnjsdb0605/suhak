@@ -1496,6 +1496,43 @@ dialog .row { justify-content: flex-start; }
   .sh-inp { height: 48px; font-size: 24px; }
 }
 
+/* ---------- 계단 오르기 ---------- */
+.st-gpick { min-height: 44px; }
+.st-skill { text-decoration: none; min-height: 44px; word-break: keep-all; }
+.st-hero, .st-result, .st-qcard .fb b { word-break: keep-all; }
+.st-wrap { display: flex; flex-direction: column; gap: 10px; }
+.st-hud {
+  background: var(--card); border-radius: 20px; padding: 12px 16px;
+  box-shadow: 0 2px 0 var(--line); display: flex; flex-direction: column; gap: 8px;
+}
+.st-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.st-title { font-weight: 900; font-size: clamp(17px, 2.6vw, 21px); letter-spacing: -.02em; word-break: keep-all; }
+.st-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.st-svg-wrap { width: 100%; display: flex; justify-content: center; }
+.st-svg { width: 100%; max-width: 520px; max-height: 150px; height: auto; display: block; overflow: visible; }
+.st-floor { fill: #DCE5F2; stroke: #B6C4D8; stroke-width: 1.2; }
+.st-step { fill: #E6EBF3; stroke: #CDD5E1; stroke-width: 1.2; transition: fill .22s ease, stroke .22s ease; }
+.st-step.done { fill: #CBEAD3; stroke: #68BC80; }
+.st-step.cur { fill: #9ED9AF; stroke: #34A853; stroke-width: 1.8; }
+.st-lbl { font-size: 9.5px; font-weight: 800; fill: #64748B; pointer-events: none; }
+.st-lbl.on { fill: #1D7A3A; }
+.st-flag { pointer-events: none; }
+.st-climber {
+  transition: transform .36s cubic-bezier(.34, 1.35, .64, 1);
+  pointer-events: none;
+}
+.st-nextbtn { min-height: 46px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .st-climber, .st-step { transition: none; }
+}
+@media (max-width: 440px) {
+  .st-hud { padding: 10px 12px; gap: 6px; border-radius: 18px; }
+  .st-svg { max-height: 130px; }
+  .st-qcard { padding: 14px 12px; }
+  .st-qcard .eq { font-size: 26px; }
+}
+
 /* ---------- 학습지 만들기 ---------- */
 .ws-ctrl {
   background: var(--card); border-radius: 22px; padding: clamp(18px, 3vw, 26px);

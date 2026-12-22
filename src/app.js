@@ -50,7 +50,7 @@
         const gloc = target.games[gk] && typeof target.games[gk] === "object" ? target.games[gk] : (target.games[gk] = {});
         for (const [id, val] of Object.entries(grem)) {
           if (typeof val !== "number" || !Number.isFinite(val)) continue;
-          if (gk === "match" || gk === "bingo" || gk === "updown") {
+          if (gk === "match" || gk === "bingo" || gk === "updown" || gk === "stairs") {
             if (val > 0) gloc[id] = gloc[id] > 0 ? Math.min(gloc[id], val) : val;
           } else {
             gloc[id] = Math.max(gloc[id] || 0, val);
@@ -98,7 +98,7 @@
     } catch { return false; }
   }
   function redrawUserPages() {
-    if (P || TA || M || B || TM || LN || BG || PZ || MK || UD || SH) return;
+    if (P || TA || M || B || TM || LN || BG || PZ || MK || UD || SH || ST) return;
     if (currentPage === "home") home();
     else if (currentPage === "grade" && currentGrade) gradePage(currentGrade, true);
     else if (currentPage === "hero") heroPage();
@@ -207,6 +207,11 @@
   };
   const shopBest = id => (S.games && S.games.shop && S.games.shop[id]) || 0;
   const maxShopBest = () => Math.max(0, ...Object.values((S.games && S.games.shop) || {}).map(v => +v || 0));
+  const stairsBest = id => (S.games && S.games.stairs && S.games.stairs[id]) || 0;
+  const minStairsBest = () => {
+    const vals = Object.values((S.games && S.games.stairs) || {}).map(v => +v || 0).filter(v => v > 0);
+    return vals.length ? Math.min(...vals) : 0;
+  };
   window.SUHAK_STORE = { get: () => S, merge, setUser, logout, onSave: f => listeners.push(f) };
 
   function renderStats() {
@@ -306,9 +311,10 @@
   let MK = null; // 지금 하고 있는 수 만들기 퍼즐
   let UD = null; // 지금 하고 있는 업다운 수 맞히기
   let SH = null; // 지금 하고 있는 문구점 거스름돈
+  let ST = null; // 지금 하고 있는 계단 오르기
   let currentPage = "", currentGrade = 0;
-  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null, pzMsgTimer = null, mkTimer = null, shTimer = null;
-  let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10, bgGrade = 0; // 게임에서 고른 학년·목표 점수
+  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null, pzMsgTimer = null, mkTimer = null, shTimer = null, stTimer = null;
+  let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10, bgGrade = 0, stGrade = 0; // 게임에서 고른 학년·목표 점수
 
   function stopTimers() {
     clearTimeout(pTimer); pTimer = null;
@@ -327,6 +333,7 @@
     clearTimeout(pzMsgTimer); pzMsgTimer = null;
     clearTimeout(mkTimer); mkTimer = null;
     clearTimeout(shTimer); shTimer = null;
+    clearTimeout(stTimer); stTimer = null;
     if (TM && TM.teams) {
       TM.teams.forEach(t => {
         clearTimeout(t.lockTimer); t.lockTimer = null;
@@ -334,7 +341,7 @@
       });
     }
   }
-  const activeInput = () => (P && P.state !== "done" ? P : TA && TA.state !== "done" ? TA : null);
+  const activeInput = () => (P && P.state !== "done" ? P : TA && TA.state !== "done" ? TA : ST && ST.state !== "done" ? ST : null);
 
   function setTab(tab) {
     document.querySelectorAll("#tabs a").forEach(a => {
@@ -361,6 +368,7 @@
     MK = null;
     UD = null;
     SH = null;
+    ST = null;
     currentPage = "";
     currentGrade = 0;
     if (h === "#/daily") { setTab("daily"); return dailyPage(); }
@@ -387,6 +395,8 @@
     if ((m = h.match(/^#\/game\/updown\/(g12|g34|g56)$/))) { setTab("games"); return startUpdown(m[1]); }
     if (h === "#/game/shop") { setTab("games"); return shopPickerPage(); }
     if ((m = h.match(/^#\/game\/shop\/(easy|hard)$/))) { setTab("games"); return startShop(m[1]); }
+    if (h === "#/game/stairs") { setTab("games"); return stairsPickerPage(); }
+    if ((m = h.match(/^#\/game\/stairs\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on) { setTab("games"); return startStairs(m[1]); }
     if (h === "#/sheet") { setTab("sheet"); return sheetPage(); }
     if (h === "#/notes") { setTab("notes"); return notesPage(); }
     if ((m = h.match(/^#\/note\/([\w-]+)$/)) && SKILLS[m[1]] && NOTES[m[1]]) { setTab("notes"); return noteDetailPage(m[1]); }
@@ -592,7 +602,7 @@
   /* ---------- 수학 게임 목록 ---------- */
   function gamesPage() {
     document.title = "수학 게임 · 1you 수학교실";
-    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest(), bgBest = minBingoBest(), pzDone = puzzleDoneCount(), mkBest = maxMakeBest(), udBest = minUpdownBest(), shBest = maxShopBest();
+    const best = maxTimeBest(), mBest = minMatchBest(), bBest = maxBalloonBest(), lBest = maxLineBest(), bgBest = minBingoBest(), pzDone = puzzleDoneCount(), mkBest = maxMakeBest(), udBest = minUpdownBest(), shBest = maxShopBest(), stBest = minStairsBest();
     app.innerHTML = `
       <section class="hero">
         <h1>수학 게임</h1>
@@ -677,6 +687,14 @@
             <b>문구점 거스름돈</b>
             <small>물건값을 동전·지폐로 내고 거스름돈을 계산해요</small>
             <span class="gcard-tag">${shBest > 0 ? `내 최고 기록 ${shBest}문제` : "바로 도전하기 →"}</span>
+          </span>
+        </a>
+        <a class="gcard green" href="#/game/stairs">
+          <span class="gcard-ico" aria-hidden="true">🪜</span>
+          <span class="gcard-body">
+            <b>계단 오르기</b>
+            <small>맞히면 한 칸 올라가고 틀리면 한 칸 내려가요</small>
+            <span class="gcard-tag">${stBest > 0 ? `내 최소 기록 ${stBest}문제` : "바로 도전하기 →"}</span>
           </span>
         </a>
       </div>
@@ -4287,6 +4305,244 @@
     window.scrollTo(0, 0);
     app.querySelector("[data-shagain]").addEventListener("click", () => startShop(lv.id));
     if (isNewBest || score === SHOP_PER) confetti();
+  }
+
+  /* ---------- 계단 오르기 ---------- */
+  const STAIRS_GOAL = 10;
+
+  function stClimberPos(step) {
+    if (step <= 0) return { x: 30, y: 111 };
+    if (step >= STAIRS_GOAL) return { x: 48 + (STAIRS_GOAL - 1) * 29 + 11, y: 116 - STAIRS_GOAL * 8 - 5 };
+    return { x: 48 + (step - 1) * 29 + 14.5, y: 116 - step * 8 - 5 };
+  }
+
+  function stairsSVG(step) {
+    const sw = 29, base = 124;
+    let steps = `<rect class="st-floor" x="12" y="116" width="36" height="8" rx="3"/>
+      <text class="st-lbl" x="30" y="123" text-anchor="middle">0</text>`;
+    for (let k = 1; k <= STAIRS_GOAL; k++) {
+      const x = 48 + (k - 1) * sw;
+      const topY = 116 - k * 8;
+      const h = base - topY;
+      const cls = k < step ? "st-step done" : k === step ? "st-step done cur" : "st-step";
+      steps += `<rect class="${cls}" data-ststep="${k}" x="${x}" y="${topY}" width="${sw - 1.5}" height="${h}" rx="2.5"/>`;
+      steps += `<text class="st-lbl${k <= step ? " on" : ""}" data-stlbl="${k}" x="${x + (sw - 1.5) / 2}" y="${base - 3}" text-anchor="middle">${k}</text>`;
+    }
+    const topX = 48 + (STAIRS_GOAL - 1) * sw + 22;
+    const topY = 116 - STAIRS_GOAL * 8 - 4;
+    const pos = stClimberPos(step);
+    return `<svg class="st-svg" viewBox="0 0 360 130" role="img" aria-label="10칸 계단 중 지금 ${step}칸">
+      ${steps}
+      <text class="st-flag" x="${topX}" y="${topY}" text-anchor="middle" font-size="18">🚩</text>
+      <g class="st-climber" id="st-climber" style="transform:translate(${pos.x}px,${pos.y}px)">
+        <text x="0" y="0" text-anchor="middle" font-size="22">🧗</text>
+      </g>
+    </svg>`;
+  }
+
+  function stairsPickerPage(g) {
+    document.title = "계단 오르기 · 1you 수학교실";
+    stGrade = g || stGrade || S.grade || 1;
+    const on = gradeSkills(stGrade).filter(s => s.on);
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
+      <section class="hero st-hero">
+        <h1>🪜 계단 오르기</h1>
+        <p>학년과 배울 내용을 골라 10칸 꼭대기까지 올라가 보세요. 적은 문제로 도착할수록 좋아요.</p>
+      </section>
+      <div class="gpicks" role="tablist" aria-label="학년 고르기">
+        ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick st-gpick${n === stGrade ? " on" : ""}" data-stgrade="${n}" role="tab" aria-selected="${n === stGrade}">${n}학년</button>`).join("")}
+      </div>
+      ${AREAS.map(a => {
+        const list = on.filter(s => s.area === a.id);
+        if (!list.length) return "";
+        return `<section class="area c-${a.color}">
+          <h2>${a.name}</h2>
+          <div class="skills">
+            ${list.map(s => {
+              const best = stairsBest(s.id);
+              return `<a class="skill tskill st-skill" href="#/game/stairs/${s.id}">
+                <span class="sname">${s.name}</span>
+                ${best > 0 ? `<span class="tbest">🏆 최소 ${best}문제</span>` : ""}
+                <span class="smeta">${best > 0 ? "더 적은 문제로 도전해요" : "처음 도전해요"}</span>
+              </a>`;
+            }).join("")}
+          </div>
+        </section>`;
+      }).join("")}`;
+    app.querySelectorAll("[data-stgrade]").forEach(b => b.addEventListener("click", () => stairsPickerPage(+b.dataset.stgrade)));
+  }
+
+  function startStairs(id) {
+    stopTimers();
+    const sk = SKILLS[id];
+    stGrade = sk.grade;
+    document.title = `계단 오르기 · ${sk.name} · 1you 수학교실`;
+    ST = {
+      sk, step: 0, solved: 0, right: 0, wrong: 0,
+      p: null, v: {}, f: "a", state: "ask", lastQ: "",
+      onSubmit: submitStairs, onAdvance: nextStairsProblem
+    };
+    drawStairsShell();
+    nextStairsProblem();
+    window.scrollTo(0, 0);
+  }
+
+  function drawStairsShell() {
+    const sk = ST.sk;
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/stairs" data-stback>← 배울 내용 고르기</a></nav>
+      <div class="st-wrap">
+        <div class="st-hud">
+          <div class="st-hud-top">
+            <span class="st-title">🪜 ${sk.grade}학년 · ${sk.name}</span>
+            <div class="st-chips">
+              <span class="tchip score" id="st-step">지금 0칸 / ${STAIRS_GOAL}칸</span>
+              <span class="tchip" id="st-solved">푼 문제 0개</span>
+            </div>
+          </div>
+          <div class="st-svg-wrap" id="st-svg-wrap">${stairsSVG(0)}</div>
+        </div>
+        <div id="st-stage"></div>
+      </div>`;
+    app.querySelector("[data-stback]").addEventListener("click", e => {
+      e.preventDefault();
+      stopTimers();
+      ST = null;
+      if (location.hash !== "#/game/stairs") location.hash = "#/game/stairs";
+      else stairsPickerPage(sk.grade);
+    });
+  }
+
+  function updateStairsHud() {
+    if (!ST) return;
+    const stepEl = $("#st-step"), solvedEl = $("#st-solved");
+    if (stepEl) stepEl.textContent = `지금 ${ST.step}칸 / ${STAIRS_GOAL}칸`;
+    if (solvedEl) solvedEl.textContent = `푼 문제 ${ST.solved}개`;
+    const svg = app.querySelector(".st-svg");
+    if (svg) svg.setAttribute("aria-label", `${STAIRS_GOAL}칸 계단 중 지금 ${ST.step}칸`);
+    app.querySelectorAll("[data-ststep]").forEach(el => {
+      const k = +el.dataset.ststep;
+      el.classList.toggle("done", k <= ST.step);
+      el.classList.toggle("cur", k === ST.step);
+    });
+    app.querySelectorAll("[data-stlbl]").forEach(el => {
+      el.classList.toggle("on", +el.dataset.stlbl <= ST.step);
+    });
+    const climber = $("#st-climber");
+    if (climber) {
+      const pos = stClimberPos(ST.step);
+      climber.style.transform = `translate(${pos.x}px,${pos.y}px)`;
+    }
+  }
+
+  function nextStairsProblem() {
+    if (!ST || ST.state === "done") return;
+    clearTimeout(stTimer); stTimer = null;
+    let p, tries = 0;
+    do { p = G[ST.sk.id](); tries++; } while (p.q === ST.lastQ && tries < 10);
+    ST.lastQ = p.q;
+    ST.p = p; ST.v = {}; ST.state = "ask";
+    ST.f = defaultField(p);
+    const stage = $("#st-stage");
+    if (!stage) return;
+    stage.innerHTML = `
+      <section class="qcard st-qcard">
+        <p class="qno">${ST.solved + 1}번 문제</p>
+        <div class="q">${ST.p.q}</div>
+        <div class="ans">${answerArea(ST.p, ST.v, ST.f)}</div>
+        <div class="fb" role="status" aria-live="polite"></div>
+      </section>
+      ${keypad(ST.p)}`;
+  }
+
+  function submitStairs(choice) {
+    if (!ST || ST.state !== "ask") return;
+    const p = ST.p, v = ST.v;
+    if (p.type === "choice") v.c = choice;
+    else if (!checkReadyOrShake(ST)) return;
+    const ok = check(p, v);
+    ST.solved++;
+    S.days[today()] = (S.days[today()] || 0) + 1;
+    save(true);
+    beep(ok);
+    const fb = app.querySelector(".fb");
+    markChoices(p, choice);
+    if (ok) {
+      ST.right++;
+      ST.step = Math.min(STAIRS_GOAL, ST.step + 1);
+      ST.state = "right";
+      updateStairsHud();
+      if (ST.step >= STAIRS_GOAL) {
+        if (fb) {
+          fb.className = "fb good";
+          fb.innerHTML = `<b>꼭대기에 도착했어요! 🎉</b>`;
+        }
+        stTimer = setTimeout(finishStairs, 750);
+      } else {
+        if (fb) {
+          fb.className = "fb good";
+          fb.innerHTML = `<b>한 칸 올라가요!</b>`;
+        }
+        stTimer = setTimeout(nextStairsProblem, 700);
+      }
+    } else {
+      ST.wrong++;
+      const atFloor = ST.step === 0;
+      if (!atFloor) ST.step--;
+      ST.state = "wrong";
+      updateStairsHud();
+      if (fb) {
+        fb.className = "fb bad";
+        const moveMsg = atFloor ? "바닥이라 더 내려가지 않아요." : "한 칸 내려가요.";
+        fb.innerHTML = `<b>${moveMsg}<br>정답은 ${answerHTML(p)}</b>${p.why ? `<p class="why">${p.why}</p>` : ""}<button type="button" class="btn fill st-nextbtn" data-key="enter">다음 문제 →</button>`;
+        const btn = fb.querySelector("button");
+        if (btn) btn.focus();
+      }
+      const pad = app.querySelector(".pad"); if (pad) pad.classList.add("off");
+    }
+  }
+
+  function finishStairs() {
+    if (!ST || ST.state === "done") return;
+    stopTimers();
+    ST.state = "done";
+    const sk = ST.sk, solved = ST.solved, right = ST.right, wrong = ST.wrong;
+    if (!S.games || typeof S.games !== "object") S.games = {};
+    if (!S.games.stairs || typeof S.games.stairs !== "object") S.games.stairs = {};
+    const prevBest = S.games.stairs[sk.id] || 0;
+    const isNewBest = prevBest === 0 || solved < prevBest;
+    if (isNewBest) {
+      S.games.stairs[sk.id] = solved;
+      save(true);
+    }
+    const best = S.games.stairs[sk.id] || solved;
+    ST = null;
+
+    const msg = solved === STAIRS_GOAL
+      ? "한 번도 틀리지 않고 10문제 만에 꼭대기에 올랐어요! 최고예요!"
+      : isNewBest
+        ? "가장 적은 문제 수로 새 기록을 세웠어요! 멋져요!"
+        : "끝까지 포기하지 않고 꼭대기에 올랐어요! 다시 도전해 볼까요?";
+
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/game/stairs">← 배울 내용 고르기</a></nav>
+      <section class="result st-result">
+        <p class="rname">🪜 계단 오르기 · ${sk.grade}학년 ${sk.name}</p>
+        <div class="bigscore">${solved}문제</div>
+        ${isNewBest ? `<div class="newbest">🎉 새 최소 기록!</div>` : ""}
+        <h1>최소 기록 ${best}문제</h1>
+        <p>꼭대기까지 ${solved}문제를 풀었어요. (맞힘 ${right}개 · 틀림 ${wrong}개)</p>
+        <p>${msg}</p>
+        <div class="row">
+          <button type="button" class="btn fill" data-stagain>다시 하기</button>
+          <a class="btn line" href="#/game/stairs">다른 배울 내용</a>
+          <a class="btn line" href="#/games">수학 게임 목록</a>
+        </div>
+      </section>`;
+    window.scrollTo(0, 0);
+    app.querySelector("[data-stagain]").addEventListener("click", () => startStairs(sk.id));
+    if (isNewBest || solved === STAIRS_GOAL) confetti();
   }
 
   /* ---------- 학습지 만들기 ---------- */
