@@ -3,6 +3,7 @@ import "./style.css";
 import "./curriculum.js";
 import "./notes.js";
 import "./gen.js";
+import "./hard.js";
 import "./drill.js";
 import "./tools.js";
 import "./hero.js";

@@ -2540,3 +2540,29 @@ dialog.notedlg .note-dlg-top { display: flex; align-items: flex-start; justify-c
   .hr-home-card, .hr-res { display: none !important; }
 }
 
+/* ---------- 어려운 문제 ---------- */
+.skill-wrap { display: flex; flex-direction: column; gap: 6px; }
+.skill-wrap > .skill { flex: 1; }
+.hard-link {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 8px 14px; border-radius: 12px;
+  background: #FFF6F4; border: 1.5px solid #F7C7BE; color: #B8291C;
+  text-decoration: none; font-size: 14px; font-weight: 800; word-break: keep-all;
+  transition: transform .12s, border-color .12s, background .12s;
+}
+.hard-link:hover { transform: translateY(-1px); border-color: var(--red); background: var(--red-soft); }
+.hard-link .hl-lbl { white-space: nowrap; }
+.hard-link .stars { font-size: 15px; letter-spacing: 1px; line-height: 1; }
+.hard-badge {
+  display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 99px;
+  background: var(--red-soft); color: #B8291C; font-size: 14px; font-weight: 800;
+  white-space: nowrap;
+}
+.hard-go { border-color: var(--red); color: #B8291C; background: #FFF6F4; }
+.hard-go:hover { background: var(--red-soft); border-color: var(--red); }
+.qcard.hard-q { border-top: 4px solid var(--red); }
+@media (max-width: 440px) {
+  .qcard.hard-q .eq { font-size: clamp(24px, 6.8vw, 34px); }
+}
+
+

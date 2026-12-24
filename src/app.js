@@ -1,7 +1,7 @@
 /* 1you 수학교실 — 화면과 진도 */
 (() => {
   const { G, check, answerHTML } = window.SUHAK_GEN;
-  const AREAS = window.SUHAK_AREAS, CUR = window.SUHAK_CURRICULUM, GAMES = window.SUHAK_GAMES, NOTES = window.SUHAK_NOTES || {}, DRILL = window.SUHAK_DRILL, HERO = window.SUHAK_HERO;
+  const AREAS = window.SUHAK_AREAS, CUR = window.SUHAK_CURRICULUM, GAMES = window.SUHAK_GAMES, NOTES = window.SUHAK_NOTES || {}, HARD = window.SUHAK_HARD || {}, DRILL = window.SUHAK_DRILL, HERO = window.SUHAK_HERO;
   const $ = s => document.querySelector(s);
   const app = $("#app");
   const PER = 10; // 한 번에 푸는 문제 수
@@ -299,6 +299,7 @@
     return n;
   }
   const stars = id => (S.skills[id] && S.skills[id].best) || 0;
+  const hardStars = id => (S.games && S.games.hard && S.games.hard[id]) || 0;
   const starHTML = n => `<span class="stars" aria-label="별 ${n}개">${"★".repeat(n)}<i>${"★".repeat(3 - n)}</i></span>`;
   const timeBest = id => (S.games.time && S.games.time[id]) || 0;
   const maxTimeBest = () => Math.max(0, ...Object.values((S.games && S.games.time) || {}).map(v => +v || 0));
@@ -531,6 +532,7 @@
     if (h === "#/review") { setTab("practice"); return startReview(); }
     if ((m = h.match(/^#\/g\/([1-6])$/))) { setTab("practice"); return gradePage(+m[1]); }
     if ((m = h.match(/^#\/p\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on) { setTab("practice"); return startPractice(m[1]); }
+    if ((m = h.match(/^#\/h\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on && HARD[m[1]]) { setTab("practice"); return startPractice(m[1], true); }
     setTab("practice");
     home();
   }
@@ -614,9 +616,12 @@
         return `<section class="area c-${a.color}">
           <h2>${a.name}</h2>
           <div class="skills">
-            ${list.map(s => s.on
-              ? `<a class="skill" href="#/p/${s.id}"><span class="sname">${s.name}</span>${starHTML(stars(s.id))}<span class="smeta">${S.skills[s.id] ? `푼 문제 ${S.skills[s.id].solved}개` : "처음 해 봐요"}</span></a>`
-              : `<div class="skill soon" aria-disabled="true"><span class="sname">${s.name}</span><span class="smeta">곧 나와요</span></div>`).join("")}
+            ${list.map(s => {
+              if (!s.on) return `<div class="skill soon" aria-disabled="true"><span class="sname">${s.name}</span><span class="smeta">곧 나와요</span></div>`;
+              const card = `<a class="skill" href="#/p/${s.id}"><span class="sname">${s.name}</span>${starHTML(stars(s.id))}<span class="smeta">${S.skills[s.id] ? `푼 문제 ${S.skills[s.id].solved}개` : "처음 해 봐요"}</span></a>`;
+              if (!HARD[s.id]) return card;
+              return `<div class="skill-wrap">${card}<a class="hard-link" href="#/h/${s.id}"><span class="hl-lbl">🔥 어려운 문제</span>${starHTML(hardStars(s.id))}</a></div>`;
+            }).join("")}
           </div>
           ${games.filter(x => x.area === a.id).map(gameCard).join("")}
         </section>`;
@@ -624,16 +629,18 @@
   }
 
   /* ---------- 연습 ---------- */
-  function startPractice(id) {
+  function startPractice(id, hard) {
     const sk = SKILLS[id];
-    document.title = `${sk.name} · 1you 수학교실`;
-    S.last = id; save(false);
-    P = { sk, i: 0, ok: 0, marks: [], p: null, v: {}, f: "a", state: "ask", seen: new Set(), startScore: HERO ? HERO.score(S) : 0, onSubmit: submitPractice, onAdvance: advancePractice };
+    const isHard = !!(hard && HARD[id]);
+    document.title = `${sk.name}${isHard ? " · 어려운 문제" : ""} · 1you 수학교실`;
+    if (!isHard) { S.last = id; save(false); }
+    P = { sk, hard: isHard, i: 0, ok: 0, marks: [], p: null, v: {}, f: "a", state: "ask", seen: new Set(), startScore: HERO ? HERO.score(S) : 0, onSubmit: submitPractice, onAdvance: advancePractice };
     nextProblem();
   }
   function nextProblem() {
     let p, tries = 0;
-    do { p = G[P.sk.id](); tries++; } while (P.seen.has(p.q) && tries < 20);
+    const gen = P.hard ? HARD[P.sk.id] : G[P.sk.id];
+    do { p = gen(); tries++; } while (P.seen.has(p.q) && tries < 20);
     P.seen.add(p.q);
     P.p = p; P.v = {}; P.state = "ask";
     P.f = defaultField(p);
@@ -646,11 +653,12 @@
       <div class="phead">
         <div class="phead-title">
           <h1>${sk.name}</h1>
+          ${P.hard ? `<span class="hard-badge">🔥 어려운 문제</span>` : ""}
           ${NOTES[sk.id] ? `<button type="button" class="btn line sm" id="openNote">📖 개념 보기</button>` : ""}
         </div>
         <ol class="dots" aria-label="${PER}문제 중 ${P.i + 1}번째">${Array.from({ length: PER }, (_, i) => `<li class="${P.marks[i] === true ? "o" : P.marks[i] === false ? "x" : i === P.i ? "now" : ""}"></li>`).join("")}</ol>
       </div>
-      <section class="qcard">
+      <section class="qcard${P.hard ? " hard-q" : ""}">
         <p class="qno">${P.i + 1}번</p>
         <div class="q">${P.p.q}</div>
         <div class="ans">${answerArea(P.p, P.v, P.f)}</div>
@@ -703,11 +711,19 @@
     }
   }
   function finishPractice() {
-    const sk = P.sk, n = P.ok;
+    const sk = P.sk, n = P.ok, isHard = !!P.hard;
     const st = n === PER ? 3 : n >= 8 ? 2 : n >= 6 ? 1 : 0;
-    const rec = S.skills[sk.id];
-    const before = rec.best || 0;
-    rec.best = Math.max(before, st);
+    let before = 0;
+    if (isHard) {
+      if (!S.games || typeof S.games !== "object") S.games = {};
+      if (!S.games.hard || typeof S.games.hard !== "object") S.games.hard = {};
+      before = S.games.hard[sk.id] || 0;
+      S.games.hard[sk.id] = Math.max(before, st);
+    } else {
+      const rec = S.skills[sk.id] || (S.skills[sk.id] = { best: 0, solved: 0, correct: 0 });
+      before = rec.best || 0;
+      rec.best = Math.max(before, st);
+    }
     save(true);
     const list = gradeSkills(sk.grade).filter(s => s.on), idx = list.findIndex(s => s.id === sk.id);
     const nx = list.slice(idx + 1).find(s => stars(s.id) < 3) || list.find(s => stars(s.id) < 3 && s.id !== sk.id);
@@ -718,20 +734,22 @@
     app.innerHTML = `
       <nav class="crumb"><a href="#/g/${sk.grade}">← ${sk.grade}학년</a></nav>
       <section class="result">
-        <p class="rname">${sk.grade}학년 · ${sk.name}</p>
+        <p class="rname">${sk.grade}학년 · ${sk.name}${isHard ? " · 🔥 어려운 문제" : ""}</p>
         <div class="bigstars">${starHTML(st)}</div>
         <h1>${PER}문제 중 ${n}문제 맞혔어요</h1>
         <p>${msg}${st > before ? " 새 별을 받았어요!" : ""}</p>
         ${hr.html}
         <div class="row">
-          <a class="btn fill" href="#/p/${sk.id}" data-again>다시 하기</a>
+          <a class="btn fill" href="#/${isHard ? "h" : "p"}/${sk.id}" data-again>다시 하기</a>
           ${wrongCnt > 0 ? `<a class="btn line rv-btn" href="#/review">틀린 문제 다시 풀기 · ${wrongCnt}개</a>` : ""}
-          ${nx ? `<a class="btn line" href="#/p/${nx.id}">다음: ${nx.name}</a>` : ""}
+          ${isHard
+            ? `<a class="btn line" href="#/p/${sk.id}">원래 문제 풀기</a>`
+            : `${st === 3 && HARD[sk.id] ? `<a class="btn line hard-go" href="#/h/${sk.id}">🔥 어려운 문제 도전</a>` : ""}${nx ? `<a class="btn line" href="#/p/${nx.id}">다음: ${nx.name}</a>` : ""}`}
           <a class="btn line" href="#/g/${sk.grade}">${sk.grade}학년 목록</a>
         </div>
       </section>`;
     window.scrollTo(0, 0);
-    app.querySelector("[data-again]").addEventListener("click", e => { e.preventDefault(); startPractice(sk.id); window.scrollTo(0, 0); });
+    app.querySelector("[data-again]").addEventListener("click", e => { e.preventDefault(); startPractice(sk.id, isHard); window.scrollTo(0, 0); });
     if (st === 3 || hr.leveledUp) confetti();
   }
 

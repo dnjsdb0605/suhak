@@ -4355,5 +4355,5 @@
     return String(p.type === "num" ? com(p.ans) : p.ans);
   }
 
-  window.SUHAK_GEN = { G, check, answerHTML };
+  window.SUHAK_GEN = { G, check, answerHTML, util: { R, pick, shuffle, gcd, lcm, com, dec, F, M, j, B, eq, num, frac } };
 })();
