@@ -1533,6 +1533,41 @@ dialog .row { justify-content: flex-start; }
   .st-qcard .eq { font-size: 26px; }
 }
 
+/* ---------- 오답 다시 풀기 ---------- */
+.rv-banner {
+  display: flex; align-items: center; gap: 14px;
+  margin: 14px 0 6px; padding: 14px 18px;
+  background: var(--card); border: 2px solid var(--red); border-left-width: 7px;
+  border-radius: var(--r); box-shadow: 0 2px 0 var(--line);
+  text-decoration: none; min-height: 64px;
+  transition: transform .12s, box-shadow .12s;
+}
+.rv-banner:hover { transform: translateY(-2px); box-shadow: 0 4px 0 var(--line); }
+.rv-bico { font-size: 30px; line-height: 1; flex-shrink: 0; }
+.rv-bbody { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.rv-bbody b { font-size: clamp(17px, 2.6vw, 20px); font-weight: 900; color: var(--ink); word-break: keep-all; }
+.rv-bbody small { font-size: 14px; color: var(--muted); word-break: keep-all; }
+.rv-bgo { font-size: 20px; font-weight: 900; color: var(--red); flex-shrink: 0; }
+
+.rv-btn { border-color: var(--red); color: #b8291c; }
+.rv-btn:hover { background: var(--red-soft); }
+
+.rv-head h1 { word-break: keep-all; }
+.rv-skill {
+  display: inline-block; margin: 0 0 6px; padding: 4px 12px;
+  border-radius: 999px; background: var(--red-soft); color: #b8291c;
+  font-size: 14px; font-weight: 800; word-break: keep-all;
+}
+.rv-qcard .fb b, .rv-result, .rv-empty { word-break: keep-all; }
+.rv-ico { font-size: 48px; line-height: 1; margin-bottom: 10px; }
+
+@media (max-width: 440px) {
+  .rv-banner { padding: 12px 14px; gap: 10px; }
+  .rv-bico { font-size: 26px; }
+  .rv-qcard { padding: 16px 12px; }
+  .rv-qcard .eq { font-size: 26px; }
+}
+
 /* ---------- 학습지 만들기 ---------- */
 .ws-ctrl {
   background: var(--card); border-radius: 22px; padding: clamp(18px, 3vw, 26px);

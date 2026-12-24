@@ -97,11 +97,116 @@
       return true;
     } catch { return false; }
   }
+  /* ---------- 오답 저장 (브라우저 전용, 서버 미전송) ---------- */
+  const WRONG_MAX = 50;
+  const WRONG_KEYS = ["q", "type", "ans", "why", "choices", "reduced", "noReduce"];
+  const WRONG_TYPES = new Set(["num", "dec", "frac", "qr", "choice"]);
+  const wrongKey = uid => "suhak_wrong_v1@" + (uid || "guest");
+  const wrongSig = (id, p) => JSON.stringify([id, p.q, p.ans, p.choices || null]);
+  function packWrongProblem(p) {
+    const out = {};
+    for (const k of WRONG_KEYS) {
+      if (p[k] !== undefined) out[k] = k === "choices" && Array.isArray(p[k]) ? p[k].slice() : p[k];
+    }
+    return out;
+  }
+  function isValidWrongItem(it) {
+    if (!it || typeof it !== "object" || typeof it.id !== "string") return false;
+    const sk = SKILLS[it.id];
+    if (!sk || !sk.on) return false;
+    const p = it.p;
+    if (!p || typeof p !== "object" || typeof p.q !== "string" || !WRONG_TYPES.has(p.type) || p.ans === undefined) return false;
+    if (p.type === "choice" && (!Array.isArray(p.choices) || !p.choices.length)) return false;
+    if ((p.type === "frac" || p.type === "qr") && (!Array.isArray(p.ans) || p.ans.length !== 2)) return false;
+    return true;
+  }
+  function readWrong(uid) {
+    const key = wrongKey(uid !== undefined ? uid : S.owner);
+    let raw;
+    try { raw = JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; }
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const it of raw) {
+      if (!isValidWrongItem(it)) continue;
+      const p = packWrongProblem(it.p);
+      const sig = wrongSig(it.id, p);
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      const at = typeof it.at === "number" && Number.isFinite(it.at) ? it.at : 0;
+      out.push({ id: it.id, at, p });
+    }
+    return out.slice(-WRONG_MAX);
+  }
+  function writeWrong(list, uid) {
+    const key = wrongKey(uid !== undefined ? uid : S.owner);
+    let arr = list.slice(-WRONG_MAX);
+    if (!arr.length) {
+      try { localStorage.removeItem(key); } catch {}
+      return true;
+    }
+    while (arr.length > 0) {
+      try {
+        localStorage.setItem(key, JSON.stringify(arr));
+        return true;
+      } catch {
+        arr = arr.slice(1);
+      }
+    }
+    try { localStorage.removeItem(key); } catch {}
+    return false;
+  }
+  function addWrong(id, p) {
+    try {
+      const sk = SKILLS[id];
+      if (!sk || !sk.on) return;
+      const packed = packWrongProblem(p);
+      const item = { id, at: Date.now(), p: packed };
+      if (!isValidWrongItem(item)) return;
+      const sig = wrongSig(id, packed);
+      const list = readWrong().filter(it => wrongSig(it.id, it.p) !== sig);
+      list.push(item);
+      writeWrong(list);
+    } catch {}
+  }
+  function removeWrong(sig) {
+    try {
+      const next = readWrong().filter(it => wrongSig(it.id, it.p) !== sig);
+      writeWrong(next);
+    } catch {}
+  }
+  function mergeGuestWrongInto(uid) {
+    const gKey = wrongKey("");
+    const guest = readWrong("");
+    if (!guest.length) {
+      try { localStorage.removeItem(gKey); } catch {}
+      return;
+    }
+    const mine = readWrong(uid);
+    const map = new Map();
+    for (const it of [...mine, ...guest]) {
+      const sig = wrongSig(it.id, it.p);
+      const prev = map.get(sig);
+      if (!prev || it.at >= prev.at) map.set(sig, it);
+    }
+    const merged = Array.from(map.values()).sort((a, b) => a.at - b.at).slice(-WRONG_MAX);
+    if (writeWrong(merged, uid)) {
+      try { localStorage.removeItem(gKey); } catch {}
+    }
+  }
+
   function redrawUserPages() {
-    if (P || TA || M || B || TM || LN || BG || PZ || MK || UD || SH || ST) return;
+    if (RV && RV.owner !== (S.owner || "")) {
+      stopTimers();
+      RV = null;
+      startReview();
+      return;
+    }
+    if (P || TA || M || B || TM || LN || BG || PZ || MK || UD || SH || ST || RV) return;
     if (currentPage === "home") home();
     else if (currentPage === "grade" && currentGrade) gradePage(currentGrade, true);
     else if (currentPage === "hero") heroPage();
+    else if (currentPage === "review") startReview();
   }
   function merge(remote) {
     if (!remote || typeof remote !== "object") return;
@@ -118,6 +223,8 @@
   }
   function setUser(uid) {
     if (typeof uid !== "string" || !uid) return false;
+    const wasGuest = !S.owner;
+    const ownerChanged = S.owner !== uid;
     if (S.owner && S.owner !== uid) {
       if (!writeStash(S.owner, S)) return false;
       const sound = S.sound;
@@ -139,6 +246,13 @@
     if (stash && saved) {
       try { localStorage.removeItem(stashKey(uid)); } catch {}
     }
+    if (wasGuest) mergeGuestWrongInto(uid);
+    if (ownerChanged && (RV || currentPage === "review")) {
+      stopTimers();
+      RV = null;
+      startReview();
+      return saved;
+    }
     redrawUserPages();
     return saved;
   }
@@ -153,6 +267,12 @@
     S.sound = sound;
     S.owner = "";
     const saved = save(false);
+    if (RV || currentPage === "review") {
+      stopTimers();
+      RV = null;
+      startReview();
+      return saved;
+    }
     redrawUserPages();
     return saved;
   }
@@ -312,8 +432,9 @@
   let UD = null; // 지금 하고 있는 업다운 수 맞히기
   let SH = null; // 지금 하고 있는 문구점 거스름돈
   let ST = null; // 지금 하고 있는 계단 오르기
+  let RV = null; // 지금 하고 있는 오답 다시 풀기
   let currentPage = "", currentGrade = 0;
-  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null, pzMsgTimer = null, mkTimer = null, shTimer = null, stTimer = null;
+  let pTimer = null, taTick = null, taNextTimer = null, mTick = null, mFlipTimer = null, blTimer = null, tmCdTimer = null, lnTimer = null, lnRaf = null, bgTick = null, bgWinTimer = null, bgMsgTimer = null, bgShoutTimer = null, pzMsgTimer = null, mkTimer = null, shTimer = null, stTimer = null, rvTimer = null;
   let taGrade = 0, matchGrade = 0, blGrade = 0, tmGrade = 0, tmGoal = 10, bgGrade = 0, stGrade = 0; // 게임에서 고른 학년·목표 점수
 
   function stopTimers() {
@@ -334,6 +455,7 @@
     clearTimeout(mkTimer); mkTimer = null;
     clearTimeout(shTimer); shTimer = null;
     clearTimeout(stTimer); stTimer = null;
+    clearTimeout(rvTimer); rvTimer = null;
     if (TM && TM.teams) {
       TM.teams.forEach(t => {
         clearTimeout(t.lockTimer); t.lockTimer = null;
@@ -341,7 +463,7 @@
       });
     }
   }
-  const activeInput = () => (P && P.state !== "done" ? P : TA && TA.state !== "done" ? TA : ST && ST.state !== "done" ? ST : null);
+  const activeInput = () => (P && P.state !== "done" ? P : RV && RV.state !== "done" ? RV : TA && TA.state !== "done" ? TA : ST && ST.state !== "done" ? ST : null);
 
   function setTab(tab) {
     document.querySelectorAll("#tabs a").forEach(a => {
@@ -369,6 +491,7 @@
     UD = null;
     SH = null;
     ST = null;
+    RV = null;
     currentPage = "";
     currentGrade = 0;
     if (h === "#/daily") { setTab("daily"); return dailyPage(); }
@@ -405,6 +528,7 @@
     if (h === "#/tools/frac") { setTab("tools"); return window.SUHAK_TOOLS.frac(app); }
     if (h === "#/tools/times") { setTab("tools"); return window.SUHAK_TOOLS.times(app); }
     if (h === "#/hero") { setTab("hero"); return heroPage(); }
+    if (h === "#/review") { setTab("practice"); return startReview(); }
     if ((m = h.match(/^#\/g\/([1-6])$/))) { setTab("practice"); return gradePage(+m[1]); }
     if ((m = h.match(/^#\/p\/([\w-]+)$/)) && SKILLS[m[1]] && SKILLS[m[1]].on) { setTab("practice"); return startPractice(m[1]); }
     setTab("practice");
@@ -430,6 +554,7 @@
     document.title = "1you 수학교실";
     const last = SKILLS[S.last];
     const heroCard = HERO ? HERO.homeCardHTML(S, authUser(), activeHero()) : "";
+    const wrongCnt = readWrong().length;
     app.innerHTML = `
       <section class="hero${heroCard ? " hero-split" : ""}">
         <div class="hero-copy">
@@ -439,6 +564,14 @@
         </div>
         ${heroCard}
       </section>
+      ${wrongCnt > 0 ? `<a class="rv-banner" href="#/review">
+        <span class="rv-bico" aria-hidden="true">📝</span>
+        <span class="rv-bbody">
+          <b>틀린 문제 다시 풀기 · ${wrongCnt}개</b>
+          <small>연습에서 틀렸던 문제를 다시 풀어 해결해 보세요</small>
+        </span>
+        <span class="rv-bgo" aria-hidden="true">→</span>
+      </a>` : ""}
       <h2 class="sec">학년 고르기</h2>
       <div class="grades">
         ${[1, 2, 3, 4, 5, 6].map(g => {
@@ -532,6 +665,7 @@
     if (p.type === "choice") v.c = choice;
     else if (!checkReadyOrShake(P)) return;
     const ok = check(p, v);
+    if (!ok) addWrong(P.sk.id, p);
     P.marks[P.i] = ok; if (ok) P.ok++;
     const rec = S.skills[P.sk.id] || (S.skills[P.sk.id] = { best: 0, solved: 0, correct: 0 });
     rec.solved++; if (ok) rec.correct++;
@@ -579,6 +713,7 @@
     const nx = list.slice(idx + 1).find(s => stars(s.id) < 3) || list.find(s => stars(s.id) < 3 && s.id !== sk.id);
     const msg = st === 3 ? "모두 맞혔어요! 정말 멋져요!" : st === 2 ? "아주 잘했어요! 한 번 더 하면 별 3개도 받을 수 있어요." : st === 1 ? "좋아요! 조금만 더 연습해 봐요." : "괜찮아요. 풀이를 보며 한 번 더 해 봐요.";
     const hr = HERO ? HERO.practiceResultHTML(S, authUser(), activeHero(), P.startScore) : { html: "", leveledUp: false };
+    const wrongCnt = readWrong().length;
     P.state = "done";
     app.innerHTML = `
       <nav class="crumb"><a href="#/g/${sk.grade}">← ${sk.grade}학년</a></nav>
@@ -590,6 +725,7 @@
         ${hr.html}
         <div class="row">
           <a class="btn fill" href="#/p/${sk.id}" data-again>다시 하기</a>
+          ${wrongCnt > 0 ? `<a class="btn line rv-btn" href="#/review">틀린 문제 다시 풀기 · ${wrongCnt}개</a>` : ""}
           ${nx ? `<a class="btn line" href="#/p/${nx.id}">다음: ${nx.name}</a>` : ""}
           <a class="btn line" href="#/g/${sk.grade}">${sk.grade}학년 목록</a>
         </div>
@@ -597,6 +733,150 @@
     window.scrollTo(0, 0);
     app.querySelector("[data-again]").addEventListener("click", e => { e.preventDefault(); startPractice(sk.id); window.scrollTo(0, 0); });
     if (st === 3 || hr.leveledUp) confetti();
+  }
+
+  /* ---------- 오답 다시 풀기 ---------- */
+  function startReview() {
+    stopTimers();
+    currentPage = "review";
+    document.title = "틀린 문제 다시 풀기 · 1you 수학교실";
+    const all = readWrong().sort((a, b) => a.at - b.at);
+    if (!all.length) {
+      RV = null;
+      app.innerHTML = `
+        <nav class="crumb"><a href="#/">← 첫 화면</a></nav>
+        <section class="result rv-empty">
+          <div class="rv-ico" aria-hidden="true">🎉</div>
+          <h1>틀린 문제가 없어요!</h1>
+          <p>연습에서 틀린 문제가 생기면 여기에 차곡차곡 모여요.</p>
+          <div class="row">
+            <a class="btn fill" href="#/">첫 화면</a>
+          </div>
+        </section>`;
+      window.scrollTo(0, 0);
+      return;
+    }
+    const items = all.slice(0, PER);
+    RV = {
+      owner: S.owner || "",
+      items,
+      i: 0,
+      fixed: 0,
+      marks: [],
+      p: null,
+      v: {},
+      f: "a",
+      state: "ask",
+      onSubmit: submitReview,
+      onAdvance: advanceReview
+    };
+    loadReviewProblem();
+    window.scrollTo(0, 0);
+  }
+  function loadReviewProblem() {
+    if (!RV) return;
+    const it = RV.items[RV.i];
+    RV.p = it.p;
+    RV.v = {};
+    RV.state = "ask";
+    RV.f = defaultField(RV.p);
+    drawReview();
+  }
+  function drawReview() {
+    if (!RV) return;
+    const it = RV.items[RV.i];
+    const sk = SKILLS[it.id];
+    const total = RV.items.length;
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/">← 첫 화면</a></nav>
+      <div class="phead rv-head">
+        <div class="phead-title">
+          <h1>틀린 문제 다시 풀기</h1>
+        </div>
+        <ol class="dots" aria-label="${total}문제 중 ${RV.i + 1}번째">${Array.from({ length: total }, (_, i) => `<li class="${RV.marks[i] === true ? "o" : RV.marks[i] === false ? "x" : i === RV.i ? "now" : ""}"></li>`).join("")}</ol>
+      </div>
+      <section class="qcard rv-qcard">
+        <p class="rv-skill">${sk ? `${sk.grade}학년 · ${sk.name}` : ""}</p>
+        <p class="qno">${RV.i + 1} / ${total}</p>
+        <div class="q">${RV.p.q}</div>
+        <div class="ans">${answerArea(RV.p, RV.v, RV.f)}</div>
+        <div class="fb" role="status" aria-live="polite"></div>
+      </section>
+      ${keypad(RV.p)}`;
+  }
+  function submitReview(choice) {
+    if (!RV || RV.state !== "ask") return;
+    const it = RV.items[RV.i];
+    const p = RV.p, v = RV.v;
+    if (p.type === "choice") v.c = choice;
+    else if (!checkReadyOrShake(RV)) return;
+    const ok = check(p, v);
+    RV.marks[RV.i] = ok;
+    S.days[today()] = (S.days[today()] || 0) + 1;
+    save(true);
+    beep(ok);
+    const fb = app.querySelector(".fb");
+    const dot = app.querySelectorAll(".dots li")[RV.i]; if (dot) dot.className = ok ? "o" : "x";
+    markChoices(p, choice);
+    if (ok) {
+      RV.fixed++;
+      removeWrong(wrongSig(it.id, it.p));
+      RV.state = "right";
+      if (fb) {
+        fb.className = "fb good";
+        fb.innerHTML = `<b>해결했어요! 🎉</b>`;
+      }
+      rvTimer = setTimeout(advanceReview, 900);
+    } else {
+      addWrong(it.id, it.p);
+      RV.state = "wrong";
+      if (fb) {
+        fb.className = "fb bad";
+        fb.innerHTML = `<b>아쉬워요.<br>정답은 ${answerHTML(p)}</b>${p.why ? `<p class="why">${p.why}</p>` : ""}<button type="button" class="btn fill" data-key="enter">다음 문제 →</button>`;
+        const btn = fb.querySelector("button");
+        if (btn) btn.focus();
+      }
+      const pad = app.querySelector(".pad"); if (pad) pad.classList.add("off");
+    }
+  }
+  function advanceReview() {
+    if (!RV || RV.state === "ask") return;
+    clearTimeout(rvTimer); rvTimer = null;
+    RV.i++;
+    if (RV.i >= RV.items.length) return finishReview();
+    loadReviewProblem();
+    const qcard = app.querySelector(".qcard");
+    if (qcard) {
+      const topEl = document.querySelector(".top");
+      const headerH = topEl ? topEl.getBoundingClientRect().height : 0;
+      const rect = qcard.getBoundingClientRect();
+      if (rect.top < headerH) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - headerH - 8), behavior: "auto" });
+      }
+    }
+  }
+  function finishReview() {
+    if (!RV) return;
+    stopTimers();
+    const total = RV.items.length;
+    const fixed = RV.fixed;
+    const left = readWrong().length;
+    RV.state = "done";
+    app.innerHTML = `
+      <nav class="crumb"><a href="#/">← 첫 화면</a></nav>
+      <section class="result rv-result">
+        <p class="rname">📝 틀린 문제 다시 풀기</p>
+        <h1>${total}문제 중 ${fixed}문제를 해결했어요</h1>
+        <p>${left > 0 ? `남은 오답이 ${left}개 있어요. 이어서 풀어 볼까요?` : "남은 오답이 없어요! 모두 해결해서 정말 멋져요!"}</p>
+        <div class="row">
+          ${left > 0 ? `<button type="button" class="btn fill" data-rvmore>더 풀기</button>` : ""}
+          <a class="btn ${left > 0 ? "line" : "fill"}" href="#/">첫 화면</a>
+        </div>
+      </section>`;
+    window.scrollTo(0, 0);
+    const more = app.querySelector("[data-rvmore]");
+    if (more) more.addEventListener("click", () => startReview());
+    if ((fixed === total && total > 0) || left === 0) confetti();
   }
 
   /* ---------- 수학 게임 목록 ---------- */
