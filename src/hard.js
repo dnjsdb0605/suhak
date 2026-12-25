@@ -363,6 +363,328 @@
         ans,
         `어떤 수는 ${b} × ${q} = ${j(orig, "이에요")}. 바르게 나누면 ${orig} ÷ ${a} = ${j(ans, "이에요")}.`
       );
+    },
+
+    /* 3학년 · (두 자리)×(한 자리) (어려운 문제) */
+    "g3-m21"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 곱셈식의 빈칸 숫자 구하기
+      if (kind === 0) {
+        let a, b;
+        do {
+          a = R(23, 98);
+          b = R(3, 9);
+        } while ((a % 10) * b < 10);
+        const prod = a * b;
+        const slot = pick([0, 1, 2]);
+        const ans = slot === 0 ? Math.floor(a / 10) : slot === 1 ? a % 10 : b;
+        const aStr = slot < 2 ? mask3(a, slot) : String(a);
+        const bStr = slot === 2 ? B : String(b);
+        return num(
+          `□ 안에 알맞은 한 자리 숫자를 써 보세요.${eq(`${aStr} × ${bStr} = ${prod}`)}`,
+          ans,
+          `□에 ${j(ans, "을를")} 넣으면 ${a} × ${b} = ${j(prod, "이가")} 되어 맞아요.`
+        );
+      }
+
+      // 2) 잘못 계산한 것 (곱해야 할 것을 더함)
+      if (kind === 1) {
+        let orig, b;
+        do {
+          orig = R(14, 96);
+          b = R(3, 9);
+        } while ((orig % 10) * b < 10);
+        const wrongSum = orig + b;
+        const ans = orig * b;
+        return num(
+          `어떤 수에 ${j(b, "을를")} 곱해야 할 것을 잘못하여 더했더니 ${j(wrongSum, "이가")} 되었어요. 바르게 계산한 값은 얼마일까요?`,
+          ans,
+          `어떤 수는 ${wrongSum} − ${b} = ${j(orig, "이에요")}. 바르게 계산하면 ${orig} × ${b} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 3) 숫자 카드 3장(2~9)으로 가장 큰 곱 또는 가장 작은 곱
+      if (kind === 2) {
+        const cards = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3);
+        const sorted = [...cards].sort((x, y) => x - y);
+        const wantMax = pick([true, false]);
+        const two = wantMax ? sorted[1] * 10 + sorted[0] : sorted[1] * 10 + sorted[2];
+        const one = wantMax ? sorted[2] : sorted[0];
+        const ans = two * one;
+        const label = wantMax ? "가장 큰 곱" : "가장 작은 곱";
+        const side = wantMax ? "가장 큰" : "가장 작은";
+        return num(
+          `숫자 카드 ${cardRow(cards)} 세 장을 한 번씩 모두 써서 (두 자리 수) × (한 자리 수)를 만들려고 해요. 만들 수 있는 ${j(label, "은는")} 얼마일까요?`,
+          ans,
+          `${side} 수 ${j(one, "을를")} 한 자리 수에 놓고, 남은 카드로 ${side} 두 자리 수 ${j(two, "을를")} 만들어요. ${two} × ${one} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 4) 조건에 맞는 수: a × □ < N
+      if (kind === 3) {
+        const a = R(14, 89);
+        const ans = R(3, 8);
+        const lo = a * ans;
+        const hi = a * (ans + 1);
+        const N = R(lo + 1, hi);
+        const hiCmp = hi === N ? `${j(N, "과와")} 같아요` : `${N}보다 커요`;
+        return num(
+          `□ 안에 들어갈 수 있는 자연수 중 가장 큰 수를 구해 보세요.${eq(`${a} × ${B} &lt; ${N}`)}`,
+          ans,
+          `${a} × ${ans} = ${j(lo, "은는")} ${N}보다 작고, ${a} × ${ans + 1} = ${j(hi, "은는")} ${hiCmp}. 가장 큰 수는 ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 5) 두 단계 이야기
+      const a = R(14, 48);
+      const b = R(3, 8);
+      const total = a * b;
+      if (pick([true, false])) {
+        const c = R(12, Math.min(total - 15, Math.floor(total * 0.7)));
+        const ans = total - c;
+        const [item, unit, pack, usedVerb] = pick([
+          ["색연필", "자루", "상자", "친구들에게 나누어 주었어요"],
+          ["사탕", "개", "봉지", "친구들에게 나누어 주었어요"],
+          ["쿠키", "개", "상자", "나누어 주었어요"],
+          ["공책", "권", "묶음", "팔았어요"]
+        ]);
+        return num(
+          `한 ${pack}에 ${a}${unit}씩 들어 있는 ${j(item, "이가")} ${b}${pack} 있었어요. 그중에서 ${c}${j(unit, "을를")} ${usedVerb}. 남은 ${j(item, "은는")} 몇 ${unit}일까요?`,
+          ans,
+          `처음에 있던 ${j(item, "은는")} ${a} × ${b} = ${total}${j(unit, "이에요")}. ${c}${j(unit, "을를")} 빼면 ${total} − ${c} = ${ans}${unit} 남아요.`
+        );
+      }
+      const c = R(5, a - 2);
+      const ans = total + c;
+      const [item, unit, pack] = pick([
+        ["연필", "자루", "상자"],
+        ["귤", "개", "봉지"],
+        ["초콜릿", "개", "상자"],
+        ["색종이", "장", "묶음"]
+      ]);
+      return num(
+        `한 ${pack}에 ${a}${unit}씩 들어 있는 ${j(item, "이가")} ${b}${pack} 있고, 낱개로 ${c}${unit} 더 있어요. ${j(item, "은는")} 모두 몇 ${unit}일까요?`,
+        ans,
+        `${b}${pack}에 들어 있는 것은 ${a} × ${b} = ${total}${j(unit, "이에요")}. 낱개 ${c}${j(unit, "을를")} 더하면 ${total} + ${c} = ${com(ans)}${j(unit, "이에요")}.`
+      );
+    },
+
+    /* 3학년 · (세 자리)×(한 자리) (어려운 문제) */
+    "g3-m31"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 곱셈식의 빈칸 숫자 구하기
+      if (kind === 0) {
+        let a, b;
+        do {
+          a = R(124, 896);
+          b = R(3, 9);
+        } while ((a % 10) * b < 10 && (Math.floor(a / 10) % 10) * b < 10);
+        const prod = a * b;
+        const slot = pick([0, 1, 2, 3]);
+        const ans = slot < 3 ? Number(String(a)[slot]) : b;
+        const aStr = slot < 3 ? mask3(a, slot) : String(a);
+        const bStr = slot === 3 ? B : String(b);
+        return num(
+          `□ 안에 알맞은 한 자리 숫자를 써 보세요.${eq(`${aStr} × ${bStr} = ${prod}`)}`,
+          ans,
+          `□에 ${j(ans, "을를")} 넣으면 ${a} × ${b} = ${j(com(prod), "이가")} 되어 맞아요.`
+        );
+      }
+
+      // 2) 잘못 계산한 것 (곱해야 할 것을 뺌)
+      if (kind === 1) {
+        const orig = R(124, 789);
+        const b = R(3, 9);
+        const diff = orig - b;
+        const ans = orig * b;
+        return num(
+          `어떤 수에 ${j(b, "을를")} 곱해야 할 것을 잘못하여 뺐더니 ${j(diff, "이가")} 되었어요. 바르게 계산한 값은 얼마일까요?`,
+          ans,
+          `어떤 수는 ${diff} + ${b} = ${j(orig, "이에요")}. 바르게 계산하면 ${orig} × ${b} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 3) 숫자 카드 4장(2~9)으로 가장 큰 곱 또는 가장 작은 곱
+      if (kind === 2) {
+        const cards = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4);
+        const sorted = [...cards].sort((x, y) => x - y);
+        const wantMax = pick([true, false]);
+        const three = wantMax
+          ? sorted[2] * 100 + sorted[1] * 10 + sorted[0]
+          : sorted[1] * 100 + sorted[2] * 10 + sorted[3];
+        const one = wantMax ? sorted[3] : sorted[0];
+        const ans = three * one;
+        const label = wantMax ? "가장 큰 곱" : "가장 작은 곱";
+        const side = wantMax ? "가장 큰" : "가장 작은";
+        return num(
+          `숫자 카드 ${cardRow(cards)} 네 장을 한 번씩 모두 써서 (세 자리 수) × (한 자리 수)를 만들려고 해요. 만들 수 있는 ${j(label, "은는")} 얼마일까요?`,
+          ans,
+          `${side} 수 ${j(one, "을를")} 한 자리 수에 놓고, 남은 카드로 ${side} 세 자리 수 ${j(three, "을를")} 만들어요. ${three} × ${one} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 4) 두 곱의 차
+      if (kind === 3) {
+        let a, b, c, d, p1, p2;
+        do {
+          a = R(125, 680);
+          b = R(2, 9);
+          c = R(125, 680);
+          d = R(2, 9);
+          p1 = a * b;
+          p2 = c * d;
+        } while (a === c || Math.abs(p1 - p2) < 50);
+        const big = Math.max(p1, p2);
+        const small = Math.min(p1, p2);
+        const ans = big - small;
+        return num(
+          `${a} × ${j(b, "과와")} ${c} × ${d} 가운데 큰 곱에서 작은 곱을 뺀 값을 구해 보세요.`,
+          ans,
+          `${a} × ${b} = ${com(p1)}, ${c} × ${d} = ${j(com(p2), "이에요")}. 큰 곱에서 작은 곱을 빼면 ${com(big)} − ${com(small)} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 5) 두 단계 이야기 (거스름돈)
+      const [item, unit, minP, maxP] = pick([
+        ["지우개", "개", 350, 750],
+        ["연필", "자루", 450, 850],
+        ["볼펜", "자루", 550, 950],
+        ["공책", "권", 650, 950],
+        ["젤리", "봉지", 550, 950],
+        ["초코우유", "개", 650, 950],
+        ["빵", "개", 650, 950],
+        ["스티커", "장", 450, 850]
+      ]);
+      const price = R(minP / 10, maxP / 10) * 10;
+      const pay = pick([5000, 10000]);
+      const maxB = Math.min(pay === 5000 ? 7 : 9, Math.floor((pay - 100) / price));
+      const b = R(pay === 5000 ? 3 : 4, maxB);
+      const cost = price * b;
+      const ans = pay - cost;
+      return num(
+        `한 ${unit}에 ${price}원인 ${j(item, "을를")} ${b}${unit} 사고 ${com(pay)}원을 냈어요. 거스름돈은 몇 원일까요?`,
+        ans,
+        `물건값은 ${price} × ${b} = ${com(cost)}원이에요. 거스름돈은 ${com(pay)} − ${com(cost)} = ${com(ans)}원이에요.`
+      );
+    },
+
+    /* 3학년 · (두 자리)×(두 자리) (어려운 문제) */
+    "g3-m22"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 곱셈식의 빈칸 숫자 구하기
+      if (kind === 0) {
+        let a, b;
+        do {
+          a = R(13, 89);
+          b = R(13, 89);
+        } while (a % 10 === 0 || b % 10 === 0 || a === b);
+        const prod = a * b;
+        const slot = pick([0, 1, 2, 3]);
+        const ans = slot === 0 ? Math.floor(a / 10) : slot === 1 ? a % 10 : slot === 2 ? Math.floor(b / 10) : b % 10;
+        const aStr = slot < 2 ? mask3(a, slot) : String(a);
+        const bStr = slot >= 2 ? mask3(b, slot - 2) : String(b);
+        return num(
+          `□ 안에 알맞은 한 자리 숫자를 써 보세요.${eq(`${aStr} × ${bStr} = ${prod}`)}`,
+          ans,
+          `□에 ${j(ans, "을를")} 넣으면 ${a} × ${b} = ${j(com(prod), "이가")} 되어 맞아요.`
+        );
+      }
+
+      // 2) 잘못 계산한 것 (곱해야 할 것을 더함)
+      if (kind === 1) {
+        let orig, b;
+        do {
+          orig = R(14, 89);
+          b = R(12, 79);
+        } while (orig % 10 === 0 || b % 10 === 0);
+        const wrongSum = orig + b;
+        const ans = orig * b;
+        return num(
+          `어떤 수에 ${j(b, "을를")} 곱해야 할 것을 잘못하여 더했더니 ${j(wrongSum, "이가")} 되었어요. 바르게 계산한 값은 얼마일까요?`,
+          ans,
+          `어떤 수는 ${wrongSum} − ${b} = ${j(orig, "이에요")}. 바르게 계산하면 ${orig} × ${b} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 3) 숫자 카드 3장(1~9) 중 2장을 골라 만든 가장 큰 두 자리 수와 가장 작은 두 자리 수의 곱
+      if (kind === 2) {
+        const cards = pick3Digits();
+        const sorted = [...cards].sort((x, y) => x - y);
+        const big = sorted[2] * 10 + sorted[1];
+        const small = sorted[0] * 10 + sorted[1];
+        const ans = big * small;
+        return num(
+          `숫자 카드 ${cardRow(cards)} 세 장 중에서 두 장을 골라 만들 수 있는 가장 큰 두 자리 수와 가장 작은 두 자리 수의 곱을 구해 보세요.`,
+          ans,
+          `가장 큰 두 자리 수는 ${big}, 가장 작은 두 자리 수는 ${j(small, "이에요")}. 두 수의 곱은 ${big} × ${small} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 4) 조건에 맞는 수: 몇십 × □ > N
+      if (kind === 3) {
+        const tens = R(2, 9) * 10;
+        const ans = R(12, 60);
+        const lo = tens * (ans - 1);
+        const hi = tens * ans;
+        const N = R(lo, hi - 1);
+        const loCmp = lo === N ? `${j(com(N), "과와")} 같고` : `${com(N)}보다 작고`;
+        return num(
+          `□ 안에 들어갈 수 있는 두 자리 수 중 가장 작은 수를 구해 보세요.${eq(`${tens} × ${B} &gt; ${N}`)}`,
+          ans,
+          `${tens} × ${ans - 1} = ${j(com(lo), "은는")} ${loCmp}, ${tens} × ${ans} = ${j(com(hi), "은는")} ${com(N)}보다 커요. 가장 작은 수는 ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 5) 두 단계 이야기
+      const form = pick([0, 1, 2]);
+      if (form === 0) {
+        // 책 전체 쪽수 (500쪽 이하)
+        const a = R(12, 28);
+        const b = R(11, Math.min(18, Math.floor(420 / a)));
+        const read = a * b;
+        const c = R(15, Math.min(75, 500 - read));
+        const ans = read + c;
+        const book = pick(["동화책", "위인전", "과학책", "역사책"]);
+        return num(
+          `하루에 ${a}쪽씩 ${b}일 동안 ${j(book, "을를")} 읽었더니 ${c}쪽이 남았어요. 이 ${j(book, "은는")} 모두 몇 쪽일까요?`,
+          ans,
+          `${b}일 동안 읽은 쪽수는 ${a} × ${b} = ${read}쪽이에요. 남은 ${c}쪽을 더하면 ${read} + ${c} = ${ans}쪽이에요.`
+        );
+      }
+      if (form === 1) {
+        // 버스 (한 대 45명 이하)
+        const a = R(24, 45);
+        const b = R(11, 18);
+        const riding = a * b;
+        const c = R(8, 35);
+        const ans = riding + c;
+        const place = pick(["현장 체험 학습", "수학여행", "박물관 견학", "과학관 견학"]);
+        return num(
+          `${j(place, "을를")} 가려고 한 대에 ${a}명씩 탄 버스 ${b}대가 도착했고, 뒤에 ${c}명이 더 왔어요. 모두 몇 명일까요?`,
+          ans,
+          `버스에 탄 사람은 ${a} × ${b} = ${riding}명이에요. 더 온 ${c}명을 합하면 ${riding} + ${c} = ${com(ans)}명이에요.`
+        );
+      }
+      // a개씩 b줄에서 c개 빼기
+      const a = R(12, 32);
+      const b = R(11, 24);
+      const total = a * b;
+      const c = R(15, Math.min(120, total - 30));
+      const ans = total - c;
+      const [item, unit, act] = pick([
+        ["강당 의자", "개", "치웠어요"],
+        ["화분", "개", "다른 곳으로 옮겼어요"],
+        ["사과", "개", "상자에 따로 담았어요"],
+        ["타일", "장", "떼어 냈어요"]
+      ]);
+      return num(
+        `${j(item, "이가")} 한 줄에 ${a}${unit}씩 ${b}줄 놓여 있었어요. 그중에서 ${c}${j(unit, "을를")} ${act}. 남은 ${j(item, "은는")} 몇 ${unit}일까요?`,
+        ans,
+        `처음에 놓여 있던 것은 ${a} × ${b} = ${total}${j(unit, "이에요")}. ${c}${j(unit, "을를")} 빼면 ${total} − ${c} = ${ans}${unit} 남아요.`
+      );
     }
   };
 })();
