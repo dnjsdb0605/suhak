@@ -40,23 +40,23 @@
       </section>
       <div class="glist">
         <a class="gcard" href="#/tools/blocks">
-          <span class="gcard-ico" aria-hidden="true">🧱</span>
+          ${window.SUHAK_ART.scene("blocks")}
           <span class="gcard-body">
             <b>수 모형</b>
             <small>백·십·일 모형을 자리값 판에 놓아 보고, 10개를 모으거나 풀며 받아올림·받아내림을 설명해요.</small>
             <span class="gcard-tag">수 모형 열기 →</span>
           </span>
         </a>
-        <a class="gcard green" href="#/tools/frac">
-          <span class="gcard-ico" aria-hidden="true">📊</span>
+        <a class="gcard" href="#/tools/frac">
+          ${window.SUHAK_ART.scene("frac")}
           <span class="gcard-body">
             <b>분수 막대</b>
             <small>같은 길이의 막대를 최대 4줄까지 나란히 놓고 분모와 색칠 칸을 바꾸어 분수의 크기를 비교해요.</small>
             <span class="gcard-tag">분수 막대 열기 →</span>
           </span>
         </a>
-        <a class="gcard yellow" href="#/tools/times">
-          <span class="gcard-ico" aria-hidden="true">🔢</span>
+        <a class="gcard" href="#/tools/times">
+          ${window.SUHAK_ART.scene("times")}
           <span class="gcard-body">
             <b>곱셈표</b>
             <small>9×9 곱셈표에서 칸이나 한 단을 가리고 다시 열어 보며 구구단 규칙과 답을 함께 확인해요.</small>

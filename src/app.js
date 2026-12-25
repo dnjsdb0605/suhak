@@ -1,7 +1,7 @@
 /* 1you 수학교실 — 화면과 진도 */
 (() => {
   const { G, check, answerHTML } = window.SUHAK_GEN;
-  const AREAS = window.SUHAK_AREAS, CUR = window.SUHAK_CURRICULUM, GAMES = window.SUHAK_GAMES, NOTES = window.SUHAK_NOTES || {}, HARD = window.SUHAK_HARD || {}, DRILL = window.SUHAK_DRILL, HERO = window.SUHAK_HERO;
+  const AREAS = window.SUHAK_AREAS, CUR = window.SUHAK_CURRICULUM, GAMES = window.SUHAK_GAMES, NOTES = window.SUHAK_NOTES || {}, HARD = window.SUHAK_HARD || {}, DRILL = window.SUHAK_DRILL, HERO = window.SUHAK_HERO, ART = window.SUHAK_ART;
   const $ = s => document.querySelector(s);
   const app = $("#app");
   const PER = 10; // 한 번에 푸는 문제 수
@@ -336,11 +336,21 @@
   window.SUHAK_STORE = { get: () => S, merge, setUser, logout, onSave: f => listeners.push(f) };
 
   function renderStats() {
-    $("#stats").innerHTML = `<span title="연속으로 공부한 날">🔥 연속 <b>${streak()}</b>일</span><span title="오늘 푼 문제">✏️ 오늘 <b>${S.days[today()] || 0}</b>문제</span>`;
-    $("#soundBtn").textContent = S.sound ? "🔊" : "🔈";
+    $("#stats").innerHTML = `<span title="연속으로 공부한 날">연속 <b>${streak()}</b>일</span><span title="오늘 푼 문제">오늘 <b>${S.days[today()] || 0}</b>문제</span>`;
+    $("#soundBtn").innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/>${S.sound ? '<path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>' : '<path d="M16 9.500l5 5M21 9.500l-5 5"/>'}</svg>`;
     $("#soundBtn").setAttribute("aria-label", S.sound ? "소리 끄기" : "소리 켜기");
   }
   $("#soundBtn").addEventListener("click", () => { S.sound = !S.sound; save(false); });
+
+  /* ---------- 수직선 뛰어 세기 (첫 화면·결과 화면) ----------
+     marks: 칸마다 true(맞힘)·false(틀림)·null(아직), from: 왼쪽 끝 수 */
+  function hopsHTML(marks, from, label) {
+    const last = marks.reduce((k, m, i) => (m === null ? k : i), -1);
+    return `<div class="nl" role="img" aria-label="${label}">
+      <span class="nl-0">${from}</span>
+      ${marks.map((m, i) => `<span class="hop${m === true ? " o" : m === false ? " x" : ""}${i === last ? " at" : ""}" style="--i:${i}"><i></i><b>${from + i + 1}</b></span>`).join("")}
+    </div>`;
+  }
 
   /* ---------- 소리 ---------- */
   let ac;
@@ -495,6 +505,7 @@
     RV = null;
     currentPage = "";
     currentGrade = 0;
+    document.body.classList.toggle("playing", /^#\/(p|h)\/|^#\/review$|^#\/game\/(time|stairs)\/./.test(h));
     if (h === "#/daily") { setTab("daily"); return dailyPage(); }
     if ((m = h.match(/^#\/daily\/s\/([^/]+?)(\/v)?$/))) { setTab("daily"); return dailySheetPage(decodeURIComponent(m[1]), !!m[2]); }
     if ((m = h.match(/^#\/daily\/a\/([^/]+)$/))) { setTab("daily"); return dailyAnswerPage(decodeURIComponent(m[1])); }
@@ -557,19 +568,21 @@
     const last = SKILLS[S.last];
     const heroCard = HERO ? HERO.homeCardHTML(S, authUser(), activeHero()) : "";
     const wrongCnt = readWrong().length;
+    const solved = S.days[today()] || 0, from = solved ? Math.floor((solved - 1) / PER) * PER : 0;
     app.innerHTML = `
-      <section class="hero${heroCard ? " hero-split" : ""}">
+      <section class="hero home${heroCard ? " hero-split" : ""}">
         <div class="hero-copy">
           <h1>오늘도 수학 한 걸음!</h1>
-          <p>학년을 고르고 배울 내용을 하나씩 풀어 보세요. 10문제를 풀면 별을 받아요.</p>
-          ${last && last.on ? `<a class="btn fill" href="#/p/${last.id}">이어서 하기 · ${last.grade}학년 ${last.name}</a>` : ""}
+          <p>${solved ? `오늘 ${solved}문제를 풀었어요. ${streak() > 1 ? `${streak()}일째 이어서 공부하고 있어요!` : "한 문제에 한 칸씩 앞으로 가요."}` : "한 문제를 풀면 수직선에서 한 칸 뛰어요. 학년을 골라 시작해 보세요."}</p>
+          ${last && last.on ? `<a class="btn go" href="#/p/${last.id}">이어서 하기 · ${last.grade}학년 ${last.name}</a>` : ""}
         </div>
         ${heroCard}
+        ${hopsHTML(Array.from({ length: PER }, (_, i) => (from + i < solved ? true : null)), from, `오늘 ${solved}문제를 풀었어요`)}
       </section>
       ${wrongCnt > 0 ? `<a class="rv-banner" href="#/review">
-        <span class="rv-bico" aria-hidden="true">📝</span>
+        <span class="rv-bico" aria-hidden="true">${wrongCnt}</span>
         <span class="rv-bbody">
-          <b>틀린 문제 다시 풀기 · ${wrongCnt}개</b>
+          <b>틀린 문제 다시 풀기<span class="sr"> ${wrongCnt}개</span></b>
           <small>연습에서 틀렸던 문제를 다시 풀어 해결해 보세요</small>
         </span>
         <span class="rv-bgo" aria-hidden="true">→</span>
@@ -579,13 +592,16 @@
         ${[1, 2, 3, 4, 5, 6].map(g => {
           const sk = gradeSkills(g).filter(s => s.on), got = sk.reduce((t, s) => t + stars(s.id), 0), max = sk.length * 3;
           return `<a class="grade g${g}${S.grade === g ? " mine" : ""}" href="#/g/${g}">
-            <span class="gnum">${g}<small>학년</small></span>
-            <span class="gmeta">배울 내용 ${sk.length}개 · ★ ${got}/${max}</span>
+            <span class="cover">
+              <span class="gnum">${g}<small>학년</small></span>
+              ${ART.cover(g)}
+            </span>
+            ${S.grade === g ? `<span class="gmine">내 학년</span>` : ""}
+            <span class="gmeta">배울 내용 ${sk.length}개<span>★ ${got}/${max}</span></span>
             <span class="bar"><i style="width:${max ? (got / max) * 100 : 0}%"></i></span>
           </a>`;
         }).join("")}
-      </div>
-      <p class="note">매일 조금씩 새 배울 내용이 늘어나요. 회색 카드는 곧 나와요.</p>`;
+      </div>`;
   }
 
   /* ---------- 학년 화면 ---------- */
@@ -604,25 +620,31 @@
     app.innerHTML = `
       <nav class="crumb"><a href="#/">← 학년 고르기</a></nav>
       <header class="ghead g${g}">
-        <h1>${g}학년</h1>
-        <p>★ ${got}/${on.length * 3} · 배울 내용 ${on.length}개${all.length > on.length ? ` (곧 나와요 ${all.length - on.length}개)` : ""}</p>
+        <div class="ghead-copy">
+          <h1>${g}학년</h1>
+          <p>배울 내용 ${on.length}개 · ★ ${got}/${on.length * 3}${all.length > on.length ? ` (곧 나와요 ${all.length - on.length}개)` : ""}</p>
+          ${next ? `<a class="next" href="#/p/${next.id}"><span><small>오늘의 추천</small><b>${next.name}</b></span><span class="btn fill">시작하기</span></a>`
+                 : on.length ? `<p class="next done">${g}학년 배울 내용을 모두 별 3개로 마쳤어요!</p>` : ""}
+        </div>
+        ${ART.cover(g)}
       </header>
       ${games.filter(x => x.area === "top").map(gameCard).join("")}
-      ${next ? `<a class="next" href="#/p/${next.id}"><small>오늘의 추천</small><b>${next.name}</b><span class="btn fill">시작하기</span></a>`
-             : on.length ? `<p class="next done">🎉 ${g}학년 배울 내용을 모두 별 3개로 마쳤어요!</p>` : ""}
       ${AREAS.map(a => {
         const list = all.filter(s => s.area === a.id);
         if (!list.length) return "";
         return `<section class="area c-${a.color}">
           <h2>${a.name}</h2>
-          <div class="skills">
+          <ol class="toc">
             ${list.map(s => {
-              if (!s.on) return `<div class="skill soon" aria-disabled="true"><span class="sname">${s.name}</span><span class="smeta">곧 나와요</span></div>`;
-              const card = `<a class="skill" href="#/p/${s.id}"><span class="sname">${s.name}</span>${starHTML(stars(s.id))}<span class="smeta">${S.skills[s.id] ? `푼 문제 ${S.skills[s.id].solved}개` : "처음 해 봐요"}</span></a>`;
-              if (!HARD[s.id]) return card;
-              return `<div class="skill-wrap">${card}<a class="hard-link" href="#/h/${s.id}"><span class="hl-lbl">🔥 어려운 문제</span>${starHTML(hardStars(s.id))}</a></div>`;
+              const no = `<span class="tno" aria-hidden="true">${all.indexOf(s) + 1}</span>`;
+              if (!s.on) return `<li class="toc-row soon">${no}<span class="tmain"><span class="sname">${s.name}</span><span class="smeta">곧 나와요</span></span></li>`;
+              const rec = S.skills[s.id];
+              return `<li class="toc-row">
+                <a class="toc-a" href="#/p/${s.id}">${no}<span class="tmain"><span class="sname">${s.name}</span><span class="smeta">${rec ? `푼 문제 ${rec.solved}개` : "처음 해 봐요"}</span></span>${starHTML(stars(s.id))}</a>
+                ${HARD[s.id] ? `<a class="hard-link" href="#/h/${s.id}"><span class="hl-lbl">어려운 문제</span>${starHTML(hardStars(s.id))}</a>` : ""}
+              </li>`;
             }).join("")}
-          </div>
+          </ol>
           ${games.filter(x => x.area === a.id).map(gameCard).join("")}
         </section>`;
       }).join("")}`;
@@ -653,8 +675,8 @@
       <div class="phead">
         <div class="phead-title">
           <h1>${sk.name}</h1>
-          ${P.hard ? `<span class="hard-badge">🔥 어려운 문제</span>` : ""}
-          ${NOTES[sk.id] ? `<button type="button" class="btn line sm" id="openNote">📖 개념 보기</button>` : ""}
+          ${P.hard ? `<span class="hard-badge">어려운 문제</span>` : ""}
+          ${NOTES[sk.id] ? `<button type="button" class="btn line sm" id="openNote">개념 보기</button>` : ""}
         </div>
         <ol class="dots" aria-label="${PER}문제 중 ${P.i + 1}번째">${Array.from({ length: PER }, (_, i) => `<li class="${P.marks[i] === true ? "o" : P.marks[i] === false ? "x" : i === P.i ? "now" : ""}"></li>`).join("")}</ol>
       </div>
@@ -734,9 +756,10 @@
     app.innerHTML = `
       <nav class="crumb"><a href="#/g/${sk.grade}">← ${sk.grade}학년</a></nav>
       <section class="result">
-        <p class="rname">${sk.grade}학년 · ${sk.name}${isHard ? " · 🔥 어려운 문제" : ""}</p>
+        <p class="rname">${sk.grade}학년 · ${sk.name}${isHard ? " · 어려운 문제" : ""}</p>
         <div class="bigstars">${starHTML(st)}</div>
         <h1>${PER}문제 중 ${n}문제 맞혔어요</h1>
+        ${hopsHTML(P.marks.slice(0, PER), 0, `${PER}문제 가운데 ${n}문제를 맞혔어요`)}
         <p>${msg}${st > before ? " 새 별을 받았어요!" : ""}</p>
         ${hr.html}
         <div class="row">
@@ -744,7 +767,7 @@
           ${wrongCnt > 0 ? `<a class="btn line rv-btn" href="#/review">틀린 문제 다시 풀기 · ${wrongCnt}개</a>` : ""}
           ${isHard
             ? `<a class="btn line" href="#/p/${sk.id}">원래 문제 풀기</a>`
-            : `${st === 3 && HARD[sk.id] ? `<a class="btn line hard-go" href="#/h/${sk.id}">🔥 어려운 문제 도전</a>` : ""}${nx ? `<a class="btn line" href="#/p/${nx.id}">다음: ${nx.name}</a>` : ""}`}
+            : `${st === 3 && HARD[sk.id] ? `<a class="btn line hard-go" href="#/h/${sk.id}">어려운 문제 도전</a>` : ""}${nx ? `<a class="btn line" href="#/p/${nx.id}">다음: ${nx.name}</a>` : ""}`}
           <a class="btn line" href="#/g/${sk.grade}">${sk.grade}학년 목록</a>
         </div>
       </section>`;
@@ -883,7 +906,7 @@
     app.innerHTML = `
       <nav class="crumb"><a href="#/">← 첫 화면</a></nav>
       <section class="result rv-result">
-        <p class="rname">📝 틀린 문제 다시 풀기</p>
+        <p class="rname">틀린 문제 다시 풀기</p>
         <h1>${total}문제 중 ${fixed}문제를 해결했어요</h1>
         <p>${left > 0 ? `남은 오답이 ${left}개 있어요. 이어서 풀어 볼까요?` : "남은 오답이 없어요! 모두 해결해서 정말 멋져요!"}</p>
         <div class="row">
@@ -908,47 +931,47 @@
       </section>
       <div class="glist">
         <a class="gcard" href="#/game/time">
-          <span class="gcard-ico" aria-hidden="true">⏱️</span>
+          ${ART.scene("time")}
           <span class="gcard-body">
             <b>60초 타임어택</b>
             <small>60초 동안 문제를 최대한 많이 맞혀 보세요. 연속으로 맞히면 콤보가 올라가요.</small>
             <span class="gcard-tag">${best > 0 ? `내 최고 기록 ${best}점` : "바로 도전하기 →"}</span>
           </span>
         </a>
-        <a class="gcard green" href="#/game/match">
-          <span class="gcard-ico" aria-hidden="true">🃏</span>
+        <a class="gcard" href="#/game/match">
+          ${ART.scene("match")}
           <span class="gcard-body">
             <b>짝 맞추기</b>
             <small>카드 12장 속에서 문제와 답의 짝을 모두 찾아 보세요. 적게 누를수록 좋아요.</small>
             <span class="gcard-tag">${mBest > 0 ? `내 최소 기록 ${mBest}번` : "바로 도전하기 →"}</span>
           </span>
         </a>
-        <a class="gcard red" href="#/game/balloon">
-          <span class="gcard-ico" aria-hidden="true">🎈</span>
+        <a class="gcard" href="#/game/balloon">
+          ${ART.scene("balloon")}
           <span class="gcard-body">
             <b>정답 풍선 터뜨리기</b>
             <small>떠오르는 풍선 중 정답 풍선을 터뜨려요</small>
             <span class="gcard-tag">${bBest > 0 ? `내 최고 기록 ${bBest}점` : "바로 도전하기 →"}</span>
           </span>
         </a>
-        <a class="gcard purple" href="#/game/team">
-          <span class="gcard-ico" aria-hidden="true">⚔️</span>
+        <a class="gcard" href="#/game/team">
+          ${ART.scene("team")}
           <span class="gcard-body">
             <b>두 팀 대결</b>
             <small>전자칠판에서 두 팀이 나란히 풀어요</small>
             <span class="gcard-tag">바로 대결하기 →</span>
           </span>
         </a>
-        <a class="gcard teal" href="#/game/line">
-          <span class="gcard-ico" aria-hidden="true">🐸</span>
+        <a class="gcard" href="#/game/line">
+          ${ART.scene("line")}
           <span class="gcard-body">
             <b>수직선 점프</b>
             <small>개구리를 수직선의 알맞은 자리로 점프시켜요</small>
             <span class="gcard-tag">${lBest > 0 ? `내 최고 기록 ${lBest}점` : "바로 도전하기 →"}</span>
           </span>
         </a>
-        <a class="gcard yellow" href="#/game/bingo">
-          <span class="gcard-ico" aria-hidden="true">🎯</span>
+        <a class="gcard" href="#/game/bingo">
+          ${ART.scene("bingo")}
           <span class="gcard-body">
             <b>수 빙고</b>
             <small>문제의 답을 빙고판에서 찾아 가로·세로·대각선 줄을 완성해요</small>
@@ -956,39 +979,39 @@
           </span>
         </a>
         <a class="gcard" href="#/game/puzzle">
-          <span class="gcard-ico" aria-hidden="true">🧩</span>
+          ${ART.scene("puzzle")}
           <span class="gcard-body">
             <b>도형 퍼즐</b>
             <small>패턴 블록으로 빈 모양을 빈틈없이 채워요</small>
             <span class="gcard-tag">완성한 단계 ${pzDone}/${PUZZLE_LEVELS.length}</span>
           </span>
         </a>
-        <a class="gcard green" href="#/game/make">
-          <span class="gcard-ico" aria-hidden="true">🔢</span>
+        <a class="gcard" href="#/game/make">
+          ${ART.scene("make")}
           <span class="gcard-body">
             <b>수 만들기 퍼즐</b>
             <small>수 카드와 +−×÷로 목표 수를 만들어요</small>
             <span class="gcard-tag">${mkBest > 0 ? `내 최고 기록 ${mkBest}문제` : "바로 도전하기 →"}</span>
           </span>
         </a>
-        <a class="gcard purple" href="#/game/updown">
-          <span class="gcard-ico" aria-hidden="true">🔍</span>
+        <a class="gcard" href="#/game/updown">
+          ${ART.scene("updown")}
           <span class="gcard-body">
             <b>업다운 수 맞히기</b>
             <small>힌트를 보고 숨은 수를 적은 횟수로 맞혀요</small>
             <span class="gcard-tag">${udBest > 0 ? `내 최소 기록 ${udBest}번` : "바로 도전하기 →"}</span>
           </span>
         </a>
-        <a class="gcard yellow" href="#/game/shop">
-          <span class="gcard-ico" aria-hidden="true">🏪</span>
+        <a class="gcard" href="#/game/shop">
+          ${ART.scene("shop")}
           <span class="gcard-body">
             <b>문구점 거스름돈</b>
             <small>물건값을 동전·지폐로 내고 거스름돈을 계산해요</small>
             <span class="gcard-tag">${shBest > 0 ? `내 최고 기록 ${shBest}문제` : "바로 도전하기 →"}</span>
           </span>
         </a>
-        <a class="gcard green" href="#/game/stairs">
-          <span class="gcard-ico" aria-hidden="true">🪜</span>
+        <a class="gcard" href="#/game/stairs">
+          ${ART.scene("stairs")}
           <span class="gcard-body">
             <b>계단 오르기</b>
             <small>맞히면 한 칸 올라가고 틀리면 한 칸 내려가요</small>
@@ -1007,9 +1030,12 @@
     const on = gradeSkills(taGrade).filter(s => s.on);
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>⏱️ 60초 타임어택</h1>
-        <p>학년과 배울 내용을 고르면 바로 60초 도전이 시작돼요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>60초 타임어택</h1>
+          <p>학년과 배울 내용을 고르면 바로 60초 도전이 시작돼요.</p>
+        </div>
+        ${ART.scene("time")}
       </section>
       <div class="gpicks" role="tablist" aria-label="학년 고르기">
         ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === taGrade ? " on" : ""}" data-tgrade="${n}" role="tab" aria-selected="${n === taGrade}">${n}학년</button>`).join("")}
@@ -1243,9 +1269,12 @@
     const on = gradeSkills(matchGrade).filter(s => isMatchSkill(s.id));
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>🃏 짝 맞추기</h1>
-        <p>학년과 배울 내용을 고르면 문제 6개와 답 6개로 카드 게임이 시작돼요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>짝 맞추기</h1>
+          <p>학년과 배울 내용을 고르면 문제 6개와 답 6개로 카드 게임이 시작돼요.</p>
+        </div>
+        ${ART.scene("match")}
       </section>
       <div class="gpicks" role="tablist" aria-label="학년 고르기">
         ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === matchGrade ? " on" : ""}" data-mgrade="${n}" role="tab" aria-selected="${n === matchGrade}">${n}학년</button>`).join("")}
@@ -1527,9 +1556,12 @@
     const on = gradeSkills(blGrade).filter(s => isBalloonSkill(s.id));
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>🎈 정답 풍선 터뜨리기</h1>
-        <p>학년과 배울 내용을 고르면 떠오르는 풍선 속에서 정답을 찾는 게임이 시작돼요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>정답 풍선 터뜨리기</h1>
+          <p>학년과 배울 내용을 고르면 떠오르는 풍선 속에서 정답을 찾는 게임이 시작돼요.</p>
+        </div>
+        ${ART.scene("balloon")}
       </section>
       <div class="gpicks" role="tablist" aria-label="학년 고르기">
         ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === blGrade ? " on" : ""}" data-bgrade="${n}" role="tab" aria-selected="${n === blGrade}">${n}학년</button>`).join("")}
@@ -1792,9 +1824,12 @@
     const on = gradeSkills(tmGrade).filter(s => isBalloonSkill(s.id));
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>⚔️ 두 팀 대결</h1>
-        <p>교실 전자칠판에서 🔵 파랑 팀과 🔴 빨강 팀이 나란히 서서 먼저 목표 점수에 도전해요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>두 팀 대결</h1>
+          <p>교실 전자칠판에서 파랑 팀과 빨강 팀이 나란히 서서 먼저 목표 점수에 도전해요.</p>
+        </div>
+        ${ART.scene("team")}
       </section>
       <div class="gpicks" role="tablist" aria-label="학년 고르기">
         ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === tmGrade ? " on" : ""}" data-tmgrade="${n}" role="tab" aria-selected="${n === tmGrade}">${n}학년</button>`).join("")}
@@ -2334,9 +2369,12 @@
     document.title = "수직선 점프 · 1you 수학교실";
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>🐸 수직선 점프</h1>
-        <p>학년을 고르면 10문제 도전이 시작돼요. 개구리가 알맞은 눈금으로 점프하게 눌러 주세요!</p>
+      <section class="hero pick">
+        <div>
+          <h1>수직선 점프</h1>
+          <p>학년을 고르면 10문제 도전이 시작돼요. 개구리가 알맞은 눈금으로 점프하게 눌러 주세요!</p>
+        </div>
+        ${ART.scene("line")}
       </section>
       <div class="ln-grades">
         ${[1, 2, 3, 4, 5, 6].map(g => {
@@ -2652,9 +2690,12 @@
     const on = gradeSkills(bgGrade).filter(s => isBingoSkill(s.id));
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>🎯 수 빙고</h1>
-        <p>학년과 배울 내용을 고르면 빙고판이 열려요. 문제의 답을 찾아 가로·세로·대각선 빙고를 완성해 보세요!</p>
+      <section class="hero pick">
+        <div>
+          <h1>수 빙고</h1>
+          <p>학년과 배울 내용을 고르면 빙고판이 열려요. 문제의 답을 찾아 가로·세로·대각선 빙고를 완성해 보세요!</p>
+        </div>
+        ${ART.scene("bingo")}
       </section>
       <div class="gpicks" role="tablist" aria-label="학년 고르기">
         ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === bgGrade ? " on" : ""}" data-bggrade="${n}" role="tab" aria-selected="${n === bgGrade}">${n}학년</button>`).join("")}
@@ -3109,9 +3150,12 @@
     const done = puzzleDoneCount();
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>🧩 도형 퍼즐</h1>
-        <p>패턴 블록으로 빈 모양을 빈틈없이 채워 보세요. <b>완성한 단계 ${done}/${PUZZLE_LEVELS.length}</b></p>
+      <section class="hero pick">
+        <div>
+          <h1>도형 퍼즐</h1>
+          <p>패턴 블록으로 빈 모양을 빈틈없이 채워 보세요. <b>완성한 단계 ${done}/${PUZZLE_LEVELS.length}</b></p>
+        </div>
+        ${ART.scene("puzzle")}
       </section>
       <div class="pz-lvgrid">
         ${PUZZLE_LEVELS.map(lv => {
@@ -3535,9 +3579,12 @@
     document.title = "수 만들기 퍼즐 · 1you 수학교실";
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>🔢 수 만들기 퍼즐</h1>
-        <p>주어진 수 카드를 모두 한 번씩 써서 목표 수를 만들어 보세요. 한 판에 ${MAKE_PER}문제예요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>수 만들기 퍼즐</h1>
+          <p>주어진 수 카드를 모두 한 번씩 써서 목표 수를 만들어 보세요. 한 판에 ${MAKE_PER}문제예요.</p>
+        </div>
+        ${ART.scene("make")}
       </section>
       <div class="mk-lvgrid">
         ${MAKE_LEVELS.map(lv => {
@@ -3956,9 +4003,12 @@
     document.title = "업다운 수 맞히기 · 1you 수학교실";
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>🔍 업다운 수 맞히기</h1>
-        <p>힌트를 보고 숨은 수를 최대한 적은 횟수로 맞혀 보세요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>업다운 수 맞히기</h1>
+          <p>힌트를 보고 숨은 수를 최대한 적은 횟수로 맞혀 보세요.</p>
+        </div>
+        ${ART.scene("updown")}
       </section>
       <div class="ud-lvgrid">
         ${UPDOWN_LEVELS.map(lv => {
@@ -4297,9 +4347,12 @@
     document.title = "문구점 거스름돈 · 1you 수학교실";
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero">
-        <h1>🏪 문구점 거스름돈</h1>
-        <p>물건값을 동전과 지폐로 내고, 거스름돈을 계산해 보세요. 한 판에 ${SHOP_PER}문제예요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>문구점 거스름돈</h1>
+          <p>물건값을 동전과 지폐로 내고, 거스름돈을 계산해 보세요. 한 판에 ${SHOP_PER}문제예요.</p>
+        </div>
+        ${ART.scene("shop")}
       </section>
       <div class="sh-lvgrid">
         ${SHOP_LEVELS.map(lv => {
@@ -4644,9 +4697,12 @@
     const on = gradeSkills(stGrade).filter(s => s.on);
     app.innerHTML = `
       <nav class="crumb"><a href="#/games">← 수학 게임</a></nav>
-      <section class="hero st-hero">
-        <h1>🪜 계단 오르기</h1>
-        <p>학년과 배울 내용을 골라 10칸 꼭대기까지 올라가 보세요. 적은 문제로 도착할수록 좋아요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>계단 오르기</h1>
+          <p>학년과 배울 내용을 골라 10칸 꼭대기까지 올라가 보세요. 적은 문제로 도착할수록 좋아요.</p>
+        </div>
+        ${ART.scene("stairs")}
       </section>
       <div class="gpicks" role="tablist" aria-label="학년 고르기">
         ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick st-gpick${n === stGrade ? " on" : ""}" data-stgrade="${n}" role="tab" aria-selected="${n === stGrade}">${n}학년</button>`).join("")}
@@ -4960,7 +5016,7 @@
     }
     app.innerHTML = `
       <section class="ws-ctrl no-print">
-        <h1>📄 학습지 만들기</h1>
+        <h1>학습지 만들기</h1>
         <p class="ws-desc">학년과 배울 내용을 고르면 A4에 바로 인쇄할 수 있는 수학 학습지를 만들어 드려요.</p>
         <div class="ws-step">
           <div class="ws-step-head"><p class="ws-label">0. 모양 고르기</p></div>
@@ -4996,7 +5052,7 @@
         </div>
         <div class="ws-acts">
           <button type="button" class="btn fill" id="ws-make">${isExam ? "단원 평가 만들기" : "학습지 만들기"}</button>
-          ${wsItems ? `<button type="button" class="btn line" id="ws-regen">다른 문제로 바꾸기</button><button type="button" class="btn fill" id="ws-print">🖨️ 인쇄하기</button>` : ""}
+          ${wsItems ? `<button type="button" class="btn line" id="ws-regen">다른 문제로 바꾸기</button><button type="button" class="btn fill" id="ws-print">인쇄하기</button>` : ""}
         </div>
         <p class="ws-msg" id="ws-msg" role="alert"></p>
       </section>
@@ -5064,7 +5120,7 @@
             </div>
           </div>
         </section>
-        <div class="note-tip"><b>💡 틀리기 쉬운 점</b>${n.tip}</div>
+        <div class="note-tip"><b>틀리기 쉬운 점</b>${n.tip}</div>
         ${inDialog
           ? `<div class="note-acts"><button type="button" class="btn fill" data-nclose>닫고 이어서 풀기</button></div>`
           : `<div class="note-acts">
@@ -5092,9 +5148,12 @@
     noteGrade = g || noteGrade || S.grade || 1;
     const listAll = gradeSkills(noteGrade).filter(s => !!NOTES[s.id]);
     app.innerHTML = `
-      <section class="hero">
-        <h1>📖 개념 노트</h1>
-        <p>학년과 배울 내용을 고르면 핵심 개념과 예제를 한눈에 복습할 수 있어요.</p>
+      <section class="hero pick">
+        <div>
+          <h1>개념 노트</h1>
+          <p>학년과 배울 내용을 고르면 핵심 개념과 예제를 한눈에 복습할 수 있어요.</p>
+        </div>
+        ${ART.scene("note")}
       </section>
       <div class="gpicks" role="tablist" aria-label="학년 고르기">
         ${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="gpick${n === noteGrade ? " on" : ""}" data-ngrade="${n}" role="tab" aria-selected="${n === noteGrade}">${n}학년</button>`).join("")}
@@ -5193,7 +5252,7 @@
 
     app.innerHTML = `
       <div class="dl-sec-head">
-        <h2 class="sec">✏️ 오늘의 연산</h2>
+        <h1 class="sec">오늘의 연산</h1>
         <span class="dl-date">${todayKorean()}</span>
       </div>
       <div class="dl-today">
@@ -5213,7 +5272,7 @@
       </div>
 
       <section class="ws-ctrl">
-        <h1>🧮 골라서 만들기</h1>
+        <h1>골라서 만들기</h1>
         <p class="ws-desc">학년과 학기, 연습할 연산 유형을 골라 나만의 연산 문제지를 만들 수 있어요.</p>
         <div class="ws-step">
           <div class="ws-step-head"><p class="ws-label">1. 학년 고르기</p></div>
@@ -5267,7 +5326,7 @@
       </section>
 
       <section class="dl-lookup">
-        <h2>🔍 문제지 번호로 정답 보기</h2>
+        <h2>문제지 번호로 정답 보기</h2>
         <p>인쇄한 문제지 위에 적힌 문제지 번호를 입력하면 정답만 바로 확인할 수 있어요.</p>
         <form class="dl-lookup-row" id="dl-lookup-form" novalidate>
           <input type="text" class="dl-code-in" id="dl-code-in" placeholder="예: d31a-20-4821" autocomplete="off" spellcheck="false" aria-label="문제지 번호">
@@ -5396,7 +5455,7 @@
           <button type="button" class="btn fill sm" id="dl-grade-top">정답 확인</button>
           <button type="button" class="btn line sm" id="dl-toggle-ans" aria-expanded="false">전체 답 보기</button>
           <button type="button" class="btn line sm" id="dl-regen">다른 문제로 바꾸기</button>
-          <button type="button" class="btn line sm" id="dl-print">🖨️ 인쇄하기</button>
+          <button type="button" class="btn line sm" id="dl-print">인쇄하기</button>
         </div>
       </div>
 
@@ -5577,7 +5636,7 @@
         <nav class="crumb"><a href="#/daily">← 매일 연산</a></nav>
         <div class="dl-bar-acts">
           <a class="btn line sm" href="#/daily/s/${escHTML(code)}">이 문제지 풀기</a>
-          <button type="button" class="btn fill sm" id="dl-ans-print">🖨️ 인쇄하기</button>
+          <button type="button" class="btn fill sm" id="dl-ans-print">인쇄하기</button>
         </div>
       </div>
       <section class="dl-paper">
@@ -5631,6 +5690,18 @@
     else if (k === "Tab" || k === "ArrowRight" || k === "ArrowDown" || k === "/") { if (sess.state === "ask") { e.preventDefault(); pressKey(sess, e.shiftKey && k === "Tab" ? "back" : "tab"); } }
     else if (k === "ArrowLeft" || k === "ArrowUp") { if (sess.state === "ask") { e.preventDefault(); pressKey(sess, "back"); } }
   });
+
+  // 식이 문제 칸보다 길면 한 줄에 들어가게 글자를 줄여요
+  function fitEq() {
+    app.querySelectorAll(".qcard .eq").forEach(el => {
+      el.style.fontSize = "";
+      const w = el.clientWidth, need = el.scrollWidth;
+      if (w > 0 && need > w + 1) el.style.fontSize = `${Math.max(17, Math.floor(parseFloat(getComputedStyle(el).fontSize) * (w / need) * 0.98))}px`;
+    });
+  }
+  new MutationObserver(fitEq).observe(app, { childList: true, subtree: true });
+  window.addEventListener("resize", fitEq);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitEq);
 
   window.addEventListener("suhak-auth", redrawUserPages);
 

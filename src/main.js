@@ -5,6 +5,7 @@ import "./notes.js";
 import "./gen.js";
 import "./hard.js";
 import "./drill.js";
+import "./art.js";
 import "./tools.js";
 import "./hero.js";
 import "./app.js";

@@ -31,24 +31,23 @@
     <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true"><g fill="none" stroke-width="7" stroke-linecap="round"><path d="M12 30a20 20 0 0 1 16-17" stroke="#4285F4"/><path d="M36 13a20 20 0 0 1 16 17" stroke="#34A853"/><path d="M14 40a20 20 0 0 0 36 0" stroke="#FBBC04"/></g><circle cx="32" cy="31" r="5" fill="#EA4335"/></svg>
     <span>1you <b>수학교실</b></span>
   </a>
+  <nav class="tabs" id="tabs" aria-label="메뉴">
+    <div class="tabs-in">
+      <a href="#/" data-tab="practice">학년별 연습</a>
+      <a href="#/daily" data-tab="daily">매일 연산</a>
+      <a href="#/games" data-tab="games">수학 게임</a>
+      <a href="#/sheet" data-tab="sheet">학습지</a>
+      <a href="#/notes" data-tab="notes">개념 노트</a>
+      <a href="#/tools" data-tab="tools">수학 도구</a>
+      <a href="#/hero" data-tab="hero">내 캐릭터</a>
+    </div>
+  </nav>
   <div class="stats" id="stats" aria-live="polite"></div>
   <div class="tools">
-    <button type="button" class="icon" id="soundBtn" aria-label="소리 끄기">🔊</button>
+    <button type="button" class="icon" id="soundBtn" aria-label="소리 끄기"></button>
     <div id="acct"></div>
   </div>
 </header>
-
-<nav class="tabs" id="tabs" aria-label="메뉴">
-  <div class="tabs-in">
-    <a href="#/" data-tab="practice">학년별 연습</a>
-    <a href="#/daily" data-tab="daily">매일 연산</a>
-    <a href="#/games" data-tab="games">수학 게임</a>
-    <a href="#/sheet" data-tab="sheet">학습지</a>
-    <a href="#/notes" data-tab="notes">개념 노트</a>
-    <a href="#/tools" data-tab="tools">수학 도구</a>
-    <a href="#/hero" data-tab="hero">내 캐릭터</a>
-  </div>
-</nav>
 
 <main id="app"></main>
 
