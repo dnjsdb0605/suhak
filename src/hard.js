@@ -2,7 +2,7 @@
    문제 하나 = { q: 문제(HTML), type, ans, why, choices? } (gen.js와 같은 모양)
    도우미는 window.SUHAK_GEN.util에서 가져와요. */
 (() => {
-  const { R, pick, shuffle, com, j, B, eq, num } = window.SUHAK_GEN.util;
+  const { R, pick, shuffle, gcd, com, dec, F, j, B, eq, num } = window.SUHAK_GEN.util;
 
   const PLACES = ["백의 자리", "십의 자리", "일의 자리"];
   const mask3 = (n, pos) => {
@@ -685,6 +685,390 @@
         ans,
         `처음에 놓여 있던 것은 ${a} × ${b} = ${total}${j(unit, "이에요")}. ${c}${j(unit, "을를")} 빼면 ${total} − ${c} = ${ans}${unit} 남아요.`
       );
+    },
+
+    /* 3학년 · (두 자리)÷(한 자리) (어려운 문제) */
+    "g3-d21"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) □ ÷ b = q ⋯ r 에서 □ 구하기 (□는 두 자리 수)
+      if (kind === 0) {
+        const b = R(3, 9);
+        const r = R(1, b - 1);
+        const minQ = Math.max(2, Math.ceil((10 - r) / b));
+        const maxQ = Math.floor((99 - r) / b);
+        const q = R(minQ, maxQ);
+        const ans = b * q + r;
+        return num(
+          `□ 안에 알맞은 수를 구해 보세요.${eq(`${B} ÷ ${b} = ${q} ⋯ ${r}`)}`,
+          ans,
+          `□ = ${b} × ${q} + ${r} = ${b * q} + ${r} = ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 2) □ ÷ b = q ⋯ △ 에서 나머지 △가 가장 클 때 □ 구하기 (□는 두 자리 수)
+      if (kind === 1) {
+        const b = R(3, 9);
+        const maxR = b - 1;
+        const minQ = Math.max(2, Math.ceil((10 - maxR) / b));
+        const maxQ = Math.floor((99 - maxR) / b);
+        const q = R(minQ, maxQ);
+        const ans = b * q + maxR;
+        return num(
+          `나머지 △가 가장 클 때 □ 안에 알맞은 수를 구해 보세요.${eq(`${B} ÷ ${b} = ${q} ⋯ △`)}`,
+          ans,
+          `나머지는 나누는 수 ${b}보다 작아야 하므로 가장 큰 나머지는 ${j(maxR, "이에요")}. □ = ${b} × ${q} + ${maxR} = ${b * q} + ${maxR} = ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 3) 잘못 나눈 식에서 바르게 계산한 몫과 나머지 구하기
+      if (kind === 2) {
+        const [a, b] = shuffle([3, 4, 5, 6, 7, 8, 9]).slice(0, 2);
+        const minN = Math.max(10, a * 2, b * 2);
+        const cands = [];
+        for (let n = minN; n <= 99; n++) {
+          if (n % b !== 0) cands.push(n);
+        }
+        const orig = pick(cands);
+        const q = Math.floor(orig / b);
+        const r = orig % b;
+        const ansQ = Math.floor(orig / a);
+        const ansR = orig % a;
+        const ansText = ansR === 0
+          ? `${orig} ÷ ${a} = ${ansQ}이므로 몫은 ${ansQ}, 나머지는 0이에요.`
+          : `${orig} ÷ ${a} = ${ansQ} ⋯ ${ansR}이므로 몫은 ${ansQ}, 나머지는 ${j(ansR, "이에요")}.`;
+        return {
+          q: `어떤 두 자리 수를 ${j(a, "으로")} 나누어야 할 것을 잘못하여 ${j(b, "으로")} 나누었더니 몫이 ${q}, 나머지가 ${j(r, "이가")} 되었어요. 바르게 계산한 몫과 나머지를 구해 보세요.`,
+          type: "qr",
+          ans: [ansQ, ansR],
+          why: `어떤 수는 ${b} × ${q} + ${r} = ${j(orig, "이에요")}. 바르게 나누면 ${ansText}`
+        };
+      }
+
+      // 4) 숫자 카드 3장(2~9) 중 2장으로 가장 큰 두 자리 수 ÷ 남은 한 장의 수
+      if (kind === 3) {
+        const cards = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3);
+        const sorted = [...cards].sort((x, y) => x - y);
+        const big = sorted[2] * 10 + sorted[1];
+        const div = sorted[0];
+        const q = Math.floor(big / div);
+        const r = big % div;
+        const divText = r === 0
+          ? `${big} ÷ ${div} = ${q}이므로 몫은 ${q}, 나머지는 0이에요.`
+          : `${big} ÷ ${div} = ${q} ⋯ ${r}이므로 몫은 ${q}, 나머지는 ${j(r, "이에요")}.`;
+        return {
+          q: `숫자 카드 ${cardRow(cards)} 세 장 중에서 두 장으로 가장 큰 두 자리 수를 만들고, 남은 한 장의 수로 나누었을 때의 몫과 나머지를 구해 보세요.`,
+          type: "qr",
+          ans: [q, r],
+          why: `가장 큰 두 자리 수는 ${big}, 남은 수는 ${j(div, "이에요")}. ${divText}`
+        };
+      }
+
+      // 5) 이야기 문제 두 모양
+      const b = R(4, 9);
+      const q = R(3, Math.floor(92 / b));
+      const r = R(1, b - 1);
+      const a = b * q + r;
+      if (pick([true, false])) {
+        // 모두 담으려면 봉지/상자 등이 적어도 몇 개 필요한지 (몫 + 1)
+        const ans = q + 1;
+        const [item, unit, pack, packUnit, v1, v2] = pick([
+          ["사탕", "개", "봉지", "개", "담을", "담으려면"],
+          ["귤", "개", "바구니", "개", "담을", "담으려면"],
+          ["컵케이크", "개", "상자", "개", "담을", "담으려면"],
+          ["구슬", "개", "주머니", "개", "넣을", "넣으려면"],
+          ["도넛", "개", "접시", "개", "놓을", "놓으려면"]
+        ]);
+        return num(
+          `${item} ${a}${j(unit, "을를")} 한 ${pack}에 ${b}${unit}씩 ${v1} 때 모두 ${v2} ${j(pack, "은는")} 적어도 몇 ${packUnit} 필요할까요?`,
+          ans,
+          `${a} ÷ ${b} = ${q} ⋯ ${j(r, "이에요")}. 남은 ${r}${unit}도 마저 ${v2} ${pack} 1${j(packUnit, "이가")} 더 필요하므로 ${q} + 1 = ${ans}${j(packUnit, "이에요")}.`
+        );
+      }
+      // 남김없이 똑같이 나누어 주려면 적어도 몇 개 더 있어야 하는지 (b - r)
+      const ans = b - r;
+      const [item, unit] = pick([
+        ["색종이", "장"],
+        ["연필", "자루"],
+        ["스티커", "장"],
+        ["사탕", "개"],
+        ["공책", "권"]
+      ]);
+      return num(
+        `${item} ${a}${j(unit, "을를")} ${b}명에게 똑같이 나누어 주려는데 몇 ${unit} 남아요. ${j(item, "은는")} 적어도 몇 ${unit} 더 있어야 남는 것 없이 모두에게 똑같이 나누어 줄 수 있을까요?`,
+        ans,
+        `${a} ÷ ${b} = ${q} ⋯ ${r}이므로 ${r}${j(unit, "이가")} 남아요. ${b}명에게 1${unit}씩 더 나누어 주려면 ${b} − ${r} = ${ans}${unit} 더 있어야 해요.`
+      );
+    },
+
+    /* 3학년 · 소수 0.1 (어려운 문제) */
+    "g3-dec"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 1이 a개, 0.1이 b개인 수 (b는 11~29 중 10의 배수 제외)
+      if (kind === 0) {
+        const a = R(1, 6);
+        const b = pick([11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+        const tens = Math.floor(b / 10);
+        const ones = b % 10;
+        const whole = a + tens;
+        const ans = +(whole + ones / 10).toFixed(1);
+        return {
+          q: `1이 ${a}개, 0.1이 ${b}개인 수를 소수로 나타내 보세요.`,
+          type: "dec",
+          ans,
+          why: `0.1이 ${b}개면 1이 ${tens}개와 0.1이 ${ones}개예요. 1이 모두 ${a} + ${tens} = ${whole}개이고 0.1이 ${ones}개이므로 ${j(dec(ans), "이에요")}.`
+        };
+      }
+
+      // 2) w.□ > w.d 또는 w.□ < w.d 에서 1~9 중 들어갈 수 있는 숫자 개수
+      if (kind === 1) {
+        const w = R(1, 8);
+        const isGt = pick([true, false]);
+        if (isGt) {
+          const d = R(1, 8);
+          const ans = 9 - d;
+          const list = Array.from({ length: ans }, (_, i) => d + 1 + i).join(", ");
+          return num(
+            `1부터 9까지의 숫자 중에서 □ 안에 들어갈 수 있는 숫자는 모두 몇 개일까요?${eq(`${w}.${B} &gt; ${w}.${d}`)}`,
+            ans,
+            `자연수 부분이 ${j(w, "으로")} 같으므로 소수 첫째 자리 숫자가 ${d}보다 커야 해요. ${j(list, "으로")} 모두 ${ans}개예요.`
+          );
+        }
+        const d = R(2, 9);
+        const ans = d - 1;
+        const list = Array.from({ length: ans }, (_, i) => i + 1).join(", ");
+        return num(
+          `1부터 9까지의 숫자 중에서 □ 안에 들어갈 수 있는 숫자는 모두 몇 개일까요?${eq(`${w}.${B} &lt; ${w}.${d}`)}`,
+          ans,
+          `자연수 부분이 ${j(w, "으로")} 같으므로 소수 첫째 자리 숫자가 ${d}보다 작아야 해요. ${j(list, "으로")} 모두 ${ans}개예요.`
+        );
+      }
+
+      // 3) 숫자 카드 3장(1~9) 중 2장으로 ■.▲ 모양의 가장 큰 수 또는 가장 작은 수
+      if (kind === 2) {
+        const cards = pick3Digits();
+        const sorted = [...cards].sort((x, y) => x - y);
+        const wantMax = pick([true, false]);
+        const w = wantMax ? sorted[2] : sorted[0];
+        const t = sorted[1];
+        const ans = +(w + t / 10).toFixed(1);
+        const label = wantMax ? "가장 큰 소수" : "가장 작은 소수";
+        const side = wantMax ? "가장 큰" : "가장 작은";
+        return {
+          q: `숫자 카드 ${cardRow(cards)} 세 장 중에서 두 장을 골라 ■.▲ 모양의 소수를 만들려고 해요. 만들 수 있는 ${j(label, "은는")} 얼마일까요?`,
+          type: "dec",
+          ans,
+          why: `자연수 자리에 ${side} 수 ${j(w, "을를")} 놓고, 소수 첫째 자리에 남은 카드 중 ${side} 수 ${j(t, "을를")} 놓으면 ${j(dec(ans), "이에요")}.`
+        };
+      }
+
+      // 4) 길이 이야기 문제 (mm로 계산한 뒤 cm 소수로 답, 받아올림·받아내림 있음)
+      if (kind === 3) {
+        const [obj1, obj2] = pick([
+          ["연필", "색연필"],
+          ["빨간 테이프", "파란 테이프"],
+          ["노란 리본", "초록 리본"],
+          ["나무 막대", "플라스틱 막대"],
+          ["빨간 종이띠", "파란 종이띠"]
+        ]);
+        if (pick([true, false])) {
+          // 더 긴 모양 (mm끼리 받아올림)
+          const a = R(4, 14);
+          const b = R(3, 9);
+          const validC = [];
+          for (let c = 3; c <= 19; c++) {
+            if (b + c >= 10 && (b + c) % 10 !== 0) validC.push(c);
+          }
+          const c = pick(validC);
+          const totalMm = a * 10 + b;
+          const ansMm = totalMm + c;
+          const ans = +(ansMm / 10).toFixed(1);
+          return {
+            q: `길이가 ${a} cm ${b} mm인 ${obj1}보다 ${c} mm 더 긴 ${j(obj2, "은는")} 몇 cm인지 소수로 나타내 보세요.`,
+            type: "dec",
+            ans,
+            why: `${a} cm ${b} mm = ${totalMm} mm예요. ${totalMm} + ${c} = ${ansMm} mm이므로 소수로 나타내면 ${dec(ans)} cm예요.`
+          };
+        }
+        // 더 짧은 모양 (mm끼리 받아내림)
+        const a = R(5, 15);
+        const b = R(1, 7);
+        const validC = [];
+        for (let c = b + 1; c <= 19; c++) {
+          if ((a * 10 + b - c) % 10 !== 0) validC.push(c);
+        }
+        const c = pick(validC);
+        const totalMm = a * 10 + b;
+        const ansMm = totalMm - c;
+        const ans = +(ansMm / 10).toFixed(1);
+        return {
+          q: `길이가 ${a} cm ${b} mm인 ${obj1}보다 ${c} mm 더 짧은 ${j(obj2, "은는")} 몇 cm인지 소수로 나타내 보세요.`,
+          type: "dec",
+          ans,
+          why: `${a} cm ${b} mm = ${totalMm} mm예요. ${totalMm} − ${c} = ${ansMm} mm이므로 소수로 나타내면 ${dec(ans)} cm예요.`
+        };
+      }
+
+      // 5) 나타내는 방법이 다른 세 수 중 가장 큰 수 또는 가장 작은 수 고르기
+      const baseW = R(1, 7);
+      const pool = [];
+      for (let d = 1; d <= 9; d++) pool.push(baseW * 10 + d);
+      for (let d = 1; d <= 4; d++) pool.push((baseW + 1) * 10 + d);
+      const vals = shuffle(pool).slice(0, 3);
+      const fmts = shuffle([
+        t => ({ label: `0.1이 ${t}개인 수`, note: `0.1이 ${t}개인 수는 ${dec(t / 10)}` }),
+        t => ({ label: `${dec(t / 10)}`, note: "" }),
+        t => {
+          const w = Math.floor(t / 10), d = t % 10;
+          return pick([true, false])
+            ? { label: `${j(w, "과와")} 0.${d}만큼인 수`, note: `${j(w, "과와")} 0.${d}만큼인 수는 ${dec(t / 10)}` }
+            : { label: `1이 ${w}개, 0.1이 ${d}개인 수`, note: `1이 ${w}개, 0.1이 ${d}개인 수는 ${dec(t / 10)}` };
+        }
+      ]);
+      const items = vals.map((t, i) => ({ t, ...fmts[i](t) }));
+      const wantMax = pick([true, false]);
+      const ordered = [...items].sort((x, y) => (wantMax ? y.t - x.t : x.t - y.t));
+      const best = ordered[0];
+      const choices = shuffle(items.map(x => x.label));
+      const notes = items.filter(x => x.note).map(x => x.note);
+      const cmp = wantMax
+        ? `${dec(ordered[0].t / 10)} &gt; ${dec(ordered[1].t / 10)} &gt; ${dec(ordered[2].t / 10)}`
+        : `${dec(ordered[0].t / 10)} &lt; ${dec(ordered[1].t / 10)} &lt; ${dec(ordered[2].t / 10)}`;
+      return {
+        q: `다음 세 수 중에서 ${wantMax ? "가장 큰 수" : "가장 작은 수"}는 어느 것일까요?`,
+        type: "choice",
+        ans: best.label,
+        choices,
+        why: `${j(notes.join(", "), "이에요")}. ${cmp}이므로 ${wantMax ? "가장 큰 수" : "가장 작은 수"}는 ${j(best.label, "이에요")}.`
+      };
+    },
+
+    /* 3학년 · 분수 알아보기 (어려운 문제) */
+    "g3-frac"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 막대 그림 SVG를 보고 m/d만큼 색칠하려면 몇 칸 더 색칠해야 하는지
+      if (kind === 0) {
+        const d = R(4, 10);
+        const n = R(1, d - 2);
+        const m = R(n + 1, d - 1);
+        const ans = m - n;
+        const col = pick(["#6FA8F8", "#59C173", "#FFD15C", "#F27B72"]);
+        const cw = 200 / d;
+        let cells = "";
+        for (let i = 0; i < d; i++) {
+          const x0 = +(10 + i * cw).toFixed(2), w = +(10 + (i + 1) * cw - x0).toFixed(2);
+          cells += `<rect x="${x0}" y="12" width="${w}" height="48" fill="${i < n ? col : "#fff"}" stroke="#1B2433" stroke-width="2.2"/>`;
+        }
+        const svg = `<svg viewBox="0 0 220 72" width="220" height="72" style="display:block;margin:0 auto 10px;max-width:100%" role="img" aria-label="똑같이 나눈 막대 그림">${cells}<rect x="10" y="12" width="200" height="48" fill="none" stroke="#1B2433" stroke-width="2.6"/></svg>`;
+        return num(
+          `${svg}전체의 ${F(m, d)}만큼 색칠하려면 몇 칸을 더 색칠해야 할까요?`,
+          ans,
+          `전체를 똑같이 ${d}칸으로 나눈 것 중 ${F(m, d)}만큼은 ${m}칸이에요. 이미 ${n}칸이 색칠되어 있으므로 ${m} − ${n} = ${ans}칸을 더 색칠해야 해요.`
+        );
+      }
+
+      // 2) □ 안에 들어갈 수 있는 자연수의 개수 (같은 분모 / 단위분수)
+      if (kind === 1) {
+        const ans = R(1, 5);
+        if (pick([true, false])) {
+          // a/d < □/d < b/d
+          const d = R(ans + 3, 12);
+          const a = R(1, d - ans - 2);
+          const b = a + ans + 1;
+          const list = Array.from({ length: ans }, (_, i) => a + 1 + i).join(", ");
+          return num(
+            `□ 안에 들어갈 수 있는 자연수는 모두 몇 개일까요?${eq(`${F(a, d)} &lt; ${F(B, d)} &lt; ${F(b, d)}`)}`,
+            ans,
+            `분모가 ${j(d, "으로")} 같으므로 분자 □는 ${a}보다 크고 ${b}보다 작아야 해요. 들어갈 수 있는 자연수는 ${j(list, "으로")} 모두 ${ans}개예요.`
+          );
+        }
+        // 1/a < 1/□ < 1/b (a > b)
+        const b = R(2, 10 - ans);
+        const a = b + ans + 1;
+        const list = Array.from({ length: ans }, (_, i) => b + 1 + i).join(", ");
+        return num(
+          `□ 안에 들어갈 수 있는 자연수는 모두 몇 개일까요?${eq(`${F(1, a)} &lt; ${F(1, B)} &lt; ${F(1, b)}`)}`,
+          ans,
+          `단위분수는 분모가 작을수록 더 크므로 □는 ${b}보다 크고 ${a}보다 작아야 해요. 들어갈 수 있는 자연수는 ${j(list, "으로")} 모두 ${ans}개예요.`
+        );
+      }
+
+      // 3) 부분을 보고 전체 구하기
+      if (kind === 2) {
+        const pairs = [];
+        for (let d = 3; d <= 8; d++) {
+          for (let n = 1; n <= 3; n++) {
+            if (n < d && gcd(n, d) === 1) pairs.push([n, d]);
+          }
+        }
+        const [n, d] = pick(pairs);
+        const unitLen = R(2, Math.floor(60 / d));
+        const k = unitLen * n;
+        const ans = unitLen * d;
+        const item = pick(["색 테이프", "리본", "끈", "철사", "종이띠"]);
+        const why = n === 1
+          ? `전체의 ${F(1, d)}만큼이 ${k} cm이므로 전체는 ${k} × ${d} = ${ans} cm예요.`
+          : `${F(n, d)}만큼이 ${k} cm이므로 ${F(1, d)}만큼은 ${k} ÷ ${n} = ${unitLen} cm예요. 전체는 ${unitLen} × ${d} = ${ans} cm예요.`;
+        return num(
+          `${item}의 ${F(n, d)}만큼이 ${k} cm예요. ${item} 전체의 길이는 몇 cm일까요?`,
+          ans,
+          why
+        );
+      }
+
+      // 4) 전체의 분수만큼 쓰고 남은 수
+      if (kind === 3) {
+        const pairs = [];
+        for (let d = 3; d <= 8; d++) {
+          for (let n = 1; n < d; n++) {
+            if (gcd(n, d) === 1) pairs.push([n, d]);
+          }
+        }
+        const [n, d] = pick(pairs);
+        const unitCnt = R(2, Math.floor(60 / d));
+        const total = unitCnt * d;
+        const used = unitCnt * n;
+        const ans = total - used;
+        const [item, unit, act] = pick([
+          ["사탕", "개", "동생에게 주었어요"],
+          ["구슬", "개", "친구에게 주었어요"],
+          ["색종이", "장", "종이접기에 썼어요"],
+          ["스티커", "장", "공책에 붙였어요"],
+          ["귤", "개", "먹었어요"],
+          ["연필", "자루", "친구들에게 나누어 주었어요"]
+        ]);
+        const why = n === 1
+          ? `${total}${unit}의 ${j(F(1, d), "은는")} ${total} ÷ ${d} = ${used}${j(unit, "이에요")}. 남은 ${j(item, "은는")} ${total} − ${used} = ${ans}${j(unit, "이에요")}.`
+          : `${total}${unit}의 ${j(F(1, d), "은는")} ${total} ÷ ${d} = ${unitCnt}${unit}이므로 ${j(F(n, d), "은는")} ${unitCnt} × ${n} = ${used}${j(unit, "이에요")}. 남은 ${j(item, "은는")} ${total} − ${used} = ${ans}${j(unit, "이에요")}.`;
+        return num(
+          `${item} ${total}${unit}의 ${j(F(n, d), "을를")} ${act}. 남은 ${j(item, "은는")} 몇 ${unit}일까요?`,
+          ans,
+          why
+        );
+      }
+
+      // 5) 똑같이 d조각으로 나눈 음식에서 두 사람이 먹고 남은 부분을 분수로
+      const d = R(6, 12);
+      const a = R(1, d - 2);
+      const b = R(1, d - a - 1);
+      const rem = d - a - b;
+      const food = pick(["피자", "케이크", "와플", "사과 파이"]);
+      const [p1, p2] = pick([
+        ["민지", "지호"],
+        ["서연이", "준서"],
+        ["하윤이", "도윤이"],
+        ["수아", "시우"],
+        ["유진이", "태윤이"]
+      ]);
+      return {
+        q: `${j(food, "을를")} 똑같이 ${d}조각으로 나누었어요. ${j(p1, "이가")} ${a}조각, ${j(p2, "이가")} ${b}조각을 먹었다면 남은 부분은 전체의 얼마인지 분수로 나타내 보세요.`,
+        type: "frac",
+        ans: [rem, d],
+        noReduce: true,
+        why: `먹은 조각은 모두 ${a} + ${b} = ${a + b}조각이에요. 남은 조각은 ${d} − ${a + b} = ${rem}조각이므로 전체의 ${j(F(rem, d), "이에요")}.`
+      };
     }
   };
 })();
