@@ -1069,6 +1069,561 @@
         noReduce: true,
         why: `먹은 조각은 모두 ${a} + ${b} = ${a + b}조각이에요. 남은 조각은 ${d} − ${a + b} = ${rem}조각이므로 전체의 ${j(F(rem, d), "이에요")}.`
       };
+    },
+
+    /* 3학년 · mm·km·초 (어려운 문제) */
+    "g3-unit"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 두 구간 거리의 합 이야기 문제 (m끼리 더하면 1000 m 넘음)
+      if (kind === 0) {
+        const km1 = R(1, 4);
+        const m1 = R(10, 19) * 50; // 500 ~ 950 m
+        const minM2Step = Math.max(3, Math.ceil((1050 - m1) / 50));
+        const m2 = R(minM2Step, 19) * 50; // m1 + m2 >= 1050 m
+        const d1 = km1 * 1000 + m1;
+        const ans = d1 + m2;
+        const [p1, p2, p3] = pick([
+          ["집", "도서관", "학교"],
+          ["집", "공원", "문구점"],
+          ["학교", "우체국", "역"],
+          ["놀이터", "빵집", "시장"],
+          ["집", "병원", "할머니 댁"]
+        ]);
+        return num(
+          `${p1}에서 ${p2}까지 ${km1} km ${m1} m, ${p2}에서 ${p3}까지 ${m2} m예요. ${p1}에서 ${j(p2, "을를")} 지나 ${p3}까지 거리는 모두 몇 m일까요?`,
+          ans,
+          `${km1} km ${m1} m = ${com(d1)} m예요. ${com(d1)} + ${m2} = ${com(ans)} m예요.`
+        );
+      }
+
+      // 2) 끝난 시각 구하기 (초 받아올림 있음, 분은 60 미만, 보기 4개)
+      if (kind === 1) {
+        const hr = R(1, 11);
+        const s1 = R(25, 55);
+        const s2 = R(Math.max(15, 65 - s1), 55);
+        const sSum = s1 + s2; // 65 ~ 110
+        const ansS = sSum - 60; // 5 ~ 50
+        const m1 = R(5, 35);
+        const m2 = R(6, 57 - m1);
+        const ansM = m1 + m2 + 1; // 12 ~ 58
+        const fmt = (h, m, s) => `${h}시 ${m}분 ${s}초`;
+        const ans = fmt(hr, ansM, ansS);
+        const diffS = Math.abs(s1 - s2);
+        const candPairs = [
+          [ansM - 1, ansS],
+          [ansM + 1, ansS],
+          [ansM, diffS],
+          [ansM - 1, diffS],
+          [ansM, (ansS + 10) % 60],
+          [ansM - 1, (ansS + 10) % 60]
+        ];
+        const wrongs = [];
+        for (const [wm, ws] of candPairs) {
+          if (wm < 0 || wm > 59 || ws < 0 || ws > 59) continue;
+          const lbl = fmt(hr, wm, ws);
+          if (lbl !== ans && !wrongs.includes(lbl)) wrongs.push(lbl);
+          if (wrongs.length === 3) break;
+        }
+        const choices = shuffle([ans, ...wrongs]);
+        const act = pick(["줄넘기 연습", "그림 그리기", "독서", "수학 공부", "피아노 연습", "블록 놀이"]);
+        return {
+          q: `${hr}시 ${m1}분 ${s1}초에 ${j(act, "을를")} 시작해서 ${m2}분 ${s2}초 동안 했어요. 끝난 시각은 언제일까요?`,
+          type: "choice",
+          ans,
+          choices,
+          why: `${s1}초 + ${s2}초 = ${sSum}초 = 1분 ${ansS}초예요. ${m1}분 + ${m2}분 + 1분 = ${ansM}분이므로 끝난 시각은 ${ans}예요.`
+        };
+      }
+
+      // 3) 걸린 시간을 초로 (같은 시, 초 받아내림 있음, 60 < ans < 300)
+      if (kind === 2) {
+        const hr = R(1, 11);
+        const dm = pick([2, 3, 4, 5]);
+        const m1 = R(5, 50);
+        const m2 = m1 + dm;
+        const s1 = R(20, 55);
+        const s2 = R(5, s1 - 5);
+        const ansM = dm - 1;
+        const ansS = 60 + s2 - s1;
+        const ans = ansM * 60 + ansS;
+        const act = pick(["달리기", "퍼즐 맞추기", "양치질과 세수", "줄넘기", "책 정리"]);
+        return num(
+          `${hr}시 ${m1}분 ${s1}초부터 ${hr}시 ${m2}분 ${s2}초까지 ${j(act, "을를")} 했어요. 걸린 시간은 모두 몇 초일까요?`,
+          ans,
+          `${s2}초에서 ${s1}초를 뺄 수 없어 1분(60초)을 받아내리면 걸린 시간은 ${ansM}분 ${ansS}초예요. ${ansM}분 = ${ansM * 60}초이므로 ${ansM * 60} + ${ansS} = ${ans}초예요.`
+        );
+      }
+
+      // 4) 나타내는 방법이 다른 세 길이 비교
+      if (kind === 3) {
+        const wantMax = pick([true, false]);
+        let items, unitName;
+        if (pick([true, false])) {
+          // cm / mm 비교
+          unitName = "mm";
+          const baseCm = R(3, 12);
+          const mm1 = R(1, 9);
+          const v1 = baseCm * 10 + mm1;
+          const cm2 = pick([baseCm, baseCm + 1]);
+          const v2 = cm2 * 10;
+          const v3Pool = [];
+          for (let v = baseCm * 10 - 9; v <= (baseCm + 1) * 10 + 5; v++) {
+            if (v > 0 && v !== v1 && v !== v2 && v % 10 !== 0) v3Pool.push(v);
+          }
+          const v3 = pick(v3Pool);
+          items = [
+            { v: v1, label: `${baseCm} cm ${mm1} mm`, note: `${baseCm} cm ${mm1} mm = ${v1} mm` },
+            { v: v2, label: `${cm2} cm`, note: `${cm2} cm = ${v2} mm` },
+            { v: v3, label: `${v3} mm`, note: "" }
+          ];
+        } else {
+          // km / m 비교
+          unitName = "m";
+          const baseKm = R(1, 7);
+          const m1 = pick([50, 80, 90, 150, 200, 350, 400, 600, 750]);
+          const v1 = baseKm * 1000 + m1;
+          const km2 = pick([baseKm, baseKm + 1]);
+          const v2 = km2 * 1000;
+          const v3Pool = [
+            baseKm * 1000 - 200,
+            baseKm * 1000 + 250,
+            baseKm * 1000 + 300,
+            baseKm * 1000 + 500,
+            baseKm * 1000 + 800,
+            baseKm * 1000 + 900
+          ].filter(v => v > 0 && v !== v1 && v !== v2);
+          const v3 = pick(v3Pool);
+          items = [
+            { v: v1, label: `${baseKm} km ${m1} m`, note: `${baseKm} km ${m1} m = ${v1} m` },
+            { v: v2, label: `${km2} km`, note: `${km2} km = ${v2} m` },
+            { v: v3, label: `${v3} m`, note: "" }
+          ];
+        }
+        const ordered = [...items].sort((x, y) => (wantMax ? y.v - x.v : x.v - y.v));
+        const best = ordered[0];
+        const choices = shuffle(items.map(x => x.label));
+        const notes = items.filter(x => x.note).map(x => x.note).join(", ");
+        const cmp = wantMax
+          ? `${ordered[0].v} ${unitName} &gt; ${ordered[1].v} ${unitName} &gt; ${ordered[2].v} ${unitName}`
+          : `${ordered[0].v} ${unitName} &lt; ${ordered[1].v} ${unitName} &lt; ${ordered[2].v} ${unitName}`;
+        return {
+          q: `다음 세 길이 중에서 ${wantMax ? "가장 긴 것" : "가장 짧은 것"}은 어느 것일까요?`,
+          type: "choice",
+          ans: best.label,
+          choices,
+          why: `${notes}예요. ${cmp}이므로 ${wantMax ? "가장 긴 것" : "가장 짧은 것"}은 ${best.label}예요.`
+        };
+      }
+
+      // 5) 잘못 바꾼 것 바로잡기
+      const name = pick(["민지", "지호", "서연이", "준서", "하윤이", "도윤이", "수아", "시우"]);
+      if (pick([true, false])) {
+        const km = R(1, 8);
+        const mt = R(1, 9) * 10;
+        const wrong = Number(`${km}${mt}`);
+        const ans = km * 1000 + mt;
+        return num(
+          `${j(name, "은는")} ${km} km ${mt} m를 ${wrong} m라고 잘못 바꾸었어요. 바르게 고치면 몇 m일까요?`,
+          ans,
+          `1 km = 1000 m이므로 ${km} km는 ${com(km * 1000)} m예요. ${com(km * 1000)} + ${mt} = ${com(ans)} m예요.`
+        );
+      }
+      const min = R(2, 6);
+      const sec = R(10, 55);
+      const wrong = min * 100 + sec;
+      const ans = min * 60 + sec;
+      return num(
+        `${j(name, "은는")} ${min}분 ${sec}초를 ${wrong}초라고 잘못 바꾸었어요. 바르게 고치면 몇 초일까요?`,
+        ans,
+        `1분 = 60초이므로 ${min}분은 ${min * 60}초예요. ${min * 60} + ${sec} = ${ans}초예요.`
+      );
+    },
+
+    /* 3학년 · 원 (어려운 문제) */
+    "g3-circle"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+      const svgWrap = (vw, vh, label, inner) =>
+        `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${label}">${inner}</svg>`;
+
+      // 1) 같은 원 3~5개가 서로 중심을 지나도록 겹쳐 한 줄로 그린 그림
+      if (kind === 0) {
+        const cnt = pick([3, 4, 5]);
+        const r = R(3, 15);
+        const ans = r * (cnt + 1);
+        const rPx = cnt === 3 ? 46 : cnt === 4 ? 39 : 34;
+        const span = (cnt + 1) * rPx;
+        const startX = +((260 - span) / 2).toFixed(1);
+        const cy = rPx + 34;
+        let inner = "";
+        for (let i = 0; i < cnt; i++) {
+          const cx = +(startX + (i + 1) * rPx).toFixed(1);
+          inner += `<circle cx="${cx}" cy="${cy}" r="${rPx}" fill="#EEF4FF" fill-opacity="0.55" stroke="#1B2433" stroke-width="2"/>`;
+        }
+        const cx0 = +(startX + rPx).toFixed(1);
+        inner += `<line x1="${startX}" y1="${cy}" x2="${cx0}" y2="${cy}" stroke="#EA4335" stroke-width="2.6" stroke-linecap="round"/>`;
+        for (let i = 0; i < cnt; i++) {
+          const cx = +(startX + (i + 1) * rPx).toFixed(1);
+          inner += `<circle cx="${cx}" cy="${cy}" r="3" fill="#1B2433"/>`;
+        }
+        // 반지름 라벨을 첫 번째 원 위쪽 바깥(선과 안 겹치게)에 빨간 치수선으로 표시
+        const ryTop = 22;
+        const rMid = +(startX + rPx / 2).toFixed(1);
+        inner += `<line x1="${startX}" y1="${ryTop}" x2="${cx0}" y2="${ryTop}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<line x1="${startX}" y1="${ryTop - 4}" x2="${startX}" y2="${ryTop + 4}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<line x1="${cx0}" y1="${ryTop - 4}" x2="${cx0}" y2="${ryTop + 4}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<text x="${rMid}" y="14" font-size="12" font-weight="800" fill="#EA4335" text-anchor="middle">${r} cm</text>`;
+        const by = +(cy + rPx + 14).toFixed(1);
+        inner += `<line x1="${startX}" y1="${by}" x2="${+(startX + span).toFixed(1)}" y2="${by}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<line x1="${startX}" y1="${by - 5}" x2="${startX}" y2="${by + 5}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<line x1="${+(startX + span).toFixed(1)}" y1="${by - 5}" x2="${+(startX + span).toFixed(1)}" y2="${by + 5}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<text x="130" y="${+(by + 18).toFixed(1)}" font-size="13.5" font-weight="800" fill="#2B6CE4" text-anchor="middle">□ cm</text>`;
+        const vh = Math.ceil(by + 26);
+        const svg = svgWrap(260, vh, "서로 중심을 지나도록 겹쳐 그린 원 그림", inner);
+        return num(
+          `${svg}크기가 같은 원 ${cnt}개를 서로 원의 중심을 지나도록 겹쳐서 한 줄로 그렸어요. 원 한 개의 반지름이 ${r} cm일 때, 양 끝까지의 전체 길이(□)는 몇 cm일까요?`,
+          ans,
+          `원 ${cnt}개가 서로 중심을 지나도록 겹쳐 있으므로 전체 길이는 반지름이 ${cnt} + 1 = ${cnt + 1}번 이어진 길이예요. ${r} × ${cnt + 1} = ${ans} cm예요.`
+        );
+      }
+
+      // 2) 직사각형 안에 크기가 같은 원 2~4개가 꼭 맞게 들어 있는 그림
+      if (kind === 1) {
+        const cnt = pick([2, 3, 4]);
+        const r = R(2, 12);
+        const d = r * 2;
+        const w = d * cnt;
+        const ans = (w + d) * 2;
+        const rPx = cnt === 2 ? 44 : cnt === 3 ? 35 : 28;
+        const rectW = cnt * 2 * rPx;
+        const rectH = 2 * rPx;
+        const rx = +((260 - rectW) / 2).toFixed(1);
+        const ry = 14;
+        const cy = +(ry + rPx).toFixed(1);
+        let inner = `<rect x="${rx}" y="${ry}" width="${rectW}" height="${rectH}" fill="#FFFDF5" stroke="#1B2433" stroke-width="2.4"/>`;
+        for (let i = 0; i < cnt; i++) {
+          const cx = +(rx + rPx + i * 2 * rPx).toFixed(1);
+          inner += `<circle cx="${cx}" cy="${cy}" r="${rPx}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2"/>`;
+        }
+        const cx0 = +(rx + rPx).toFixed(1);
+        inner += `<line x1="${rx}" y1="${cy}" x2="${cx0}" y2="${cy}" stroke="#EA4335" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<circle cx="${cx0}" cy="${cy}" r="3" fill="#1B2433"/>`;
+        const by = +(ry + rectH + 13).toFixed(1);
+        const rMid = +(rx + rPx / 2).toFixed(1);
+        inner += `<line x1="${rx}" y1="${by}" x2="${cx0}" y2="${by}" stroke="#EA4335" stroke-width="1.7"/>` +
+          `<line x1="${rx}" y1="${by - 5}" x2="${rx}" y2="${by + 5}" stroke="#EA4335" stroke-width="1.7"/>` +
+          `<line x1="${cx0}" y1="${by - 5}" x2="${cx0}" y2="${by + 5}" stroke="#EA4335" stroke-width="1.7"/>` +
+          `<text x="${rMid}" y="${+(by + 17).toFixed(1)}" font-size="12.5" font-weight="800" fill="#EA4335" text-anchor="middle">${r} cm</text>`;
+        const vh = Math.ceil(by + 25);
+        const svg = svgWrap(260, vh, "직사각형 안에 크기가 같은 원이 꼭 맞게 들어 있는 그림", inner);
+        return num(
+          `${svg}직사각형 안에 크기가 같은 원 ${cnt}개가 꼭 맞게 한 줄로 들어 있어요. 원 한 개의 반지름이 ${r} cm일 때, 직사각형의 네 변의 길이의 합은 몇 cm일까요?`,
+          ans,
+          `직사각형의 세로는 원의 지름과 같아 ${r} × 2 = ${d} cm이고, 가로는 ${d} × ${cnt} = ${w} cm예요. 네 변의 길이의 합은 ${w} + ${d} + ${w} + ${d} = ${ans} cm예요.`
+        );
+      }
+
+      // 3) 큰 원 안에 크기가 같은 작은 원 2개가 지름 위에 꼭 맞게 나란히 들어 있는 그림
+      if (kind === 2) {
+        const rSmall = R(3, 22);
+        const dSmall = rSmall * 2;
+        const dBig = rSmall * 4;
+        const givenBig = pick([true, false]);
+        const cx = 120, Rpx = 64, rPx = 32, cy = Rpx + 34;
+        const rx1 = cx + rPx;
+        const rx2 = cx + Rpx;
+        let inner = `<circle cx="${cx}" cy="${cy}" r="${Rpx}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.2"/>` +
+          `<circle cx="${cx - rPx}" cy="${cy}" r="${rPx}" fill="#FFF8E1" stroke="#1B2433" stroke-width="2"/>` +
+          `<circle cx="${cx + rPx}" cy="${cy}" r="${rPx}" fill="#FFF8E1" stroke="#1B2433" stroke-width="2"/>` +
+          `<line x1="${rx1}" y1="${cy}" x2="${rx2}" y2="${cy}" stroke="#EA4335" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<circle cx="${rx1}" cy="${cy}" r="3" fill="#1B2433"/>`;
+        // 작은 원 반지름 치수선 (큰 원 위쪽 바깥, 빨간 반지름 선과 같은 가로 위치)
+        const ryTop = 22;
+        const rMid = +((rx1 + rx2) / 2).toFixed(1);
+        const rLabel = givenBig ? "□ cm" : `${rSmall} cm`;
+        inner += `<line x1="${rx1}" y1="${ryTop}" x2="${rx2}" y2="${ryTop}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<line x1="${rx1}" y1="${ryTop - 4}" x2="${rx1}" y2="${ryTop + 4}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<line x1="${rx2}" y1="${ryTop - 4}" x2="${rx2}" y2="${ryTop + 4}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<text x="${rMid}" y="14" font-size="12" font-weight="800" fill="#EA4335" text-anchor="middle">${rLabel}</text>`;
+        // 큰 원 지름 치수선 (아래쪽 바깥)
+        const by = cy + Rpx + 14;
+        const dLabel = givenBig ? `${dBig} cm` : "□ cm";
+        inner += `<line x1="${cx - Rpx}" y1="${by}" x2="${cx + Rpx}" y2="${by}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<line x1="${cx - Rpx}" y1="${by - 5}" x2="${cx - Rpx}" y2="${by + 5}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<line x1="${cx + Rpx}" y1="${by - 5}" x2="${cx + Rpx}" y2="${by + 5}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<text x="${cx}" y="${by + 18}" font-size="13.5" font-weight="800" fill="#2B6CE4" text-anchor="middle">${dLabel}</text>`;
+        const svg = svgWrap(240, by + 26, "큰 원 안에 작은 원 2개가 나란히 들어 있는 그림", inner);
+        if (givenBig) {
+          return num(
+            `${svg}큰 원 안에 크기가 같은 작은 원 2개가 큰 원의 지름 위에 꼭 맞게 나란히 들어 있어요. 큰 원의 지름이 ${dBig} cm일 때, 작은 원 한 개의 반지름(□)은 몇 cm일까요?`,
+            rSmall,
+            `작은 원 한 개의 지름은 큰 원의 지름의 반이므로 ${dBig} ÷ 2 = ${dSmall} cm예요. 작은 원의 반지름은 ${dSmall} ÷ 2 = ${rSmall} cm예요.`
+          );
+        }
+        return num(
+          `${svg}큰 원 안에 크기가 같은 작은 원 2개가 큰 원의 지름 위에 꼭 맞게 나란히 들어 있어요. 작은 원 한 개의 반지름이 ${rSmall} cm일 때, 큰 원의 지름(□)은 몇 cm일까요?`,
+          dBig,
+          `작은 원 한 개의 지름은 ${rSmall} × 2 = ${dSmall} cm예요. 큰 원의 지름은 작은 원 2개의 지름과 같으므로 ${dSmall} × 2 = ${dBig} cm예요.`
+        );
+      }
+
+      // 4) 서로 다른 두 원이 맞닿은 그림 (중심 사이 거리 + 한 원 반지름 → 다른 원 지름)
+      if (kind === 3) {
+        const r1 = R(4, 18);
+        const r2Pool = [];
+        for (let x = 4; x <= 18; x++) if (Math.abs(x - r1) >= 2 && x * 2 !== r1) r2Pool.push(x);
+        const r2 = pick(r2Pool);
+        const dist = r1 + r2;
+        const ans = r2 * 2;
+        const rPx1 = r1 > r2 ? 46 : 34;
+        const rPx2 = r1 > r2 ? 34 : 46;
+        const totalW = 2 * (rPx1 + rPx2);
+        const startX = +((260 - totalW) / 2).toFixed(1);
+        const cx1 = +(startX + rPx1).toFixed(1);
+        const cx2 = +(startX + 2 * rPx1 + rPx2).toFixed(1);
+        const cy = Math.max(rPx1, rPx2) + 34;
+        let inner = `<circle cx="${cx1}" cy="${cy}" r="${rPx1}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.1"/>` +
+          `<circle cx="${cx2}" cy="${cy}" r="${rPx2}" fill="#FFF8E1" stroke="#1B2433" stroke-width="2.1"/>` +
+          `<text x="${cx1}" y="${+(cy - rPx1 / 2).toFixed(1)}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">가</text>` +
+          `<text x="${cx2}" y="${+(cy - rPx2 / 2).toFixed(1)}" font-size="13" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">나</text>` +
+          `<line x1="${cx1}" y1="${cy}" x2="${cx2}" y2="${cy}" stroke="#2B6CE4" stroke-width="2" stroke-dasharray="4 3"/>` +
+          `<line x1="${startX}" y1="${cy}" x2="${cx1}" y2="${cy}" stroke="#EA4335" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<circle cx="${cx1}" cy="${cy}" r="3.2" fill="#1B2433"/>` +
+          `<circle cx="${cx2}" cy="${cy}" r="3.2" fill="#1B2433"/>`;
+        // 가의 반지름 치수선 (원 가 위쪽 바깥, 빨간 반지름 선과 같은 가로 위치)
+        const ryTop = cy - rPx1 - 12;
+        const rMid = +(startX + rPx1 / 2).toFixed(1);
+        inner += `<line x1="${startX}" y1="${ryTop}" x2="${cx1}" y2="${ryTop}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<line x1="${startX}" y1="${ryTop - 4}" x2="${startX}" y2="${ryTop + 4}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<line x1="${cx1}" y1="${ryTop - 4}" x2="${cx1}" y2="${ryTop + 4}" stroke="#EA4335" stroke-width="1.6"/>` +
+          `<text x="${rMid}" y="${ryTop - 8}" font-size="12" font-weight="800" fill="#EA4335" text-anchor="middle">${r1} cm</text>`;
+        // 중심 사이 거리 치수선 (아래쪽 바깥)
+        const by = cy + Math.max(rPx1, rPx2) + 14;
+        inner += `<line x1="${cx1}" y1="${cy + 4}" x2="${cx1}" y2="${by}" stroke="#2B6CE4" stroke-width="1.2" stroke-dasharray="3 3"/>` +
+          `<line x1="${cx2}" y1="${cy + 4}" x2="${cx2}" y2="${by}" stroke="#2B6CE4" stroke-width="1.2" stroke-dasharray="3 3"/>` +
+          `<line x1="${cx1}" y1="${by}" x2="${cx2}" y2="${by}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<line x1="${cx1}" y1="${by - 5}" x2="${cx1}" y2="${by + 5}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<line x1="${cx2}" y1="${by - 5}" x2="${cx2}" y2="${by + 5}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+          `<text x="${+((cx1 + cx2) / 2).toFixed(1)}" y="${by + 18}" font-size="13" font-weight="800" fill="#2B6CE4" text-anchor="middle">${dist} cm</text>`;
+        const svg = svgWrap(260, by + 26, "크기가 다른 두 원 가, 나가 맞닿아 있는 그림", inner);
+        return num(
+          `${svg}두 원 가, 나가 맞닿아 있어요. 원 가의 반지름이 ${r1} cm이고 두 원의 중심 사이의 거리가 ${dist} cm일 때, 원 나의 지름은 몇 cm일까요?`,
+          ans,
+          `원 나의 반지름은 ${dist} − ${r1} = ${r2} cm예요. 지름은 반지름의 2배이므로 ${r2} × 2 = ${ans} cm예요.`
+        );
+      }
+
+      // 5) 크기가 같은 원 3개가 서로 맞닿아 있고 세 중심을 이은 삼각형 그림
+      const r = R(3, 18);
+      const d = r * 2;
+      const ans = d * 3;
+      const givenR = pick([true, false]);
+      const rPx = 36;
+      const hTri = +(2 * rPx * Math.sqrt(3) / 2).toFixed(1);
+      const cx0 = 120, cy0 = 48;
+      const cx1 = cx0 - rPx, cy1 = +(cy0 + hTri).toFixed(1);
+      const cx2 = cx0 + rPx, cy2 = cy1;
+      let inner = `<circle cx="${cx0}" cy="${cy0}" r="${rPx}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2"/>` +
+        `<circle cx="${cx1}" cy="${cy1}" r="${rPx}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2"/>` +
+        `<circle cx="${cx2}" cy="${cy2}" r="${rPx}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2"/>` +
+        `<polygon points="${cx0},${cy0} ${cx1},${cy1} ${cx2},${cy2}" fill="#2B6CE4" fill-opacity="0.14" stroke="#2B6CE4" stroke-width="2.5" stroke-linejoin="round"/>`;
+      const by = +(cy1 + rPx + 12).toFixed(1);
+      const vh = Math.ceil(by + 25);
+      if (givenR) {
+        inner += `<line x1="${cx2}" y1="${cy2}" x2="${cx2 + rPx}" y2="${cy2}" stroke="#EA4335" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<line x1="${cx2}" y1="${by}" x2="${cx2 + rPx}" y2="${by}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<line x1="${cx2}" y1="${by - 5}" x2="${cx2}" y2="${by + 5}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<line x1="${cx2 + rPx}" y1="${by - 5}" x2="${cx2 + rPx}" y2="${by + 5}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<text x="${cx2 + rPx / 2}" y="${+(by + 17).toFixed(1)}" font-size="12.5" font-weight="800" fill="#EA4335" text-anchor="middle">${r} cm</text>`;
+      } else {
+        inner += `<line x1="${cx1 - rPx}" y1="${by}" x2="${cx1 + rPx}" y2="${by}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<line x1="${cx1 - rPx}" y1="${by - 5}" x2="${cx1 - rPx}" y2="${by + 5}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<line x1="${cx1 + rPx}" y1="${by - 5}" x2="${cx1 + rPx}" y2="${by + 5}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<text x="${cx1}" y="${+(by + 17).toFixed(1)}" font-size="12.5" font-weight="800" fill="#EA4335" text-anchor="middle">${d} cm</text>`;
+      }
+      inner += `<circle cx="${cx0}" cy="${cy0}" r="3.2" fill="#1B2433"/>` +
+        `<circle cx="${cx1}" cy="${cy1}" r="3.2" fill="#1B2433"/>` +
+        `<circle cx="${cx2}" cy="${cy2}" r="3.2" fill="#1B2433"/>`;
+      const svg = svgWrap(240, vh, "크기가 같은 원 3개가 맞닿아 있고 세 중심을 이은 삼각형 그림", inner);
+      if (givenR) {
+        return num(
+          `${svg}크기가 같은 원 3개가 서로 맞닿아 있고, 세 원의 중심을 이어 삼각형을 그렸어요. 원 한 개의 반지름이 ${r} cm일 때, 삼각형의 세 변의 길이의 합은 몇 cm일까요?`,
+          ans,
+          `삼각형의 한 변은 원의 반지름 2개를 이은 길이이므로 ${r} × 2 = ${d} cm예요. 세 변의 길이가 모두 같으므로 ${d} × 3 = ${ans} cm예요.`
+        );
+      }
+      return num(
+        `${svg}크기가 같은 원 3개가 서로 맞닿아 있고, 세 원의 중심을 이어 삼각형을 그렸어요. 원 한 개의 지름이 ${d} cm일 때, 삼각형의 세 변의 길이의 합은 몇 cm일까요?`,
+        ans,
+        `삼각형의 한 변의 길이는 원의 반지름 2개, 즉 지름과 같아 ${d} cm예요. 세 변의 길이의 합은 ${d} × 3 = ${ans} cm예요.`
+      );
+    },
+
+    /* 3학년 · 직각과 직각삼각형·직사각형·정사각형 (어려운 문제) */
+    "g3-right"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+      const svgWrap = (vw, vh, label, inner) =>
+        `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;width:${vw}px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${label}">${inner}</svg>`;
+
+      // 1) 둘레가 같은 정사각형 한 변의 길이 (네 변의 합 36 이하, 가로+세로 짝수, 가로≠세로)
+      if (kind === 0) {
+        const ans = R(4, 9);
+        const perim = ans * 4;
+        const half = ans * 2;
+        const h = R(2, ans - 1);
+        const w = half - h;
+        return num(
+          `가로가 ${w} cm, 세로가 ${h} cm인 직사각형이 있어요. 이 직사각형과 네 변의 길이의 합이 같은 정사각형의 한 변의 길이는 몇 cm일까요?`,
+          ans,
+          `직사각형의 네 변의 길이의 합은 ${w} + ${h} + ${w} + ${h} = ${perim} cm예요. 정사각형은 네 변의 길이가 모두 같으므로 한 변은 ${perim} ÷ 4 = ${ans} cm예요.`
+        );
+      }
+
+      // 2) 직사각형의 네 변의 길이의 합과 가로를 주고 세로(□) 구하기
+      if (kind === 1) {
+        const h = R(3, 9);
+        const w = R(h + 2, 16);
+        const perim = (w + h) * 2;
+        const sc = Math.min(154 / w, 74 / h);
+        const rw = +(w * sc).toFixed(1);
+        const rh = +(h * sc).toFixed(1);
+        const rx = +((240 - rw - 42) / 2).toFixed(1);
+        const ry = 16;
+        const m = 8;
+        const inner =
+          `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.3"/>` +
+          `<path d="M ${rx + m} ${ry} V ${ry + m} H ${rx} M ${rx + rw - m} ${ry} V ${ry + m} H ${rx + rw} M ${rx + m} ${ry + rh} V ${ry + rh - m} H ${rx} M ${rx + rw - m} ${ry + rh} V ${ry + rh - m} H ${rx + rw}" fill="none" stroke="#4A566B" stroke-width="1.3"/>` +
+          `<text x="${+(rx + rw / 2).toFixed(1)}" y="${+(ry + rh + 19).toFixed(1)}" font-size="13.5" font-weight="800" fill="#2B6CE4" text-anchor="middle">${w} cm</text>` +
+          `<text x="${+(rx + rw + 10).toFixed(1)}" y="${+(ry + rh / 2).toFixed(1)}" font-size="13.5" font-weight="800" fill="#EA4335" text-anchor="start" dominant-baseline="central">□ cm</text>`;
+        const vh = Math.ceil(ry + rh + 28);
+        const svg = svgWrap(240, vh, "가로 길이가 적혀 있고 세로가 네모로 표시된 직사각형 그림", inner);
+        return num(
+          `${svg}네 변의 길이의 합이 ${perim} cm인 직사각형이 있어요. 가로가 ${w} cm일 때, 세로(□)는 몇 cm일까요?`,
+          h,
+          `가로 두 변의 합은 ${w} + ${w} = ${w * 2} cm이므로 세로 두 변의 합은 ${perim} − ${w * 2} = ${h * 2} cm예요. 세로 한 변은 ${h * 2} ÷ 2 = ${h} cm예요.`
+        );
+      }
+
+      // 3) 똑같은 정사각형 2~5개를 한 줄로 이어 붙여 만든 직사각형의 네 변의 길이의 합
+      if (kind === 2) {
+        const cnt = pick([2, 3, 4, 5]);
+        const s = R(2, 9);
+        const w = s * cnt;
+        const ans = (w + s) * 2;
+        const cell = cnt === 2 ? 64 : cnt === 3 ? 56 : cnt === 4 ? 48 : 40;
+        const totalW = cnt * cell;
+        const rx = +((260 - totalW) / 2).toFixed(1);
+        const ry = 16;
+        let inner = `<rect x="${rx}" y="${ry}" width="${totalW}" height="${cell}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4"/>`;
+        for (let i = 1; i < cnt; i++) {
+          const x = +(rx + i * cell).toFixed(1);
+          inner += `<line x1="${x}" y1="${ry}" x2="${x}" y2="${ry + cell}" stroke="#4A566B" stroke-width="1.6"/>`;
+        }
+        const by = ry + cell + 12;
+        const xEnd = +(rx + cell).toFixed(1);
+        inner += `<line x1="${rx}" y1="${by}" x2="${xEnd}" y2="${by}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<line x1="${rx}" y1="${by - 5}" x2="${rx}" y2="${by + 5}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<line x1="${xEnd}" y1="${by - 5}" x2="${xEnd}" y2="${by + 5}" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<text x="${+(rx + cell / 2).toFixed(1)}" y="${by + 17}" font-size="12.5" font-weight="800" fill="#EA4335" text-anchor="middle">${s} cm</text>`;
+        const vh = by + 26;
+        const svg = svgWrap(260, vh, "똑같은 정사각형 여러 개를 한 줄로 이어 붙여 만든 직사각형 그림", inner);
+        return num(
+          `${svg}한 변이 ${s} cm인 똑같은 정사각형 ${cnt}개를 한 줄로 겹치지 않게 이어 붙여 직사각형을 만들었어요. 만든 직사각형의 네 변의 길이의 합은 몇 cm일까요?`,
+          ans,
+          `이어 붙인 안쪽 선은 더하지 않고 바깥쪽 네 변만 더해요. 직사각형의 가로는 ${s} × ${cnt} = ${w} cm, 세로는 ${s} cm이므로 네 변의 길이의 합은 ${w} + ${s} + ${w} + ${s} = ${ans} cm예요.`
+        );
+      }
+
+      // 4) 크고 작은 사각형 세기 SVG (정사각형 격자 또는 한 줄 직사각형)
+      if (kind === 3) {
+        if (pick([true, false])) {
+          // 정사각형 격자: 2×2, 2×3, 3×3, 2×4
+          const [rows, cols] = pick([[2, 2], [2, 3], [3, 3], [2, 4]]);
+          const c1 = rows * cols;
+          const c4 = (rows - 1) * (cols - 1);
+          const c9 = rows >= 3 && cols >= 3 ? (rows - 2) * (cols - 2) : 0;
+          const ans = c1 + c4 + c9;
+          const cell = cols === 4 || rows === 3 ? 44 : 50;
+          const gw = cols * cell;
+          const gh = rows * cell;
+          const gx = +((240 - gw) / 2).toFixed(1);
+          const gy = 14;
+          let inner = `<rect x="${gx}" y="${gy}" width="${gw}" height="${gh}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.4"/>`;
+          for (let c = 1; c < cols; c++) {
+            const x = +(gx + c * cell).toFixed(1);
+            inner += `<line x1="${x}" y1="${gy}" x2="${x}" y2="${gy + gh}" stroke="#1B2433" stroke-width="1.8"/>`;
+          }
+          for (let r = 1; r < rows; r++) {
+            const y = +(gy + r * cell).toFixed(1);
+            inner += `<line x1="${gx}" y1="${y}" x2="${gx + gw}" y2="${y}" stroke="#1B2433" stroke-width="1.8"/>`;
+          }
+          const svg = svgWrap(240, gh + 28, "크기가 같은 정사각형 칸으로 나눈 격자 그림", inner);
+          const why = c9 > 0
+            ? `1칸짜리 정사각형 ${c1}개, 4칸짜리 정사각형 ${c4}개, 9칸짜리 정사각형 ${c9}개예요. 모두 ${c1} + ${c4} + ${c9} = ${ans}개예요.`
+            : `1칸짜리 정사각형 ${c1}개, 4칸짜리 정사각형 ${c4}개예요. 모두 ${c1} + ${c4} = ${ans}개예요.`;
+          return num(
+            `${svg}크기가 같은 정사각형 칸으로 나눈 그림에서 찾을 수 있는 크고 작은 정사각형은 모두 몇 개일까요?`,
+            ans,
+            why
+          );
+        }
+        // 한 줄로 3~5칸 나눈 직사각형 (각 칸은 세로가 더 긴 직사각형)
+        const n = pick([3, 4, 5]);
+        const ans = (n * (n + 1)) / 2;
+        const cellW = n === 5 ? 38 : n === 4 ? 44 : 50;
+        const cellH = 74;
+        const gw = n * cellW;
+        const gx = +((240 - gw) / 2).toFixed(1);
+        const gy = 14;
+        let inner = `<rect x="${gx}" y="${gy}" width="${gw}" height="${cellH}" fill="#FFF8E1" stroke="#1B2433" stroke-width="2.4"/>`;
+        for (let i = 1; i < n; i++) {
+          const x = +(gx + i * cellW).toFixed(1);
+          inner += `<line x1="${x}" y1="${gy}" x2="${x}" y2="${gy + cellH}" stroke="#1B2433" stroke-width="1.8"/>`;
+        }
+        const svg = svgWrap(240, cellH + 28, "한 줄로 여러 칸 나눈 직사각형 그림", inner);
+        const parts = Array.from({ length: n }, (_, i) => `${i + 1}칸짜리 ${n - i}개`).join(", ");
+        const sumExpr = Array.from({ length: n }, (_, i) => n - i).join(" + ");
+        return num(
+          `${svg}직사각형을 한 줄로 ${n}칸으로 나눈 그림에서 찾을 수 있는 크고 작은 직사각형은 모두 몇 개일까요?`,
+          ans,
+          `${parts}예요. 모두 ${sumExpr} = ${ans}개예요.`
+        );
+      }
+
+      // 5) 직사각형 종이에서 가장 큰 정사각형을 잘라 내고 남은 직사각형의 네 변의 길이의 합
+      const h = R(4, 12);
+      const remPool = [];
+      for (let x = Math.max(2, Math.ceil(h * 0.35)); x <= Math.min(14, Math.floor(h * 1.6)); x++) {
+        if (x !== h) remPool.push(x);
+      }
+      const remW = pick(remPool);
+      const w = h + remW;
+      const ans = (remW + h) * 2;
+      const sc = Math.min(180 / w, 84 / h);
+      const rw = +(w * sc).toFixed(1);
+      const rh = +(h * sc).toFixed(1);
+      const sqW = rh;
+      const rx = +((260 - rw + 36) / 2).toFixed(1);
+      const ry = 14;
+      const cutX = +(rx + sqW).toFixed(1);
+      const by = +(ry + rh + 13).toFixed(1);
+      const inner =
+        `<rect x="${rx}" y="${ry}" width="${sqW}" height="${rh}" fill="#EEF4FF"/>` +
+        `<rect x="${cutX}" y="${ry}" width="${+(rw - sqW).toFixed(1)}" height="${rh}" fill="#FFF8E1"/>` +
+        `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="none" stroke="#1B2433" stroke-width="2.3"/>` +
+        `<line x1="${cutX}" y1="${ry}" x2="${cutX}" y2="${+(ry + rh).toFixed(1)}" stroke="#EA4335" stroke-width="2.2" stroke-dasharray="5 4"/>` +
+        `<text x="${+(rx - 8).toFixed(1)}" y="${+(ry + rh / 2).toFixed(1)}" font-size="13" font-weight="800" fill="#2B6CE4" text-anchor="end" dominant-baseline="central">${h} cm</text>` +
+        `<line x1="${rx}" y1="${by}" x2="${+(rx + rw).toFixed(1)}" y2="${by}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+        `<line x1="${rx}" y1="${by - 5}" x2="${rx}" y2="${by + 5}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+        `<line x1="${+(rx + rw).toFixed(1)}" y1="${by - 5}" x2="${+(rx + rw).toFixed(1)}" y2="${by + 5}" stroke="#2B6CE4" stroke-width="1.8"/>` +
+        `<text x="${+(rx + rw / 2).toFixed(1)}" y="${+(by + 17).toFixed(1)}" font-size="13" font-weight="800" fill="#2B6CE4" text-anchor="middle">${w} cm</text>`;
+      const vh = Math.ceil(by + 25);
+      const svg = svgWrap(260, vh, "직사각형 종이에서 한쪽 끝에 가장 큰 정사각형을 점선으로 표시한 그림", inner);
+      return num(
+        `${svg}가로가 ${w} cm, 세로가 ${h} cm인 직사각형 모양 종이에서 가장 큰 정사각형을 한쪽 끝에 붙여 점선을 따라 잘라 냈어요. 남은 직사각형의 네 변의 길이의 합은 몇 cm일까요?`,
+        ans,
+        `잘라 낸 가장 큰 정사각형의 한 변은 세로와 같은 ${h} cm이므로 남은 직사각형의 가로는 ${w} − ${h} = ${remW} cm, 세로는 ${h} cm예요. 네 변의 길이의 합은 ${remW} + ${h} + ${remW} + ${h} = ${ans} cm예요.`
+      );
     }
   };
 })();
