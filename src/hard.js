@@ -1624,6 +1624,540 @@
         ans,
         `잘라 낸 가장 큰 정사각형의 한 변은 세로와 같은 ${h} cm이므로 남은 직사각형의 가로는 ${w} − ${h} = ${remW} cm, 세로는 ${h} cm예요. 네 변의 길이의 합은 ${remW} + ${h} + ${remW} + ${h} = ${ans} cm예요.`
       );
+    },
+
+    /* 3학년 · 들이와 무게 (어려운 문제) */
+    "g3-weight"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+      // 단위(L/mL는 받침 없음, kg/g은 ㅁ받침)에 알맞은 조사 붙이기
+      const uj = (val, u, t) => {
+        const has = u === "kg" || u === "g";
+        const P = {
+          은는: has ? "은" : "는",
+          이가: has ? "이" : "가",
+          을를: has ? "을" : "를",
+          과와: has ? "과" : "와",
+          으로: has ? "으로" : "로",
+          이에요: has ? "이에요" : "예요",
+          이라고: has ? "이라고" : "라고"
+        };
+        return (val === "" ? u : `${val} ${u}`) + P[t];
+      };
+
+      // 1) 처음 양 구하기 (받아올림 있음, 들이/무게 혼합)
+      if (kind === 0) {
+        const isVol = pick([true, false]);
+        const bigU = isVol ? "L" : "kg";
+        const smallU = isVol ? "mL" : "g";
+        const a1 = R(1, 3), a2 = R(1, 3);
+        const b1 = R(3, 9) * 100;
+        const b2 = R(11 - b1 / 100, 9) * 100;
+        const ans = (a1 + a2) * 1000 + b1 + b2;
+        const bigSum = a1 + a2 + Math.floor((b1 + b2) / 1000);
+        const smallRem = (b1 + b2) % 1000;
+        const sc = isVol
+          ? pick([
+              { box: "물통", item: "물", act: "덜어 냈더니", past: "덜어 낸", exist: "있던" },
+              { box: "주전자", item: "보리차", act: "따라 냈더니", past: "따라 낸", exist: "들어 있던" },
+              { box: "큰 병", item: "주스", act: "덜어 냈더니", past: "덜어 낸", exist: "들어 있던" }
+            ])
+          : pick([
+              { box: "쌀통", item: "쌀", act: "덜어 냈더니", past: "덜어 낸", exist: "있던" },
+              { box: "자루", item: "밀가루", act: "덜어 냈더니", past: "덜어 낸", exist: "들어 있던" },
+              { box: "상자", item: "설탕", act: "덜어 냈더니", past: "덜어 낸", exist: "들어 있던" }
+            ]);
+        return num(
+          `${sc.box}에서 ${j(sc.item, "을를")} ${a1} ${bigU} ${b1} ${smallU} ${sc.act} ${uj(`${a2} ${bigU} ${b2}`, smallU, "이가")} 남았어요. 처음 ${sc.box}에 ${sc.exist} ${j(sc.item, "은는")} 모두 몇 ${smallU}일까요?`,
+          ans,
+          `${sc.past} 양과 남은 양을 더하면 ${a1} ${bigU} ${b1} ${smallU} + ${a2} ${bigU} ${b2} ${smallU} = ${uj(`${bigSum} ${bigU} ${smallRem}`, smallU, "이에요")}. ${uj("", smallU, "으로")} 바꾸면 ${uj(com(ans), smallU, "이에요")}.`
+        );
+      }
+
+      // 2) 빈 그릇 무게 빼기 (한 개 무게 g)
+      if (kind === 1) {
+        const pool = [];
+        for (let n = 2; n <= 6; n++) {
+          for (let each = 200; each <= 500; each += 100) {
+            for (let empty = 200; empty <= 600; empty += 100) {
+              const total = n * each + empty;
+              if (total > 1000 && total % 1000 !== 0) pool.push([n, each, empty, total]);
+            }
+          }
+        }
+        const [n, each, empty, total] = pick(pool);
+        const kg = Math.floor(total / 1000);
+        const remG = total % 1000;
+        const fruitW = n * each;
+        const fruitHund = fruitW / 100;
+        const eachHund = each / 100;
+        const sc = pick([
+          { item: "사과", box: "바구니" },
+          { item: "배", box: "바구니" },
+          { item: "오렌지", box: "상자" },
+          { item: "참외", box: "바구니" },
+          { item: "감자", box: "상자" }
+        ]);
+        return num(
+          `무게가 똑같은 ${sc.item} ${n}개를 담은 ${sc.box}의 무게는 ${kg} kg ${remG} g이고, 빈 ${sc.box}의 무게는 ${empty} g이에요. ${sc.item} 한 개의 무게는 몇 g일까요?`,
+          each,
+          `빈 ${sc.box}의 무게를 빼면 ${sc.item} ${n}개의 무게는 ${com(total)} − ${empty} = ${com(fruitW)} g이에요. ${com(fruitW)} g은 100 g이 ${fruitHund}개이므로 한 개는 ${fruitHund} ÷ ${n} = ${eachHund}개, 곧 ${each} g이에요.`
+        );
+      }
+
+      // 3) 두 단계 이야기 (받아내림으로 마시고 더 붓기)
+      if (kind === 2) {
+        const a = R(1, 4);
+        const b = R(1, 7) * 100;
+        const c = R(b / 100 + 1, 9) * 100;
+        const d = pick([100, 200, 300, 400, 500, 600, 700, 800, 900].filter(x => x !== c));
+        const start = a * 1000 + b;
+        const after = start - c;
+        const ans = after + d;
+        const drink = pick(["물", "주스", "우유", "보리차"]);
+        return num(
+          `${j(drink, "이가")} ${a} L ${b} mL 있었는데 ${c} mL를 마시고 ${d} mL를 더 부었어요. 지금은 모두 몇 mL일까요?`,
+          ans,
+          `${a} L ${b} mL = ${com(start)} mL에서 ${c} mL를 마시면 ${com(start)} − ${c} = ${com(after)} mL예요. 여기에 ${d} mL를 더 부으면 ${com(after)} + ${d} = ${com(ans)} mL예요.`
+        );
+      }
+
+      // 4) 잘못 바꾼 것 바로잡기 (작은 단위 10~90, 10 단위)
+      if (kind === 3) {
+        const isVol = pick([true, false]);
+        const bigU = isVol ? "L" : "kg";
+        const smallU = isVol ? "mL" : "g";
+        const name = pick(["민지", "지호", "서연", "현우", "유진", "도윤"]);
+        const a = R(1, 9);
+        const b = R(1, 9) * 10;
+        const wrong = a * 100 + b;
+        const ans = a * 1000 + b;
+        return num(
+          `${j(name, "은는")} ${uj(`${a} ${bigU} ${b}`, smallU, "을를")} ${uj(wrong, smallU, "이라고")} 잘못 바꾸었어요. 바르게 고치면 몇 ${smallU}일까요?`,
+          ans,
+          `1 ${bigU} = 1,000 ${smallU}이므로 ${a} ${bigU} = ${uj(com(a * 1000), smallU, "이에요")}. 여기에 ${uj(b, smallU, "을를")} 더하면 ${com(a * 1000)} + ${b} = ${uj(com(ans), smallU, "이에요")}.`
+        );
+      }
+
+      // 5) 나타내는 방법이 다른 세 양 비교 (choice)
+      const isVol = pick([true, false]);
+      const bigU = isVol ? "L" : "kg";
+      const smallU = isVol ? "mL" : "g";
+      const wantMax = pick([true, false]);
+      const base = R(1, 6);
+      const s1 = pick([40, 50, 80, 90, 150, 200, 350, 400, 600, 750, 850]);
+      const v1 = base * 1000 + s1;
+      const b2 = pick([base, base + 1]);
+      const v2 = b2 * 1000;
+      const v3Pool = [
+        base * 1000 - 200,
+        base * 1000 + 100,
+        base * 1000 + 300,
+        base * 1000 + 500,
+        base * 1000 + 800,
+        base * 1000 + 900,
+        (base + 1) * 1000 + 200
+      ].filter(v => v > 0 && v !== v1 && v !== v2 && v % 1000 !== 0);
+      const v3 = pick(v3Pool);
+      const items = [
+        { v: v1, label: `${base} ${bigU} ${s1} ${smallU}`, note: `${base} ${bigU} ${s1} ${smallU} = ${com(v1)} ${smallU}` },
+        { v: v2, label: `${b2} ${bigU}`, note: `${b2} ${bigU} = ${com(v2)} ${smallU}` },
+        { v: v3, label: `${com(v3)} ${smallU}`, note: "" }
+      ];
+      const ordered = [...items].sort((x, y) => (wantMax ? y.v - x.v : x.v - y.v));
+      const best = ordered[0];
+      const choices = shuffle(items.map(x => x.label));
+      const kindWord = isVol ? "들이" : "무게";
+      const askWord = isVol
+        ? (wantMax ? "가장 많은 것" : "가장 적은 것")
+        : (wantMax ? "가장 무거운 것" : "가장 가벼운 것");
+      const notes = items.filter(x => x.note).map(x => x.note).join(", ");
+      const cmp = wantMax
+        ? `${com(ordered[0].v)} ${smallU} &gt; ${com(ordered[1].v)} ${smallU} &gt; ${com(ordered[2].v)} ${smallU}`
+        : `${com(ordered[0].v)} ${smallU} &lt; ${com(ordered[1].v)} ${smallU} &lt; ${com(ordered[2].v)} ${smallU}`;
+      const endCop = isVol ? "예요" : "이에요";
+      return {
+        q: `다음 세 ${kindWord} 중에서 ${askWord}은 어느 것일까요?`,
+        type: "choice",
+        ans: best.label,
+        choices,
+        why: `${notes}${endCop}. ${cmp}이므로 ${askWord}은 ${best.label}${endCop}.`
+      };
+    },
+
+    /* 4학년 · 큰 수 (어려운 문제) */
+    "g4-big"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 숫자 카드 6장(0 꼭 포함)으로 가장 큰 / 가장 작은 여섯 자리 수
+      if (kind === 0) {
+        const nonZero = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5);
+        const cards = shuffle([0, ...nonZero]);
+        const asc = [...nonZero].sort((a, b) => a - b);
+        const desc = [...asc].reverse();
+        const big = Number([...desc, 0].join(""));
+        const small = Number([asc[0], 0, ...asc.slice(1)].join(""));
+        const wantBig = pick([true, false]);
+        if (wantBig) {
+          return num(
+            `숫자 카드 ${cardRow(cards)} 여섯 장을 한 번씩만 모두 써서 만들 수 있는 가장 큰 여섯 자리 수는 얼마일까요?`,
+            big,
+            `가장 큰 여섯 자리 수는 큰 숫자부터 차례대로 놓아야 하므로 ${j(com(big), "이에요")}.`
+          );
+        }
+        return num(
+          `숫자 카드 ${cardRow(cards)} 여섯 장을 한 번씩만 모두 써서 만들 수 있는 가장 작은 여섯 자리 수는 얼마일까요?`,
+          small,
+          `0은 맨 앞에 올 수 없으므로 0 다음으로 작은 숫자 ${j(asc[0], "을를")} 맨 앞에 놓고, 그다음에 0과 나머지 숫자를 작은 순서대로 놓아 ${j(com(small), "을를")} 만들어요.`
+        );
+      }
+
+      // 2) 거꾸로 뛰어 세기 (□만의 □ 구하기)
+      if (kind === 1) {
+        const step = pick([10, 100, 1000]);
+        const times = R(3, 6);
+        const delta = step * times;
+        const maxAns = Math.floor((9999 - delta) / 10);
+        const ans = R(101, maxAns) * 10;
+        const end = ans + delta;
+        const stepStr = `${com(step)}만`;
+        const deltaStr = `${com(delta)}만`;
+        const endStr = `${com(end)}만`;
+        const ansStr = `${com(ans)}만`;
+        return num(
+          `어떤 수에서 ${stepStr}씩 커지게 ${times}번 뛰어 세었더니 ${endStr}이 되었어요. 어떤 수는 몇만일까요? (□만의 □에 들어갈 수를 써요.)`,
+          ans,
+          `${stepStr}씩 ${times}번 뛰어 세면 ${deltaStr}만큼 커지므로 거꾸로 빼면 ${endStr} − ${deltaStr} = ${ansStr}이에요. 따라서 □ 안에 들어갈 수는 ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 3) 같은 숫자가 나타내는 값 비교 (여덟 자리 수, ㉠과 ㉡)
+      if (kind === 2) {
+        const P8 = ["천만의 자리", "백만의 자리", "십만의 자리", "만의 자리", "천의 자리", "백의 자리", "십의 자리", "일의 자리"];
+        const d = R(1, 9);
+        const diff = pick([1, 2, 3, 4]);
+        const i1 = R(0, 7 - diff);
+        const i2 = i1 + diff;
+        const others = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(x => x !== d)).slice(0, 6);
+        if (i1 !== 0 && others[0] === 0) [others[0], others[1]] = [others[1], others[0]];
+        const digs = [];
+        let oi = 0;
+        for (let idx = 0; idx < 8; idx++) {
+          digs.push(idx === i1 || idx === i2 ? d : others[oi++]);
+        }
+        const mark = (ch, tag) =>
+          `<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.15">` +
+          `<span style="border-bottom:3px solid #2B6CE4;color:#2B6CE4;padding:0 1px">${ch}</span>` +
+          `<span style="font-size:.52em;font-weight:800;color:#2B6CE4;margin-top:3px">${tag}</span>` +
+          `</span>`;
+        let html = "";
+        for (let idx = 0; idx < 8; idx++) {
+          if (idx === 2 || idx === 5) html += `<span style="line-height:1.15">,</span>`;
+          if (idx === i1) html += mark(digs[idx], "㉠");
+          else if (idx === i2) html += mark(digs[idx], "㉡");
+          else html += `<span style="line-height:1.15">${digs[idx]}</span>`;
+        }
+        const numBox = eq(`<span style="display:inline-flex;align-items:flex-start;justify-content:center">${html}</span>`);
+        const v1 = d * (10 ** (7 - i1));
+        const v2 = d * (10 ** (7 - i2));
+        const ans = 10 ** diff;
+        return num(
+          `다음 수에서 ㉠이 나타내는 값은 ㉡이 나타내는 값의 몇 배일까요?${numBox}`,
+          ans,
+          `㉠은 ${P8[i1]} 숫자이므로 ${j(com(v1), "을를")}, ㉡은 ${P8[i2]} 숫자이므로 ${j(com(v2), "을를")} 나타내요. 왼쪽으로 ${diff}자리 올라가므로 ${com(ans)}배예요.`
+        );
+      }
+
+      // 4) □ 안에 들어갈 수 있는 숫자의 개수 (일곱 자리 수 크기 비교)
+      if (kind === 3) {
+        const pos = pick([1, 2]); // 1: 십만의 자리, 2: 만의 자리
+        const tailLen = 6 - pos;  // 5 또는 4
+        const powPos = 10 ** tailLen;
+        const d0 = R(1, 9);
+        const d1 = R(0, 9);
+        const prefixNum = pos === 1 ? d0 : d0 * 10 + d1;
+        const refD = R(1, 8);
+        const lo = powPos / 10 + 20;
+        const hi = powPos - 100;
+        let t1 = R(lo, hi), t2 = R(lo, hi);
+        while (t1 === t2) t2 = R(lo, hi);
+        const tailGt = pick([true, false]);
+        const tailA = tailGt ? Math.max(t1, t2) : Math.min(t1, t2);
+        const tailB = tailGt ? Math.min(t1, t2) : Math.max(t1, t2);
+        const isGt = pick([true, false]);
+        const numB = prefixNum * powPos * 10 + refD * powPos + tailB;
+        const ok = d => {
+          const numA = prefixNum * powPos * 10 + d * powPos + tailA;
+          return isGt ? numA > numB : numA < numB;
+        };
+        const valid = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(ok);
+        const ans = valid.length;
+        const sTail = String(tailA);
+        const maskedA = pos === 1
+          ? `${d0},${B}${sTail.slice(0, 2)},${sTail.slice(2)}`
+          : `${d0},${d1}${B}${sTail[0]},${sTail.slice(1)}`;
+        const sym = isGt ? "&gt;" : "&lt;";
+        const tailCmp = tailA > tailB ? `${com(tailA)} &gt; ${com(tailB)}` : `${com(tailA)} &lt; ${com(tailB)}`;
+        const refOk = ok(refD);
+        const validStr = valid.length > 1
+          ? `${valid.slice(0, -1).join(", ")}, ${j(valid[valid.length - 1], "으로")}`
+          : j(valid[0], "으로");
+        return num(
+          `0부터 9까지의 숫자 중에서 □ 안에 들어갈 수 있는 숫자는 모두 몇 개일까요?${eq(`${maskedA} ${sym} ${com(numB)}`)}`,
+          ans,
+          `□에 ${j(refD, "을를")} ${refOk ? "넣어도" : "넣으면"} 뒷자리가 ${tailCmp}이므로 조건에 ${refOk ? "맞아요" : "맞지 않아요"}. 따라서 들어갈 수 있는 숫자는 ${validStr} 모두 ${ans}개예요.`
+        );
+      }
+
+      // 5) 지폐/수표로 바꾸기 (만 원짜리 지폐 100~999장 / 10만 원짜리 수표 11~99장)
+      const isTenMan = pick([true, false]);
+      if (!isTenMan) {
+        const ans = R(102, 998);
+        const rem = R(1, 9) * 1000;
+        const total = ans * 10000 + rem;
+        return num(
+          `은행에 저금한 돈 ${com(total)}원을 만 원짜리 지폐로만 찾으려고 해요. 만 원짜리 지폐는 최대 몇 장까지 찾을 수 있을까요?`,
+          ans,
+          `${com(total)}원은 10,000원이 ${ans}장이고 ${com(rem)}원이 남아요. 남는 ${com(rem)}원은 만 원짜리 지폐로 바꿀 수 없으므로 최대 ${ans}장까지 찾을 수 있어요.`
+        );
+      }
+      const ans = R(11, 99);
+      const rem = R(1, 9) * 10000 + R(0, 9) * 1000;
+      const total = ans * 100000 + rem;
+      return num(
+        `은행에 저금한 돈 ${com(total)}원을 10만 원짜리 수표로만 찾으려고 해요. 10만 원짜리 수표는 최대 몇 장까지 찾을 수 있을까요?`,
+        ans,
+        `${com(total)}원은 100,000원이 ${ans}장이고 ${com(rem)}원이 남아요. 남는 ${com(rem)}원은 10만 원짜리 수표로 바꿀 수 없으므로 최대 ${ans}장까지 찾을 수 있어요.`
+      );
+    },
+
+    /* 3학년 · 그림그래프 (어려운 문제) */
+    "g3-pict"() {
+      const themes = [
+        {
+          title: "마을별 사과 생산량", head: "마을", col2: "사과 수", unit: "상자", icon: "apple",
+          items: ["가 마을", "나 마을", "다 마을", "라 마을"],
+          sumIs: t => `세 마을의 사과 생산량은 모두 ${j(t + "상자", "이에요")}.`,
+          askOne: x => `${x}의 사과 생산량은 몇 상자일까요?`,
+          cmp: (a, b, d, more) => `${j(a, "은는")} ${b}보다 사과를 ${d}상자 더 ${more ? "많이" : "적게"} 생산했어요.`,
+          askSum3: "세 마을의 사과 생산량은 모두 몇 상자일까요?",
+          askMaxMin: "사과 생산량이 가장 많은 마을과 가장 적은 마을의 차는 몇 상자일까요?",
+          askRange: (lo, hi) => `사과 생산량이 ${lo}상자보다 많고 ${hi}상자보다 적은 마을은 어디일까요?`,
+          wrongRead: (nm, x, w) => `${j(nm, "은는")} 그림의 크기를 생각하지 않고 ${x}의 사과 생산량을 ${w}상자라고 잘못 읽었어요. 바르게 읽으면 몇 상자일까요?`
+        },
+        {
+          title: "반별 빌린 책 수", head: "반", col2: "책 수", unit: "권", icon: "book",
+          items: ["1반", "2반", "3반", "4반"],
+          sumIs: t => `세 반에서 빌린 책은 모두 ${j(t + "권", "이에요")}.`,
+          askOne: x => `${x}에서 빌린 책은 몇 권일까요?`,
+          cmp: (a, b, d, more) => `${j(a, "은는")} ${b}보다 책을 ${d}권 더 ${more ? "많이" : "적게"} 빌렸어요.`,
+          askSum3: "세 반에서 빌린 책은 모두 몇 권일까요?",
+          askMaxMin: "빌린 책이 가장 많은 반과 가장 적은 반의 차는 몇 권일까요?",
+          askRange: (lo, hi) => `빌린 책이 ${lo}권보다 많고 ${hi}권보다 적은 반은 어느 반일까요?`,
+          wrongRead: (nm, x, w) => `${j(nm, "은는")} 그림의 크기를 생각하지 않고 ${x}에서 빌린 책을 ${w}권이라고 잘못 읽었어요. 바르게 읽으면 몇 권일까요?`
+        },
+        {
+          title: "농장별 우유 양", head: "농장", col2: "우유 양", unit: "병", icon: "milk",
+          items: ["가 농장", "나 농장", "다 농장", "라 농장"],
+          sumIs: t => `세 농장의 우유 양은 모두 ${j(t + "병", "이에요")}.`,
+          askOne: x => `${x}의 우유 양은 몇 병일까요?`,
+          cmp: (a, b, d, more) => `${j(a, "은는")} ${b}보다 우유가 ${d}병 더 ${more ? "많아요" : "적어요"}.`,
+          askSum3: "세 농장의 우유 양은 모두 몇 병일까요?",
+          askMaxMin: "우유 양이 가장 많은 농장과 가장 적은 농장의 차는 몇 병일까요?",
+          askRange: (lo, hi) => `우유 양이 ${lo}병보다 많고 ${hi}병보다 적은 농장은 어디일까요?`,
+          wrongRead: (nm, x, w) => `${j(nm, "은는")} 그림의 크기를 생각하지 않고 ${x}의 우유 양을 ${w}병이라고 잘못 읽었어요. 바르게 읽으면 몇 병일까요?`
+        },
+        {
+          title: "공원별 심은 나무 수", head: "공원", col2: "나무 수", unit: "그루", icon: "tree",
+          items: ["가 공원", "나 공원", "다 공원", "라 공원"],
+          sumIs: t => `세 공원에 심은 나무는 모두 ${j(t + "그루", "이에요")}.`,
+          askOne: x => `${x}에 심은 나무는 몇 그루일까요?`,
+          cmp: (a, b, d, more) => `${j(a, "은는")} ${b}보다 나무를 ${d}그루 더 ${more ? "많이" : "적게"} 심었어요.`,
+          askSum3: "세 공원에 심은 나무는 모두 몇 그루일까요?",
+          askMaxMin: "심은 나무가 가장 많은 공원과 가장 적은 공원의 차는 몇 그루일까요?",
+          askRange: (lo, hi) => `심은 나무가 ${lo}그루보다 많고 ${hi}그루보다 적은 공원은 어디일까요?`,
+          wrongRead: (nm, x, w) => `${j(nm, "은는")} 그림의 크기를 생각하지 않고 ${x}에 심은 나무를 ${w}그루라고 잘못 읽었어요. 바르게 읽으면 몇 그루일까요?`
+        },
+        {
+          title: "모둠별 받은 별 수", head: "모둠", col2: "별 수", unit: "개", icon: "star",
+          items: ["1모둠", "2모둠", "3모둠", "4모둠"],
+          sumIs: t => `세 모둠이 받은 별은 모두 ${j(t + "개", "이에요")}.`,
+          askOne: x => `${j(x, "이가")} 받은 별은 몇 개일까요?`,
+          cmp: (a, b, d, more) => `${j(a, "은는")} ${b}보다 별을 ${d}개 더 ${more ? "많이" : "적게"} 받았어요.`,
+          askSum3: "세 모둠이 받은 별은 모두 몇 개일까요?",
+          askMaxMin: "받은 별이 가장 많은 모둠과 가장 적은 모둠의 차는 몇 개일까요?",
+          askRange: (lo, hi) => `받은 별이 ${lo}개보다 많고 ${hi}개보다 적은 모둠은 어느 모둠일까요?`,
+          wrongRead: (nm, x, w) => `${j(nm, "은는")} 그림의 크기를 생각하지 않고 ${j(x, "이가")} 받은 별을 ${w}개라고 잘못 읽었어요. 바르게 읽으면 몇 개일까요?`
+        }
+      ];
+
+      const iconBody = {
+        apple: '<path d="M14 7 C14 4 16 3 18 3" fill="none" stroke="#6D4C2F" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="18.5" cy="6" rx="3.2" ry="1.8" transform="rotate(-22 18.5 6)" fill="#34A853"/><path d="M14 8 C10 6 5 9 5.5 15 C6 21 10 25 14 23.5 C18 25 22 21 22.5 15 C23 9 18 6 14 8 Z" fill="#EA4335" stroke="#B71C1C" stroke-width="1.6"/><ellipse cx="10" cy="13.5" rx="1.6" ry="3" transform="rotate(-15 10 13.5)" fill="#FF8A80" opacity="0.75"/>',
+        book: '<rect x="4" y="4" width="20" height="20" rx="3" fill="#4285F4" stroke="#1A56C4" stroke-width="1.6"/><rect x="4" y="4" width="5" height="20" rx="1.5" fill="#1A56C4"/><rect x="11.5" y="8" width="9.5" height="4.5" rx="1" fill="#fff"/><line x1="11.5" y1="16" x2="21" y2="16" stroke="#D2E3FC" stroke-width="1.8" stroke-linecap="round"/><line x1="11.5" y1="19.5" x2="18.5" y2="19.5" stroke="#D2E3FC" stroke-width="1.8" stroke-linecap="round"/>',
+        milk: '<rect x="10" y="3" width="8" height="3.2" rx="1" fill="#4285F4" stroke="#1A56C4" stroke-width="1.3"/><path d="M10.5 6.2 L17.5 6.2 L20.5 11.5 L20.5 23.5 A2 2 0 0 1 18.5 25.5 L9.5 25.5 A2 2 0 0 1 7.5 23.5 L7.5 11.5 Z" fill="#FFFFFF" stroke="#1B2433" stroke-width="1.7" stroke-linejoin="round"/><rect x="8.3" y="14" width="11.4" height="6.2" fill="#4285F4"/>',
+        tree: '<rect x="11.8" y="17.5" width="4.4" height="7.5" rx="1" fill="#8D5524" stroke="#5D3A1A" stroke-width="1.3"/><circle cx="14" cy="11.5" r="7.2" fill="#34A853" stroke="#1E7E34" stroke-width="1.6"/><circle cx="9.2" cy="14" r="4.5" fill="#34A853" stroke="#1E7E34" stroke-width="1.4"/><circle cx="18.8" cy="14" r="4.5" fill="#34A853" stroke="#1E7E34" stroke-width="1.4"/><circle cx="14" cy="12" r="6" fill="#34A853"/>',
+        star: '<polygon points="14,3 17.3,10 25,10.9 19.3,16.1 20.8,23.8 14,20 7.2,23.8 8.7,16.1 3,10.9 10.7,10" fill="#FBBC05" stroke="#C58600" stroke-width="1.7" stroke-linejoin="round"/>'
+      };
+      const iconG = (kind, x, y, size) => `<g transform="translate(${x} ${y}) scale(${+(size / 28).toFixed(4)})">${iconBody[kind]}</g>`;
+
+      const drawPict = (th, items, vals, blankIdx = -1) => {
+        const vw = 300, tx = 2, tw = 296, leftW = 68, rightX = tx + leftW, headY = 24, headH = 26;
+        const bigSize = 24, bigStep = 26, smallSize = 12, smallStep = 14, padX = 8, maxIconW = tw - leftW - padX * 2;
+        let curY = headY + headH;
+        let rowsSVG = "";
+        items.forEach((name, i) => {
+          const isBlank = i === blankIdx;
+          let rowH = 34;
+          let cellSVG = "";
+          if (isBlank) {
+            cellSVG = `<text x="${rightX + (tw - leftW) / 2}" y="${curY + rowH / 2}" font-size="22" font-weight="900" fill="#8B95A5" text-anchor="middle" dominant-baseline="central">?</text>`;
+          } else {
+            const tens = Math.floor(vals[i] / 10), ones = vals[i] % 10;
+            const bigW = tens * bigSize + (tens - 1) * (bigStep - bigSize);
+            const smallW = ones > 0 ? ones * smallSize + (ones - 1) * (smallStep - smallSize) : 0;
+            const twoLine = ones > 0 && bigW + 8 + smallW > maxIconW;
+            rowH = twoLine ? 48 : 34;
+            const bigY = curY + 5;
+            for (let b = 0; b < tens; b++) {
+              cellSVG += iconG(th.icon, rightX + padX + b * bigStep, bigY, bigSize);
+            }
+            const smallStartX = twoLine ? rightX + padX : rightX + padX + bigW + 8;
+            const smallY = twoLine ? curY + 32 : curY + (rowH - smallSize) / 2;
+            for (let s = 0; s < ones; s++) {
+              cellSVG += iconG(th.icon, smallStartX + s * smallStep, smallY, smallSize);
+            }
+          }
+          rowsSVG += `<rect x="${tx}" y="${curY}" width="${leftW}" height="${rowH}" fill="#F2F5FA"/>`;
+          rowsSVG += `<rect x="${rightX}" y="${curY}" width="${tw - leftW}" height="${rowH}" fill="#fff"/>`;
+          rowsSVG += `<line x1="${tx}" y1="${curY}" x2="${tx + tw}" y2="${curY}" stroke="#CDD5E1" stroke-width="1.5"/>`;
+          rowsSVG += `<text x="${tx + leftW / 2}" y="${curY + rowH / 2}" font-size="12.5" font-weight="800" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${name}</text>`;
+          rowsSVG += cellSVG;
+          curY += rowH;
+        });
+        const legY = curY + 6;
+        const vh = legY + 30;
+        const svgInner =
+          `<text x="${vw / 2}" y="15" font-size="13.5" font-weight="800" fill="#556072" text-anchor="middle">&lt;${th.title}&gt;</text>` +
+          `<rect x="${tx}" y="${headY}" width="${tw}" height="${headH}" fill="#E3EDFE"/>` +
+          `<text x="${tx + leftW / 2}" y="${headY + headH / 2}" font-size="12.5" font-weight="800" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">${th.head}</text>` +
+          `<text x="${rightX + (tw - leftW) / 2}" y="${headY + headH / 2}" font-size="12.5" font-weight="800" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">${th.col2}</text>` +
+          rowsSVG +
+          `<line x1="${rightX}" y1="${headY}" x2="${rightX}" y2="${curY}" stroke="#CDD5E1" stroke-width="1.5"/>` +
+          `<rect x="${tx}" y="${headY}" width="${tw}" height="${curY - headY}" fill="none" stroke="#CDD5E1" stroke-width="1.5"/>` +
+          iconG(th.icon, 28, legY + 2, bigSize) +
+          `<text x="56" y="${legY + 14}" font-size="12.5" font-weight="800" fill="#556072" dominant-baseline="central">큰 그림 10${th.unit}</text>` +
+          iconG(th.icon, 164, legY + 8, smallSize) +
+          `<text x="180" y="${legY + 14}" font-size="12.5" font-weight="800" fill="#556072" dominant-baseline="central">작은 그림 1${th.unit}</text>`;
+        return `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 8px;width:300px!important;max-width:100%!important;height:auto!important" role="img" aria-label="${th.title} 그림그래프">${svgInner}</svg>`;
+      };
+
+      const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+      const allVals = range(11, 49);
+      const th = pick(themes);
+      const u = th.unit;
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 합계로 모르는 칸 구하기 (3개 중 1칸 '?')
+      if (kind === 0) {
+        const items = th.items.slice(0, 3);
+        const vals = shuffle([...allVals]).slice(0, 3);
+        const blankIdx = R(0, 2);
+        const total = vals[0] + vals[1] + vals[2];
+        const ans = vals[blankIdx];
+        const known = [0, 1, 2].filter(i => i !== blankIdx);
+        const knownSum = vals[known[0]] + vals[known[1]];
+        const graph = drawPict(th, items, vals, blankIdx);
+        return num(
+          `${graph}${th.sumIs(total)} ${th.askOne(items[blankIdx])}`,
+          ans,
+          `${j(items[known[0]], "은는")} ${vals[known[0]]}${u}, ${j(items[known[1]], "은는")} ${j(vals[known[1]] + u, "이에요")}. 전체 ${total}${u}에서 ${j(knownSum + u, "을를")} 빼면 ${total} − ${knownSum} = ${j(ans + u, "이에요")}.`
+        );
+      }
+
+      // 2) 두 단계 비교 (3개 중 1칸 '?', 더 많음/적음 혼합 → 전체 합)
+      if (kind === 1) {
+        const items = th.items.slice(0, 3);
+        const more = pick([true, false]);
+        const d = R(3, 18);
+        const refVal = more ? R(11, 49 - d) : R(11 + d, 49);
+        const blankVal = more ? refVal + d : refVal - d;
+        const otherVal = pick(allVals.filter(v => v !== refVal && v !== blankVal));
+        const blankIdx = R(0, 2);
+        const refIdx = pick([0, 1, 2].filter(i => i !== blankIdx));
+        const otherIdx = [0, 1, 2].find(i => i !== blankIdx && i !== refIdx);
+        const vals = [0, 0, 0];
+        vals[blankIdx] = blankVal;
+        vals[refIdx] = refVal;
+        vals[otherIdx] = otherVal;
+        const total = vals[0] + vals[1] + vals[2];
+        const graph = drawPict(th, items, vals, blankIdx);
+        return num(
+          `${graph}${th.cmp(items[blankIdx], items[refIdx], d, more)} ${th.askSum3}`,
+          total,
+          `${j(items[refIdx], "은는")} ${refVal}${u}이므로 ${j(items[blankIdx], "은는")} ${refVal} ${more ? "+" : "−"} ${d} = ${j(blankVal + u, "이에요")}. 모두 더하면 ${vals[0]} + ${vals[1]} + ${vals[2]} = ${j(total + u, "이에요")}.`
+        );
+      }
+
+      // 3) 가장 많은 것과 가장 적은 것의 차 (4개 모두 표시)
+      if (kind === 2) {
+        const items = th.items.slice(0, 4);
+        const vals = shuffle([...allVals]).slice(0, 4);
+        const maxVal = Math.max(...vals);
+        const minVal = Math.min(...vals);
+        const maxName = items[vals.indexOf(maxVal)];
+        const minName = items[vals.indexOf(minVal)];
+        const diff = maxVal - minVal;
+        const graph = drawPict(th, items, vals);
+        return num(
+          `${graph}${th.askMaxMin}`,
+          diff,
+          `가장 많은 ${j(maxName, "은는")} ${maxVal}${u}, 가장 적은 ${j(minName, "은는")} ${j(minVal + u, "이에요")}. 차는 ${maxVal} − ${minVal} = ${j(diff + u, "이에요")}.`
+        );
+      }
+
+      // 4) 조건에 맞는 것 찾기 (4개 모두 표시, choice)
+      if (kind === 3) {
+        const items = th.items.slice(0, 4);
+        const lo = pick([15, 20, 25, 30]);
+        const hi = pick([lo + 10, lo + 15].filter(x => x <= 45));
+        const lowPool = shuffle(range(11, lo - 1));
+        const highPool = shuffle(range(hi + 1, 49));
+        const mid = R(lo + 1, hi - 1);
+        const twoLow = pick([true, false]);
+        const picked = twoLow
+          ? [lowPool[0], lowPool[1], mid, highPool[0]]
+          : [lowPool[0], mid, highPool[0], highPool[1]];
+        const vals = shuffle(picked);
+        const ansIdx = vals.indexOf(mid);
+        const ans = items[ansIdx];
+        const graph = drawPict(th, items, vals);
+        const summary = items.map((nm, i) => `${nm} ${i === 3 ? j(vals[i] + u, "이에요") : vals[i] + u}`).join(", ");
+        return {
+          q: `${graph}${th.askRange(lo, hi)}`,
+          type: "choice",
+          ans,
+          choices: shuffle([...items]),
+          why: `${summary}. ${lo}${u}보다 많고 ${hi}${u}보다 적은 ${j(th.head, "은는")} ${j(ans, "이에요")}.`
+        };
+      }
+
+      // 5) 잘못 읽은 것 바로잡기 (3개 모두 표시, 일의 자리 ≠ 0)
+      const items = th.items.slice(0, 3);
+      const tIdx = R(0, 2);
+      const targetVal = pick(allVals.filter(v => v % 10 !== 0));
+      const rest = shuffle(allVals.filter(v => v !== targetVal)).slice(0, 2);
+      const vals = [0, 0, 0];
+      let ri = 0;
+      for (let i = 0; i < 3; i++) vals[i] = i === tIdx ? targetVal : rest[ri++];
+      const tens = Math.floor(targetVal / 10);
+      const ones = targetVal % 10;
+      const wrong = tens + ones;
+      const name = pick(["민지", "지호", "서연", "현우", "유진", "도윤"]);
+      const graph = drawPict(th, items, vals);
+      return num(
+        `${graph}${th.wrongRead(name, items[tIdx], wrong)}`,
+        targetVal,
+        `${items[tIdx]}의 큰 그림 ${tens}개는 ${tens * 10}${u}, 작은 그림 ${ones}개는 ${j(ones + u, "이에요")}. 바르게 읽으면 ${tens * 10} + ${ones} = ${j(targetVal + u, "이에요")}.`
+      );
     }
   };
 })();
