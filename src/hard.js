@@ -2491,6 +2491,403 @@
         d,
         `자연수끼리 더하면 ${w1} + ${w2} + ${w3} = ${wSum}, 분수끼리 더하면 ${F(n1, d)} + ${F(n2, d)} + ${F(n3, d)} = ${fmtAnsJ(nSum, d, "이에요")}. 모두 합하면 ${fmtAns(ansN, d, "cm")}예요.`
       );
+    },
+
+    /* 4학년 · 분모가 같은 분수의 뺄셈 (어려운 문제) */
+    "g4-fsub"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+      const d = R(6, 12);
+      const nw = s => `<span style="white-space:nowrap">${s}</span>`;
+      const MN = (w, n, den) => nw(M(w, n, den));
+      const fAns = (q, n, den, why) => ({ ...frac(q, n, den, why), noReduce: true });
+      const fmtVal = (n, den, unit = "") => {
+        const u = unit ? ` ${unit}` : "";
+        if (n % den === 0) return unit ? nw(`${n / den}${u}`) : String(n / den);
+        if (n > den) return nw(`${M(Math.floor(n / den), n % den, den)}${u}`);
+        return unit ? nw(`${F(n, den)}${u}`) : F(n, den);
+      };
+      const fmtAns = (n, den, unit = "") => {
+        const u = unit ? ` ${unit}` : "";
+        if (n % den === 0) return `${F(n, den)} = ${unit ? nw(`${n / den}${u}`) : n / den}`;
+        if (n > den) return `${F(n, den)} = ${nw(`${M(Math.floor(n / den), n % den, den)}${u}`)}`;
+        return unit ? nw(`${F(n, den)}${u}`) : F(n, den);
+      };
+      const fmtAnsJ = (n, den, t) => {
+        if (n % den === 0) return `${F(n, den)} = ${j(n / den, t)}`;
+        if (n > den) return `${F(n, den)} = ${j(MN(Math.floor(n / den), n % den, den), t)}`;
+        return j(F(n, den), t);
+      };
+
+      // 1) 어떤 수에서 a/d를 빼야 할 것을 잘못하여 더했더니 대분수가 된 경우
+      if (kind === 0) {
+        const a = R(2, d - 1);
+        const pool = [];
+        for (let w = 1; w <= 3; w++) {
+          for (let c = 1; c <= d - 1; c++) {
+            if (w * d + c > 2 * a) pool.push([w, c]);
+          }
+        }
+        const [w, c] = pick(pool);
+        const sumN = w * d + c;
+        const origN = sumN - a;
+        const ansN = origN - a;
+        return fAns(
+          `어떤 수에서 ${j(F(a, d), "을를")} 빼야 할 것을 잘못하여 더했더니 ${j(MN(w, c, d), "이가")} 되었어요. 바르게 계산한 값은 얼마일까요?`,
+          ansN,
+          d,
+          `어떤 수는 ${MN(w, c, d)} − ${F(a, d)} = ${fmtAnsJ(origN, d, "이에요")}. 바르게 계산하면 ${F(origN, d)} − ${F(a, d)} = ${fmtAnsJ(ansN, d, "이에요")}.`
+        );
+      }
+
+      // 2) (대분수 w와 a/d) − □/d > (대분수 또는 진분수), 받아내림(a < b), 답 2..d-1
+      if (kind === 1) {
+        const pairs = [];
+        for (let a = 1; a <= d - 2; a++) {
+          for (let b = a + 1; b <= d - 1; b++) {
+            if (b - a <= d - 3) pairs.push([a, b]);
+          }
+        }
+        const [a, b] = pick(pairs);
+        const w2 = pick([0, 1, 2]);
+        const w = w2 + 1;
+        const leftN = w * d + a;
+        const rightN = w2 * d + b;
+        const ans = leftN - rightN - 1;
+        const rhsDisp = w2 === 0 ? F(b, d) : MN(w2, b, d);
+        const convWhy = w2 === 0
+          ? `${j(MN(w, a, d), "을를")} 가분수로 바꾸면 ${j(F(leftN, d), "이에요")}.`
+          : `${MN(w, a, d)} = ${F(leftN, d)}, ${rhsDisp} = ${j(F(rightN, d), "이에요")}.`;
+        return num(
+          `□ 안에 들어갈 수 있는 가장 큰 자연수는 얼마일까요?${eq(`${MN(w, a, d)} − ${F(B, d)} &gt; ${rhsDisp}`)}`,
+          ans,
+          `${convWhy} 분자끼리 견주면 ${leftN} − □ &gt; ${rightN}이므로 □ &lt; ${j(leftN - rightN, "이가")} 되어 가장 큰 자연수는 ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 3) 숫자 카드 4장(모두 d보다 작게, 1~9)으로 가장 큰 대분수 − 가장 작은 대분수
+      if (kind === 2) {
+        const maxCard = Math.min(d - 1, 9);
+        const pool = Array.from({ length: maxCard }, (_, i) => i + 1);
+        const cards = shuffle(pool).slice(0, 4);
+        const [a, b, c, e] = [...cards].sort((x, y) => x - y);
+        const ansN = (e - a) * d + (c - b);
+        return fAns(
+          `숫자 카드 ${cardRow(cards)} 네 장 중에서 두 장을 골라 자연수 부분과 분자에 놓아 분모가 ${d}인 대분수를 만들려고 해요. 만들 수 있는 가장 큰 대분수와 가장 작은 대분수의 차는 얼마일까요?`,
+          ansN,
+          d,
+          `가장 큰 대분수는 ${MN(e, c, d)}, 가장 작은 대분수는 ${j(MN(a, b, d), "이에요")}. 두 수의 차는 ${MN(e, c, d)} − ${MN(a, b, d)} = ${fmtAnsJ(ansN, d, "이에요")}.`
+        );
+      }
+
+      // 4) 색 테이프 두 장(대분수 m)을 겹치게 이어 붙인 경우 → 겹쳐진 부분의 길이
+      if (kind === 3) {
+        const w1 = R(1, 3), n1 = R(1, d - 1);
+        const w2 = R(1, 3), n2 = R(1, d - 1);
+        const t1 = w1 * d + n1;
+        const t2 = w2 * d + n2;
+        const sumN = t1 + t2;
+        const maxOv = Math.min(t1 - 1, t2 - 1, d + 3);
+        const ovPool = [];
+        for (let ov = 1; ov <= maxOv; ov++) {
+          const tot = sumN - ov;
+          if (tot > d && tot % d !== 0) ovPool.push(ov);
+        }
+        const ovN = pick(ovPool);
+        const totN = sumN - ovN;
+        return fAns(
+          `길이가 각각 ${nw(`${M(w1, n1, d)} m`)}, ${nw(`${M(w2, n2, d)} m`)}인 색 테이프 두 장을 겹치게 이어 붙였더니 전체 길이가 ${fmtVal(totN, d, "m")}가 되었어요. 겹쳐진 부분은 몇 m일까요?`,
+          ovN,
+          d,
+          `두 색 테이프의 길이의 합은 ${MN(w1, n1, d)} + ${MN(w2, n2, d)} = ${fmtAns(sumN, d, "m")}예요. 겹쳐진 부분은 ${F(sumN, d)} − ${F(totN, d)} = ${fmtAns(ovN, d, "m")}예요.`
+        );
+      }
+
+      // 5) 이야기 문제 두 모양
+      if (pick([true, false])) {
+        // (가) 물이 가득 든 물통에서 반만 마신 뒤 빈 물통 무게 (kg)
+        const pool = [];
+        for (let emptyN = 1; emptyN <= d + Math.floor(d / 2); emptyN++) {
+          for (let halfN = Math.floor(emptyN / 2) + 1; halfN <= 2 * d - 1; halfN++) {
+            const afterN = emptyN + halfN;
+            const fullN = emptyN + 2 * halfN;
+            if (2 * halfN > emptyN && afterN % d !== 0 && fullN > d && fullN % d !== 0 && fullN <= 4 * d) {
+              pool.push([emptyN, halfN]);
+            }
+          }
+        }
+        const [emptyN, halfN] = pick(pool);
+        const afterN = emptyN + halfN;
+        const fullN = emptyN + 2 * halfN;
+        return fAns(
+          `물이 가득 든 물통의 무게는 ${fmtVal(fullN, d, "kg")}이고, 물을 반만 마신 뒤 다시 잰 무게는 ${fmtVal(afterN, d, "kg")}이에요. 빈 물통의 무게는 몇 kg일까요?`,
+          emptyN,
+          d,
+          `마신 물(전체 물의 반)의 무게는 ${fmtVal(fullN, d)} − ${fmtVal(afterN, d)} = ${fmtAns(halfN, d, "kg")}이에요. 남은 물의 무게도 같으므로 빈 물통의 무게는 ${fmtVal(afterN, d)} − ${fmtVal(halfN, d)} = ${fmtAns(emptyN, d, "kg")}이에요.`
+        );
+      }
+
+      // (나) 주스 자연수 L(2~5)에서 어제, 오늘(어제보다 b/d L 적게) 마시고 남은 주스
+      const totalW = R(2, 5);
+      const totalN = totalW * d;
+      const pool = [];
+      for (let yestN = 2; yestN < Math.min(totalN - 1, 3 * d); yestN++) {
+        if (yestN % d === 0) continue;
+        for (let b = 1; b <= Math.min(d - 1, yestN - 1); b++) {
+          const todayN = yestN - b;
+          if (todayN > 0 && yestN + todayN < totalN) pool.push([yestN, b]);
+        }
+      }
+      const [yestN, b] = pick(pool);
+      const todayN = yestN - b;
+      const ansN = totalN - yestN - todayN;
+      const drink = pick(["주스", "우유", "보리차", "물"]);
+      return fAns(
+        `${j(drink, "이가")} ${nw(`${totalW} L`)} 있었는데 어제 ${fmtVal(yestN, d, "L")}, 오늘은 어제보다 ${nw(`${F(b, d)} L`)} 적게 마셨어요. 남은 ${j(drink, "은는")} 몇 L일까요?`,
+        ansN,
+        d,
+        `오늘 마신 양은 ${fmtVal(yestN, d)} − ${F(b, d)} = ${fmtAns(todayN, d, "L")}예요. 남은 양은 ${totalW} − ${fmtVal(yestN, d)} − ${fmtVal(todayN, d)} = ${fmtAns(ansN, d, "L")}예요.`
+      );
+    },
+
+    /* 4학년 · 소수 두 자리 수의 덧셈 (어려운 문제) */
+    "g4-dadd"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+      const nw = s => `<span style="white-space:nowrap">${s}</span>`;
+      const d2 = n => dec(n / 100);
+      const decQ = (q, ans100, why) => ({ q, type: "dec", ans: ans100 / 100, why });
+      const DPLACES = ["일의 자리", "소수 첫째 자리", "소수 둘째 자리"];
+      const maskDec = (n, pos) => {
+        const arr = [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
+        arr[pos] = B;
+        return `${arr[0]}.${arr[1]}${arr[2]}`;
+      };
+
+      // 1) 어떤 수에 a를 더해야 할 것을 잘못하여 뺐더니 b가 된 경우
+      if (kind === 0) {
+        let a, b;
+        do { a = R(112, 589); } while (a % 10 === 0);
+        do { b = R(112, 589); } while (b % 10 === 0);
+        const orig = b + a;
+        const ans = orig + a;
+        return decQ(
+          `어떤 수에 ${j(d2(a), "을를")} 더해야 할 것을 잘못하여 뺐더니 ${j(d2(b), "이가")} 되었어요. 바르게 계산한 값은 얼마일까요?`,
+          ans,
+          `어떤 수는 ${d2(b)} + ${d2(a)} = ${j(d2(orig), "이에요")}. 바르게 계산하면 ${d2(orig)} + ${d2(a)} = ${j(d2(ans), "이에요")}.`
+        );
+      }
+
+      // 2) 덧셈식의 빈칸 숫자 (받아올림 있음)
+      if (kind === 1) {
+        let a, b, s;
+        do {
+          a = R(111, 789);
+          b = R(111, 789);
+          s = a + b;
+        } while (
+          a % 10 === 0 || b % 10 === 0 || s % 10 === 0 || s >= 1000 ||
+          ((a % 10) + (b % 10) < 10 && (Math.floor(a / 10) % 10) + (Math.floor(b / 10) % 10) < 10)
+        );
+        const hideFirst = pick([true, false]);
+        const pos = pick([0, 1, 2]);
+        const target = hideFirst ? a : b;
+        const known = hideFirst ? b : a;
+        const ans = [Math.floor(target / 100), Math.floor(target / 10) % 10, target % 10][pos];
+        const aStr = hideFirst ? maskDec(a, pos) : d2(a);
+        const bStr = hideFirst ? d2(b) : maskDec(b, pos);
+        return num(
+          `□ 안에 알맞은 한 자리 숫자를 써 보세요.${eq(`${aStr} + ${bStr} = ${d2(s)}`)}`,
+          ans,
+          `${d2(s)} − ${d2(known)} = ${j(d2(target), "이에요")}. 따라서 ${DPLACES[pos]} 숫자는 ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 3) 숫자 카드 3장(1~9) + 소수점 카드로 만든 가장 큰 소수 두 자리 수 + 가장 작은 소수 두 자리 수
+      if (kind === 2) {
+        const cards = pick3Digits();
+        const [a, b, c] = [...cards].sort((x, y) => x - y);
+        const big = c * 100 + b * 10 + a;
+        const small = a * 100 + b * 10 + c;
+        const ans = big + small;
+        return decQ(
+          `숫자 카드 ${cardRow(cards)} 세 장과 소수점 카드 [.]을 한 번씩 모두 써서 소수 두 자리 수를 만들려고 해요. 만들 수 있는 가장 큰 수와 가장 작은 수의 합은 얼마일까요?`,
+          ans,
+          `가장 큰 소수 두 자리 수는 ${d2(big)}, 가장 작은 소수 두 자리 수는 ${j(d2(small), "이에요")}. 두 수를 더하면 ${d2(big)} + ${d2(small)} = ${j(d2(ans), "이에요")}.`
+        );
+      }
+
+      // 4) 부등호: a + b0.□b2 < c 에서 □ 안에 들어갈 수 있는 가장 큰 한 자리 숫자 (답 1~8)
+      if (kind === 3) {
+        let a;
+        do { a = R(111, 589); } while (a % 10 === 0);
+        const b0 = R(1, 5);
+        const b2 = R(1, 9);
+        const k = R(1, 8);
+        const bK = b0 * 100 + k * 10 + b2;
+        const sumK = a + bK;
+        const sumK1 = sumK + 10;
+        const isEq = pick([true, false, false, false]);
+        const c = isEq ? sumK1 : R(sumK + 1, sumK1 - 1);
+        const maskedB = `${b0}.${B}${b2}`;
+        const cmpWhy = c < sumK1
+          ? `□에 ${j(k, "을를")} 넣으면 ${d2(a)} + ${d2(bK)} = ${d2(sumK)} &lt; ${d2(c)}이고, ${j(k + 1, "을를")} 넣으면 ${d2(sumK1)} &gt; ${j(d2(c), "이에요")}. 따라서 가장 큰 숫자는 ${j(k, "이에요")}.`
+          : `□에 ${j(k, "을를")} 넣으면 ${d2(a)} + ${d2(bK)} = ${d2(sumK)} &lt; ${d2(c)}이고, ${j(k + 1, "을를")} 넣으면 ${j(d2(sumK1), "으로")} ${j(d2(c), "과와")} 같아요. 따라서 ${d2(c)}보다 작아지는 가장 큰 숫자는 ${j(k, "이에요")}.`;
+        return num(
+          `□ 안에 들어갈 수 있는 가장 큰 한 자리 숫자는 얼마일까요?${eq(`${d2(a)} + ${maskedB} &lt; ${d2(c)}`)}`,
+          k,
+          cmpWhy
+        );
+      }
+
+      // 5) 이야기 두 모양
+      if (pick([true, false])) {
+        // (가) 어제 a km 걷고 오늘은 어제보다 ○○0 m 더 걸었을 때 이틀 동안 걸은 거리 (km)
+        let a, moreM;
+        do { a = R(115, 485); } while (a % 10 === 0);
+        do { moreM = R(12, 98) * 10; } while (moreM % 100 === 0);
+        const moreKm = moreM / 10; // 100배 한 km 값
+        const today = a + moreKm;
+        const ans = a + today;
+        const name = pick(["민지", "지호", "서연", "현우", "유진", "도윤"]);
+        return decQ(
+          `${j(name, "은는")} 어제 ${nw(`${d2(a)} km`)}를 걸었고, 오늘은 어제보다 ${nw(`${moreM} m`)} 더 걸었어요. 이틀 동안 걸은 거리는 모두 몇 km일까요?`,
+          ans,
+          `${nw(`${moreM} m`)} = ${nw(`${d2(moreKm)} km`)}이므로 오늘 걸은 거리는 ${d2(a)} + ${d2(moreKm)} = ${nw(`${d2(today)} km`)}예요. 이틀 동안 걸은 거리는 ${d2(a)} + ${d2(today)} = ${nw(`${d2(ans)} km`)}예요.`
+        );
+      }
+
+      // (나) 직사각형의 가로 a m, 세로는 가로보다 b m 더 길 때 네 변의 길이의 합 (덧셈만)
+      let a, b;
+      do { a = R(115, 585); } while (a % 10 === 0);
+      do { b = R(35, 285); } while (b % 10 === 0);
+      const h = a + b;
+      const ans = a + h + a + h;
+      return decQ(
+        `가로가 ${nw(`${d2(a)} m`)}이고, 세로는 가로보다 ${nw(`${d2(b)} m`)} 더 긴 직사각형이 있어요. 이 직사각형의 네 변의 길이의 합은 몇 m일까요?`,
+        ans,
+        `세로는 ${d2(a)} + ${d2(b)} = ${nw(`${d2(h)} m`)}예요. 네 변의 길이의 합은 ${d2(a)} + ${d2(h)} + ${d2(a)} + ${d2(h)} = ${nw(`${d2(ans)} m`)}예요.`
+      );
+    },
+
+    /* 4학년 · 소수 두 자리 수의 뺄셈 (어려운 문제) */
+    "g4-dsub"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+      const nw = s => `<span style="white-space:nowrap">${s}</span>`;
+      const d2 = n => dec(n / 100);
+      const decQ = (q, ans100, why) => ({ q, type: "dec", ans: ans100 / 100, why });
+      const DPLACES = ["일의 자리", "소수 첫째 자리", "소수 둘째 자리"];
+      const maskDec = (n, pos) => {
+        const arr = [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
+        arr[pos] = B;
+        return `${arr[0]}.${arr[1]}${arr[2]}`;
+      };
+
+      // 1) 어떤 수에서 a를 빼야 할 것을 잘못하여 더했더니 b가 된 경우 (답 > 0)
+      if (kind === 0) {
+        let a, b;
+        do { a = R(112, 389); } while (a % 10 === 0);
+        do { b = R(2 * a + 25, 989); } while (b % 10 === 0);
+        const orig = b - a;
+        const ans = orig - a;
+        return decQ(
+          `어떤 수에서 ${j(d2(a), "을를")} 빼야 할 것을 잘못하여 더했더니 ${j(d2(b), "이가")} 되었어요. 바르게 계산한 값은 얼마일까요?`,
+          ans,
+          `어떤 수는 ${d2(b)} − ${d2(a)} = ${j(d2(orig), "이에요")}. 바르게 계산하면 ${d2(orig)} − ${d2(a)} = ${j(d2(ans), "이에요")}.`
+        );
+      }
+
+      // 2) 뺄셈식의 빈칸 숫자 (받아내림 있음)
+      if (kind === 1) {
+        let a, b, diff;
+        do {
+          a = R(311, 989);
+          b = R(112, a - 111);
+          diff = a - b;
+        } while (
+          a % 10 === 0 || b % 10 === 0 || diff % 10 === 0 || diff < 100 ||
+          ((a % 10) >= (b % 10) && (Math.floor(a / 10) % 10) >= (Math.floor(b / 10) % 10))
+        );
+        const hideFirst = pick([true, false]);
+        const pos = pick([0, 1, 2]);
+        const target = hideFirst ? a : b;
+        const ans = [Math.floor(target / 100), Math.floor(target / 10) % 10, target % 10][pos];
+        const aStr = hideFirst ? maskDec(a, pos) : d2(a);
+        const bStr = hideFirst ? d2(b) : maskDec(b, pos);
+        const why = hideFirst
+          ? `빼지는 수는 ${d2(diff)} + ${d2(b)} = ${j(d2(a), "이에요")}. 따라서 ${DPLACES[pos]} 숫자는 ${j(ans, "이에요")}.`
+          : `빼는 수는 ${d2(a)} − ${d2(diff)} = ${j(d2(b), "이에요")}. 따라서 ${DPLACES[pos]} 숫자는 ${j(ans, "이에요")}.`;
+        return num(
+          `□ 안에 알맞은 한 자리 숫자를 써 보세요.${eq(`${aStr} − ${bStr} = ${d2(diff)}`)}`,
+          ans,
+          why
+        );
+      }
+
+      // 3) 숫자 카드 4장(1~9) 중 3장 + 소수점 카드로 가장 큰 수 − 가장 작은 수
+      if (kind === 2) {
+        const cards = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4);
+        const [a, b, c, e] = [...cards].sort((x, y) => x - y);
+        const big = e * 100 + c * 10 + b;
+        const small = a * 100 + b * 10 + c;
+        const ans = big - small;
+        return decQ(
+          `숫자 카드 ${cardRow(cards)} 네 장 중에서 세 장을 골라 소수점 카드 [.]과 함께 소수 두 자리 수를 만들려고 해요. 만들 수 있는 가장 큰 수와 가장 작은 수의 차는 얼마일까요?`,
+          ans,
+          `가장 큰 소수 두 자리 수는 ${d2(big)}, 가장 작은 소수 두 자리 수는 ${j(d2(small), "이에요")}. 두 수의 차는 ${d2(big)} − ${d2(small)} = ${j(d2(ans), "이에요")}.`
+        );
+      }
+
+      // 4) 자릿값(1, 0.1, 0.01의 개수, 10 넘는 개수 포함)으로 나타낸 두 수의 차
+      if (kind === 3) {
+        const over10 = [11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24];
+        const b1 = R(1, 4);
+        const a1 = R(b1 + 3, 8);
+        const mode1 = pick([0, 1]);
+        const a01 = mode1 === 0 ? pick(over10) : R(1, 9);
+        const a001 = mode1 === 0 ? R(1, 9) : pick(over10);
+        const mode2 = pick([0, 1]);
+        const b01 = mode2 === 0 ? pick(over10) : R(1, 9);
+        const b001 = mode2 === 0 ? R(1, 9) : pick(over10);
+        const v1 = a1 * 100 + a01 * 10 + a001;
+        const v2 = b1 * 100 + b01 * 10 + b001;
+        const ans = v1 - v2;
+        return decQ(
+          `㉠과 ㉡의 차는 얼마일까요?<br>㉠ ${nw(`1이 ${a1}개`)}, ${nw(`0.1이 ${a01}개`)}, ${nw(`0.01이 ${a001}개인 수`)}<br>㉡ ${nw(`1이 ${b1}개`)}, ${nw(`0.1이 ${b01}개`)}, ${nw(`0.01이 ${b001}개인 수`)}`,
+          ans,
+          `㉠은 ${d2(v1)}, ㉡은 ${j(d2(v2), "이에요")}. 두 수의 차는 ${d2(v1)} − ${d2(v2)} = ${j(d2(ans), "이에요")}.`
+        );
+      }
+
+      // 5) 이야기 두 모양
+      if (pick([true, false])) {
+        // (가) 철사 자연수 m(5~9)에서 어제 a m, 오늘은 어제보다 b m 적게 쓰고 남은 철사
+        const totalW = R(5, 9);
+        const total = totalW * 100;
+        let a, b;
+        do { a = R(135, Math.floor(total / 2) - 25); } while (a % 10 === 0);
+        do { b = R(25, a - 45); } while (b % 10 === 0);
+        const today = a - b;
+        const ans = total - a - today;
+        return decQ(
+          `철사 ${nw(`${totalW} m`)} 중에서 어제 ${nw(`${d2(a)} m`)}를 쓰고, 오늘은 어제보다 ${nw(`${d2(b)} m`)} 적게 썼어요. 남은 철사는 몇 m일까요?`,
+          ans,
+          `오늘 쓴 철사는 ${d2(a)} − ${d2(b)} = ${nw(`${d2(today)} m`)}예요. 남은 철사는 ${totalW} − ${d2(a)} − ${d2(today)} = ${nw(`${d2(ans)} m`)}예요.`
+        );
+      }
+
+      // (나) 사과와 배가 든 바구니 a kg, 사과 b kg, 빈 바구니 ○○0 g → 배의 무게 (kg)
+      let emptyG, apple, pear, total;
+      do { emptyG = R(15, 65) * 10; } while (emptyG % 100 === 0);
+      const emptyKg = emptyG / 10; // 100배 한 kg 값
+      do { apple = R(115, 345); } while (apple % 10 === 0);
+      do {
+        pear = R(115, 345);
+        total = apple + pear + emptyKg;
+      } while (pear % 10 === 0 || total % 10 === 0);
+      return decQ(
+        `사과와 배가 들어 있는 바구니의 무게는 ${nw(`${d2(total)} kg`)}이에요. 사과만의 무게가 ${nw(`${d2(apple)} kg`)}이고 빈 바구니의 무게가 ${nw(`${emptyG} g`)}일 때, 배의 무게는 몇 kg일까요?`,
+        pear,
+        `빈 바구니의 무게는 ${nw(`${emptyG} g`)} = ${nw(`${d2(emptyKg)} kg`)}이에요. 배의 무게는 ${d2(total)} − ${d2(apple)} − ${d2(emptyKg)} = ${nw(`${d2(pear)} kg`)}이에요.`
+      );
     }
   };
 })();
