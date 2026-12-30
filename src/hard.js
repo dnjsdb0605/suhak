@@ -2,7 +2,7 @@
    문제 하나 = { q: 문제(HTML), type, ans, why, choices? } (gen.js와 같은 모양)
    도우미는 window.SUHAK_GEN.util에서 가져와요. */
 (() => {
-  const { R, pick, shuffle, gcd, com, dec, F, j, B, eq, num } = window.SUHAK_GEN.util;
+  const { R, pick, shuffle, gcd, com, dec, F, M, j, B, eq, num, frac } = window.SUHAK_GEN.util;
 
   const PLACES = ["백의 자리", "십의 자리", "일의 자리"];
   const mask3 = (n, pos) => {
@@ -2157,6 +2157,339 @@
         `${graph}${th.wrongRead(name, items[tIdx], wrong)}`,
         targetVal,
         `${items[tIdx]}의 큰 그림 ${tens}개는 ${tens * 10}${u}, 작은 그림 ${ones}개는 ${j(ones + u, "이에요")}. 바르게 읽으면 ${tens * 10} + ${ones} = ${j(targetVal + u, "이에요")}.`
+      );
+    },
+
+    /* 4학년 · (세 자리)×(두 자리) (어려운 문제) */
+    "g4-m32"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 어떤 세 자리 수에 두 자리 수를 곱해야 할 것을 잘못하여 더한 경우
+      if (kind === 0) {
+        let a, b;
+        do { a = R(112, 898); } while (a % 10 === 0);
+        do { b = R(12, 89); } while (b % 10 === 0);
+        const s = a + b;
+        const ans = a * b;
+        return num(
+          `어떤 수에 ${j(b, "을를")} 곱해야 할 것을 잘못하여 더했더니 ${j(com(s), "이가")} 되었어요. 바르게 계산한 값은 얼마일까요?`,
+          ans,
+          `어떤 수는 ${com(s)} − ${b} = ${j(a, "이에요")}. 바르게 계산하면 ${a} × ${b} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 2) 세 자리 수의 십의 자리를 □로 가린 곱셈식
+      if (kind === 1) {
+        const h = R(1, 9);
+        const t = R(0, 9);
+        const o = R(1, 9);
+        let b;
+        do { b = R(12, 89); } while (b % 10 === 0);
+        const a = h * 100 + t * 10 + o;
+        const prod = a * b;
+        return num(
+          `□ 안에 알맞은 한 자리 숫자를 써 보세요.${eq(`${mask3(a, 1)} × ${b} = ${com(prod)}`)}`,
+          t,
+          `${com(prod)} ÷ ${b} = ${j(a, "이에요")}. 따라서 세 자리 수 ${a}의 십의 자리 숫자는 ${j(t, "이에요")}.`
+        );
+      }
+
+      // 3) 숫자 카드 5장(1~9) 중 3장으로 가장 큰 세 자리 수 × 남은 2장으로 가장 작은 두 자리 수
+      if (kind === 2) {
+        const cards = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5);
+        const desc = [...cards].sort((x, y) => y - x);
+        const big3 = desc[0] * 100 + desc[1] * 10 + desc[2];
+        const small2 = desc[4] * 10 + desc[3];
+        const ans = big3 * small2;
+        return num(
+          `숫자 카드 ${cardRow(cards)} 다섯 장 중에서 세 장으로 가장 큰 세 자리 수를 만들고, 남은 두 장으로 가장 작은 두 자리 수를 만들었어요. 두 수를 곱한 값은 얼마일까요?`,
+          ans,
+          `가장 큰 세 자리 수는 ${big3}이고, 남은 두 장으로 만든 가장 작은 두 자리 수는 ${j(small2, "이에요")}. 두 수를 곱하면 ${big3} × ${small2} = ${j(com(ans), "이에요")}.`
+        );
+      }
+
+      // 4) a × □ < N 에서 □ 안에 들어갈 수 있는 가장 큰 자연수 (k: 12~98)
+      if (kind === 3) {
+        let a;
+        do { a = R(105, 495); } while (a % 10 === 0);
+        const k = R(12, 98);
+        const low = a * k;
+        const high = a * (k + 1);
+        const n = R(low + 1, high);
+        const cmpWhy = n < high
+          ? `${a} × ${k} = ${com(low)} &lt; ${com(n)}이고, ${a} × ${k + 1} = ${com(high)} &gt; ${j(com(n), "이에요")}. 따라서 □ 안에 들어갈 수 있는 가장 큰 자연수는 ${j(k, "이에요")}.`
+          : `${a} × ${k} = ${com(low)} &lt; ${com(n)}이고, ${a} × ${k + 1} = ${j(com(high), "으로")} ${j(com(n), "과와")} 같아요. 따라서 ${com(n)}보다 작아지는 가장 큰 자연수는 ${j(k, "이에요")}.`;
+        return num(
+          `□ 안에 들어갈 수 있는 가장 큰 자연수는 얼마일까요?${eq(`${a} × ${B} &lt; ${com(n)}`)}`,
+          k,
+          cmpWhy
+        );
+      }
+
+      // 5) 두 단계 이야기 문제 두 모양
+      if (pick([true, false])) {
+        const a = R(115, 385);
+        const b = R(12, 48);
+        const total = a * b;
+        const sold = R(Math.max(200, Math.floor(total * 0.2)), Math.floor(total * 0.75));
+        const ans = total - sold;
+        const item = pick(["쿠키", "도넛", "떡", "초콜릿"]);
+        return num(
+          `한 상자에 ${j(item, "을를")} ${a}개씩 ${b}상자 만들어 그중에서 ${com(sold)}개를 팔았어요. 남은 ${j(item, "은는")} 모두 몇 개일까요?`,
+          ans,
+          `만든 ${j(item, "은는")} 모두 ${a} × ${b} = ${com(total)}개예요. ${com(sold)}개를 팔았으므로 남은 ${j(item, "은는")} ${com(total)} − ${com(sold)} = ${com(ans)}개예요.`
+        );
+      }
+
+      // 학용품 사고 만 원짜리 여러 장 냈을 때 거스름돈 (< 10,000원)
+      const prices = [];
+      for (let x = 12; x <= 98; x++) if (x % 10 !== 0) prices.push(x * 10);
+      let price, cnt, cost;
+      do {
+        price = pick(prices);
+        cnt = R(12, 48);
+        cost = price * cnt;
+      } while (cost <= 10000 || cost % 10000 === 0);
+      const bills = Math.ceil(cost / 10000);
+      const paid = bills * 10000;
+      const ans = paid - cost;
+      const item = pick(["지우개", "풀", "수첩", "자", "샤프심"]);
+      return num(
+        `한 개에 ${price}원인 ${item} ${cnt}개를 사고 만 원짜리 지폐 ${bills}장을 냈어요. 거스름돈은 얼마일까요?`,
+        ans,
+        `${item} 값은 ${price} × ${cnt} = ${com(cost)}원이에요. 만 원짜리 ${bills}장은 ${com(paid)}원이므로 거스름돈은 ${com(paid)} − ${com(cost)} = ${com(ans)}원이에요.`
+      );
+    },
+
+    /* 4학년 · (세 자리)÷(두 자리) (어려운 문제) */
+    "g4-d32"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+
+      // 1) 어떤 세 자리 수를 a로 나누어야 할 것을 잘못하여 b로 나눈 경우 (type qr)
+      if (kind === 0) {
+        const b = R(12, 79);
+        const minQ = Math.max(2, Math.ceil(100 / b));
+        const maxQ = Math.floor(998 / b);
+        const q = R(minQ, maxQ);
+        const r = R(1, Math.min(b - 1, 999 - b * q));
+        const orig = b * q + r;
+        const aPool = [];
+        for (let x = 11; x <= 99; x++) {
+          if (x !== b && Math.floor(orig / x) >= 2) aPool.push(x);
+        }
+        const a = pick(aPool);
+        const ansQ = Math.floor(orig / a);
+        const ansR = orig % a;
+        const ansText = ansR === 0
+          ? `${orig} ÷ ${a} = ${ansQ}이므로 몫은 ${ansQ}, 나머지는 0이에요.`
+          : `${orig} ÷ ${a} = ${ansQ} ⋯ ${ansR}이므로 몫은 ${ansQ}, 나머지는 ${j(ansR, "이에요")}.`;
+        return {
+          q: `어떤 세 자리 수를 ${j(a, "으로")} 나누어야 할 것을 잘못하여 ${j(b, "으로")} 나누었더니 몫이 ${q}, 나머지가 ${j(r, "이가")} 되었어요. 바르게 계산한 몫과 나머지를 구해 보세요.`,
+          type: "qr",
+          ans: [ansQ, ansR],
+          why: `어떤 수는 ${b} × ${q} + ${r} = ${j(orig, "이에요")}. 바르게 나누면 ${ansText}`
+        };
+      }
+
+      // 2) □ ÷ b = q ⋯ △ 에서 나머지 △가 가장 클 때 □ (세 자리 수)
+      if (kind === 1) {
+        const b = R(12, 89);
+        const r = b - 1;
+        const minQ = Math.max(2, Math.ceil((100 - r) / b));
+        const maxQ = Math.floor((999 - r) / b);
+        const q = R(minQ, maxQ);
+        const ans = b * q + r;
+        return num(
+          `나머지 △가 가장 큰 수일 때, □ 안에 알맞은 수를 구해 보세요.${eq(`${B} ÷ ${b} = ${q} ⋯ △`)}`,
+          ans,
+          `나머지는 나누는 수 ${b}보다 작아야 하므로 가장 큰 나머지는 ${j(r, "이에요")}. 따라서 □ = ${b} × ${q} + ${r} = ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 3) 숫자 카드 5장(1~9) 중 3장으로 가장 큰 세 자리 수 ÷ 남은 2장으로 가장 작은 두 자리 수 (type qr)
+      if (kind === 2) {
+        const cards = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 5);
+        const desc = [...cards].sort((x, y) => y - x);
+        const big3 = desc[0] * 100 + desc[1] * 10 + desc[2];
+        const small2 = desc[4] * 10 + desc[3];
+        const q = Math.floor(big3 / small2);
+        const r = big3 % small2;
+        const divText = r === 0
+          ? `${big3} ÷ ${small2} = ${q}이므로 몫은 ${q}, 나머지는 0이에요.`
+          : `${big3} ÷ ${small2} = ${q} ⋯ ${r}이므로 몫은 ${q}, 나머지는 ${j(r, "이에요")}.`;
+        return {
+          q: `숫자 카드 ${cardRow(cards)} 다섯 장 중에서 세 장으로 가장 큰 세 자리 수를 만들고, 남은 두 장으로 가장 작은 두 자리 수를 만들었어요. 가장 큰 세 자리 수를 가장 작은 두 자리 수로 나눈 몫과 나머지를 구해 보세요.`,
+          type: "qr",
+          ans: [q, r],
+          why: `가장 큰 세 자리 수는 ${big3}, 남은 두 장으로 만든 가장 작은 두 자리 수는 ${j(small2, "이에요")}. ${divText}`
+        };
+      }
+
+      // 4) b로 나누었을 때 나머지가 r인 수 중에서 가장 큰 세 자리 수
+      if (kind === 3) {
+        const b = R(12, 89);
+        const r = R(1, b - 1);
+        const q999 = Math.floor(999 / b);
+        const r999 = 999 % b;
+        const q = Math.floor((999 - r) / b);
+        const ans = b * q + r;
+        const div999 = r999 === 0 ? `999 ÷ ${b} = ${q999}` : `999 ÷ ${b} = ${q999} ⋯ ${r999}`;
+        const why = r <= r999
+          ? `${div999}이므로 몫이 ${q999}이고 나머지가 ${r}인 수는 ${b} × ${q999} + ${r} = ${j(ans, "이에요")}.`
+          : `${j(div999, "이에요")}. 몫이 ${q999}이고 나머지가 ${r}이면 ${j(com(b * q999 + r), "으로")} 네 자리 수가 되므로, 몫이 ${q}인 ${b} × ${q} + ${r} = ${j(ans, "이에요")}.`;
+        return num(
+          `${j(b, "으로")} 나누었을 때 나머지가 ${r}인 수 중에서 가장 큰 세 자리 수는 얼마일까요?`,
+          ans,
+          why
+        );
+      }
+
+      // 5) 이야기 문제 두 모양 (버스 몫+1 / 물건 더 필요한 수 b-r, 모두 나머지 ≠ 0)
+      if (pick([true, false])) {
+        const b = R(18, 45);
+        const minQ = Math.max(4, Math.ceil(120 / b));
+        const maxQ = Math.floor(950 / b);
+        const q = R(minQ, maxQ);
+        const r = R(1, b - 1);
+        const a = b * q + r;
+        const ans = q + 1;
+        return num(
+          `버스 한 대에 ${b}명씩 탈 수 있어요. 학생 ${a}명이 모두 버스에 타려면 버스는 적어도 몇 대 필요할까요?`,
+          ans,
+          `${a} ÷ ${b} = ${q} ⋯ ${r}이므로 ${q}대에 타고도 ${r}명이 남아요. 남은 ${r}명도 타야 하므로 버스는 적어도 ${q} + 1 = ${ans}대 필요해요.`
+        );
+      }
+
+      const b = R(12, 48);
+      const minQ = Math.max(4, Math.ceil(120 / b));
+      const maxQ = Math.floor(940 / b);
+      const q = R(minQ, maxQ);
+      const r = R(1, b - 1);
+      const a = b * q + r;
+      const ans = b - r;
+      const item = pick(["사탕", "초콜릿", "지우개", "구슬", "딱지"]);
+      return num(
+        `${item} ${a}개를 학생 ${b}명에게 남김없이 똑같이 나누어 주려고 해요. ${j(item, "은는")} 적어도 몇 개 더 있어야 할까요?`,
+        ans,
+        `${a} ÷ ${b} = ${q} ⋯ ${r}이므로 똑같이 나누어 주고 ${r}개가 남아요. ${b}명에게 한 개씩 더 나누어 주려면 ${b} − ${r} = ${ans}개 더 있어야 해요.`
+      );
+    },
+
+    /* 4학년 · 분모가 같은 분수의 덧셈 (어려운 문제) */
+    "g4-fadd"() {
+      const kind = pick([0, 1, 2, 3, 4]);
+      const d = R(5, 12);
+      const nw = s => `<span style="white-space:nowrap">${s}</span>`;
+      const MN = (w, n, den) => nw(M(w, n, den));
+      const fAns = (q, n, den, why) => ({ ...frac(q, n, den, why), noReduce: true });
+      const fmtAns = (n, den, unit = "") => {
+        const u = unit ? ` ${unit}` : "";
+        if (n % den === 0) return `${F(n, den)} = ${unit ? nw(`${n / den}${u}`) : n / den}`;
+        if (n > den) return `${F(n, den)} = ${nw(`${M(Math.floor(n / den), n % den, den)}${u}`)}`;
+        return unit ? nw(`${F(n, den)}${u}`) : F(n, den);
+      };
+      const fmtAnsJ = (n, den, t) => {
+        if (n % den === 0) return `${F(n, den)} = ${j(n / den, t)}`;
+        if (n > den) return `${F(n, den)} = ${j(MN(Math.floor(n / den), n % den, den), t)}`;
+        return j(F(n, den), t);
+      };
+
+      // 1) 어떤 수에 a/d를 더해야 할 것을 잘못하여 뺐더니 b/d가 된 경우
+      if (kind === 0) {
+        const a = R(2, d - 1);
+        const b = R(1, d - 1);
+        const orig = b + a;
+        const ansN = b + a + a;
+        return fAns(
+          `어떤 수에 ${j(F(a, d), "을를")} 더해야 할 것을 잘못하여 뺐더니 ${j(F(b, d), "이가")} 되었어요. 바르게 계산한 값은 얼마일까요?`,
+          ansN,
+          d,
+          `어떤 수는 ${F(b, d)} + ${F(a, d)} = ${fmtAnsJ(orig, d, "이에요")}. 바르게 계산하면 ${F(orig, d)} + ${F(a, d)} = ${fmtAnsJ(ansN, d, "이에요")}.`
+        );
+      }
+
+      // 2) a/d + □/d < 1과 c/d 에서 □ 안에 들어갈 수 있는 가장 큰 자연수 (답 2 이상)
+      if (kind === 1) {
+        const c = R(1, d - 1);
+        const rhs = d + c;
+        const maxA = Math.min(d - 1, rhs - 3);
+        const a = R(1, maxA);
+        const ans = rhs - a - 1;
+        return num(
+          `□ 안에 들어갈 수 있는 가장 큰 자연수는 얼마일까요?${eq(`${F(a, d)} + ${F(B, d)} &lt; ${MN(1, c, d)}`)}`,
+          ans,
+          `${j(MN(1, c, d), "을를")} 가분수로 바꾸면 ${j(F(rhs, d), "이에요")}. 분자끼리 견주면 ${a} + □ &lt; ${rhs}이므로 □ &lt; ${j(rhs - a, "이가")} 되어 가장 큰 자연수는 ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 3) 분모가 d인 두 진분수의 합이 1과 c/d, 차가 e/d일 때 큰 진분수
+      if (kind === 2) {
+        const pairs = [];
+        for (let x = 2; x <= d - 1; x++) {
+          for (let y = 1; y < x; y++) {
+            if (x + y > d) pairs.push([x, y]);
+          }
+        }
+        const [x, y] = pick(pairs);
+        const sumN = x + y;
+        const c = sumN - d;
+        const e = x - y;
+        return fAns(
+          `분모가 ${d}인 두 진분수가 있어요. 두 분수의 합이 ${MN(1, c, d)}이고 차가 ${j(F(e, d), "이에요")}. 두 진분수 중에서 큰 수는 얼마일까요?`,
+          x,
+          d,
+          `합 ${MN(1, c, d)} = ${j(F(sumN, d), "이에요")}. 분자의 합이 ${sumN}이고 차가 ${e}인 두 수는 ${j(x, "과와")} ${y}이므로(${x} + ${y} = ${sumN}, ${x} − ${y} = ${e}) 큰 진분수는 ${j(F(x, d), "이에요")}.`
+        );
+      }
+
+      // 4) 숫자 카드 3장(모두 d보다 작게)으로 만든 가장 큰 대분수 + 가장 작은 대분수
+      if (kind === 3) {
+        const maxCard = Math.min(d - 1, 9);
+        const pool = Array.from({ length: maxCard }, (_, i) => i + 1);
+        const cards = shuffle(pool).slice(0, 3);
+        const [a, b, c] = [...cards].sort((x, y) => x - y);
+        const ansN = (c + a) * d + 2 * b;
+        return fAns(
+          `숫자 카드 ${cardRow(cards)} 세 장 중에서 두 장을 자연수 부분과 분자에 놓아 분모가 ${d}인 대분수를 만들려고 해요. 만들 수 있는 가장 큰 대분수와 가장 작은 대분수의 합은 얼마일까요?`,
+          ansN,
+          d,
+          `가장 큰 대분수는 ${MN(c, b, d)}, 가장 작은 대분수는 ${j(MN(a, b, d), "이에요")}. 두 수를 더하면 ${MN(c, b, d)} + ${MN(a, b, d)} = ${fmtAnsJ(ansN, d, "이에요")}.`
+        );
+      }
+
+      // 5) 두 단계 이야기 문제 두 모양
+      if (pick([true, false])) {
+        const a = R(2, d - 1);
+        const b = R(1, d - 1);
+        const todayN = a + b;
+        const ansN = a + todayN;
+        const name = pick(["민지", "지호", "서연", "현우", "유진", "도윤"]);
+        const drink = pick(["물", "우유", "주스", "보리차"]);
+        return fAns(
+          `${j(name, "은는")} 어제 ${j(drink, "을를")} ${nw(`${F(a, d)} L`)} 마시고, 오늘은 어제보다 ${nw(`${F(b, d)} L`)} 더 마셨어요. 이틀 동안 마신 ${j(drink, "은는")} 모두 몇 L일까요?`,
+          ansN,
+          d,
+          `오늘 마신 양은 ${F(a, d)} + ${F(b, d)} = ${fmtAns(todayN, d, "L")}예요. 이틀 동안 마신 양은 ${F(a, d)} + ${F(todayN, d)} = ${fmtAns(ansN, d, "L")}예요.`
+        );
+      }
+
+      // 세 변의 길이가 모두 대분수(cm)인 삼각형의 둘레
+      let w1, w2, w3, n1, n2, n3, t1, t2, t3;
+      do {
+        w1 = R(1, 4); w2 = R(1, 4); w3 = R(1, 4);
+        n1 = R(1, d - 1); n2 = R(1, d - 1); n3 = R(1, d - 1);
+        t1 = w1 * d + n1;
+        t2 = w2 * d + n2;
+        t3 = w3 * d + n3;
+      } while (Math.max(t1, t2, t3) * 2 >= t1 + t2 + t3);
+      const ansN = t1 + t2 + t3;
+      const wSum = w1 + w2 + w3;
+      const nSum = n1 + n2 + n3;
+      return fAns(
+        `세 변의 길이가 각각 ${nw(`${M(w1, n1, d)} cm`)}, ${nw(`${M(w2, n2, d)} cm`)}, ${nw(`${M(w3, n3, d)} cm`)}인 삼각형이 있어요. 이 삼각형의 세 변의 길이의 합은 몇 cm일까요?`,
+        ansN,
+        d,
+        `자연수끼리 더하면 ${w1} + ${w2} + ${w3} = ${wSum}, 분수끼리 더하면 ${F(n1, d)} + ${F(n2, d)} + ${F(n3, d)} = ${fmtAnsJ(nSum, d, "이에요")}. 모두 합하면 ${fmtAns(ansN, d, "cm")}예요.`
       );
     }
   };
