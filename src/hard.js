@@ -2888,6 +2888,554 @@
         pear,
         `빈 바구니의 무게는 ${nw(`${emptyG} g`)} = ${nw(`${d2(emptyKg)} kg`)}이에요. 배의 무게는 ${d2(total)} − ${d2(apple)} − ${d2(emptyKg)} = ${nw(`${d2(pear)} kg`)}이에요.`
       );
+    },
+
+    /* 4학년 · 수 배열의 규칙 (어려운 문제) */
+    "g4-seq"() {
+      const seqBox = (items, fs = "clamp(16px,4.3vw,23px)") =>
+        `<div class="eq" style="white-space:normal;line-height:1.55;font-size:${fs}">${items.map((x, i) => `<span style="white-space:nowrap">${x}${i < items.length - 1 ? "," : ""}</span>`).join(" ")}</div>`;
+      const kind = R(0, 4);
+
+      // 1) 잘못 쓴 수: 일정하게 커지거나 작아지는 수 6개 중 3번째나 4번째가 틀림 (크기 순서 유지)
+      if (kind === 0) {
+        const dir = pick([1, -1]);
+        const big = pick([true, false]);
+        const d = big
+          ? pick([100, 120, 150, 200, 250, 300, 500])
+          : pick([15, 20, 25, 30, 40, 50, 60, 75]);
+        const start = big
+          ? (dir === 1 ? R(10, 60) * 10 : d * 5 + R(10, 80) * 10)
+          : (dir === 1 ? R(12, 180) : d * 5 + R(15, 200));
+        const seq = Array.from({ length: 6 }, (_, i) => start + dir * d * i);
+        const badIdx = pick([2, 3]);
+        const errPool = (big ? [10, 20, 30, 50, 100] : [3, 5, 10, 15, 20]).filter(e => e < d);
+        const err = pick(errPool) * pick([-1, 1]);
+        const wrong = seq[badIdx] + err;
+        const shown = seq.map((v, i) => (i === badIdx ? wrong : v));
+        const ans = seq[badIdx];
+        return num(
+          `일정한 규칙으로 놓은 수 중에서 하나를 잘못 썼어요. 잘못 쓴 수를 바르게 고치면 얼마일까요?${seqBox(shown)}`,
+          ans,
+          `${d}씩 ${dir === 1 ? "커지는" : "작아지는"} 규칙이에요. ${badIdx + 1}번째 수 ${j(wrong, "은는")} 잘못 썼고, ${seq[badIdx - 1]} ${dir === 1 ? "+" : "−"} ${d} = ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 2) 몇 번째 수: 일정하게 커지는 수 4개 보여 주고 8~15번째 수 구하기
+      if (kind === 1) {
+        const d = pick([4, 5, 6, 7, 8, 9, 12, 15, 20, 25, 30, 50, 100, 150, 200]);
+        const start = d < 20 ? R(3, 45) : d < 100 ? R(10, 120) : R(10, 90) * 10;
+        const n = R(8, 15);
+        const seq4 = [0, 1, 2, 3].map(i => start + i * d);
+        const ans = start + d * (n - 1);
+        return num(
+          `일정한 규칙으로 수를 놓았어요. 이 규칙으로 계속 놓을 때 ${n}번째 수는 얼마일까요?${seqBox([...seq4, "…"])}`,
+          ans,
+          `${d}씩 커지는 규칙이에요. ${n}번째 수는 첫 번째 수 ${start}에 ${j(d, "을를")} ${n - 1}번 더한 수이므로 ${start} + ${d} × ${n - 1} = ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 3) 처음으로 넘는 수: 4개 보여 주고 3~7번 더 가서 처음으로 N보다 큰 수
+      if (kind === 2) {
+        const d = pick([6, 7, 8, 9, 12, 15, 18, 25, 30, 35, 40, 60, 75, 120, 150]);
+        const start = d < 15 ? R(3, 30) : d < 50 ? R(10, 80) : R(20, 200);
+        const k = R(3, 7);
+        const seq4 = [0, 1, 2, 3].map(i => start + i * d);
+        const rest = Array.from({ length: k }, (_, i) => start + (4 + i) * d);
+        const prev = start + (2 + k) * d;
+        const ans = start + (3 + k) * d;
+        const pickRound = unit => {
+          const cands = [];
+          const first = Math.floor(prev / unit + 1) * unit;
+          for (let v = first; v < ans; v += unit) cands.push(v);
+          return cands.length ? pick(cands) : null;
+        };
+        const N = (d >= 100 && (pickRound(100) || pickRound(50)))
+          || (d >= 25 && (pickRound(50) || pickRound(10)))
+          || (d >= 12 && pickRound(10))
+          || pickRound(10)
+          || pickRound(5)
+          || R(prev + 1, ans - 1);
+        return num(
+          `일정한 규칙으로 수를 놓았어요. 이 규칙으로 계속 놓을 때 처음으로 ${N}보다 큰 수는 얼마일까요?${seqBox([...seq4, "…"])}`,
+          ans,
+          `${d}씩 커지는 규칙이므로 ${seq4[3]}부터 이어 쓰면 ${rest.slice(0, -1).join(", ")}, ${j(ans, "이에요")}. 처음으로 ${N}보다 큰 수는 ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 4) 빈칸이 많은 수 배열표 (4×4, (0,0),(0,1),(1,0)만 공개, 오른쪽 2+ · 아래 2+ 칸에 ㉠)
+      if (kind === 3) {
+        const [dx, dy] = pick([
+          [10, 100], [100, 10], [100, 1000], [1000, 100], [10, 1000], [1000, 10],
+          [50, 200], [200, 50], [100, 500], [500, 100], [200, 1000], [1000, 200],
+          [500, 1000], [1000, 500], [25, 100], [100, 25], [30, 200], [200, 30],
+          [150, 500], [500, 150], [1000, 10000]
+        ]);
+        const span = 3 * dx + 3 * dy;
+        let start;
+        if (Math.max(dx, dy) >= 10000) {
+          start = R(1, 5) * 10000 + R(1, 5) * 1000 + R(1, 9) * 100;
+        } else if (Math.max(dx, dy) >= 1000) {
+          start = Math.random() < 0.5
+            ? R(1, 6) * 10000 + R(0, 9) * 1000 + R(0, 9) * 100
+            : R(1, 5) * 1000 + R(1, 9) * 100 + R(0, 9) * 10;
+        } else {
+          start = Math.random() < 0.5
+            ? R(1, 6) * 100 + R(0, 9) * 10
+            : R(1, 7) * 1000 + R(0, 9) * 100 + R(0, 9) * 10;
+        }
+        if (start + span > 99999) start = Math.max(100, 99999 - span - R(1, 9) * 100);
+        const val = (r, c) => start + r * dy + c * dx;
+        const tr = pick([2, 3]), tc = pick([2, 3]);
+        const ans = val(tr, tc);
+        const tStyle = 'margin:10px auto;border-collapse:collapse;font-size:clamp(12px,3.5vw,17px);font-weight:800;width:min(100%,336px);table-layout:fixed;font-variant-numeric:tabular-nums';
+        const tdBase = 'padding:7px 2px;border:1.5px solid #CDD5E1;text-align:center';
+        const shownSet = new Set(["0,0", "0,1", "1,0"]);
+        const rowsHTML = Array.from({ length: 4 }, (_, r) =>
+          `<tr>` + Array.from({ length: 4 }, (_, c) => {
+            if (r === tr && c === tc) {
+              return `<td style="${tdBase};background:#FFF4D6;color:#4285F4;font-weight:900">㉠</td>`;
+            }
+            const bg = (r + c) % 2 ? "#F8FAFD" : "#fff";
+            const txt = shownSet.has(`${r},${c}`) ? val(r, c) : "&nbsp;";
+            return `<td style="${tdBase};background:${bg}">${txt}</td>`;
+          }).join("") + `</tr>`
+        ).join("");
+        const tbl = `<table style="${tStyle}" aria-label="수 배열표">${rowsHTML}</table>`;
+        return num(
+          `오른쪽으로, 아래로 각각 일정하게 커지는 수 배열표예요. ㉠에 알맞은 수는 얼마일까요?${tbl}`,
+          ans,
+          `오른쪽으로 ${dx}씩, 아래로 ${dy}씩 커져요. 첫 칸 ${start}에서 오른쪽으로 ${tc}칸, 아래로 ${tr}칸 가면 ${start} + ${dx * tc} + ${dy * tr} = ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 5) 두 규칙이 섞인 배열: 홀수 번째 a씩 커지고, 짝수 번째 b씩 작아지는 수 8개 중 7·8번째가 □
+      const stepPool = [3, 4, 5, 6, 7, 8, 9, 12, 15, 20, 25];
+      const a = pick(stepPool);
+      const b = pick(stepPool.filter(x => x !== a));
+      const o0 = R(10, 60);
+      let e0;
+      do { e0 = 3 * b + R(15, 80); } while (e0 === o0);
+      const seq = Array.from({ length: 8 }, (_, i) =>
+        i % 2 === 0 ? o0 + (i / 2) * a : e0 - ((i - 1) / 2) * b
+      );
+      const pos = pick([6, 7]);
+      const ans = seq[pos];
+      const disp = seq.map((v, i) => (i === pos ? B : v));
+      const why = pos === 6
+        ? `홀수 번째 수는 ${seq[0]}, ${seq[2]}, ${seq[4]}…처럼 ${a}씩 커져요. 7번째 수는 ${seq[4]} + ${a} = ${j(ans, "이에요")}.`
+        : `짝수 번째 수는 ${seq[1]}, ${seq[3]}, ${seq[5]}…처럼 ${b}씩 작아져요. 8번째 수는 ${seq[5]} − ${b} = ${j(ans, "이에요")}.`;
+      return num(
+        `홀수 번째 수와 짝수 번째 수의 규칙이 서로 달라요. □에 알맞은 수는 얼마일까요?${seqBox(disp)}`,
+        ans,
+        why
+      );
+    },
+
+    /* 4학년 · 계산식의 규칙 (어려운 문제) */
+    "g4-calc"() {
+      const linesHTML = (rows, fs = "clamp(15px,4.4vw,23px)") =>
+        `<div style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px;margin:8px auto 6px;padding:10px 14px;background:#F8FAFD;border:1.5px solid #D8E1EE;border-radius:14px;max-width:100%;box-sizing:border-box;font-size:${fs};font-weight:900;line-height:1.35;font-variant-numeric:tabular-nums">${rows.map(r => `<div style="white-space:nowrap">${r}</div>`).join("")}</div>`;
+      const ORD = ["첫째", "둘째", "셋째"];
+      const tagRow = (label, expr) => `<span style="color:#5A677D;font-size:0.78em;margin-right:8px">${label}</span>${expr}`;
+      const kind = R(0, 4);
+
+      // 1) 몇 번째 식의 결과 (7~10번째, 덧셈/뺄셈, 두 수가 서로 다른 크기로 변함)
+      if (kind === 0) {
+        const n = R(7, 10);
+        const isAdd = pick([true, false]);
+        if (isAdd) {
+          const bothUp = pick([true, true, false]);
+          if (bothUp) {
+            const [da, db] = pick([
+              [100, 10], [10, 100], [100, 20], [20, 100], [200, 10],
+              [100, 50], [50, 10], [200, 50], [1000, 100], [100, 1000]
+            ]);
+            const big = Math.max(da, db) >= 1000;
+            const a0 = big ? R(1, 3) * 1000 + R(1, 5) * 100 : R(1, 5) * 100 + R(1, 5) * 10;
+            const b0 = big ? R(1, 3) * 1000 + R(1, 5) * 100 : R(1, 4) * 100 + R(1, 5) * 10;
+            const r0 = a0 + b0, dr = da + db;
+            const ans = r0 + dr * (n - 1);
+            const rows = [0, 1, 2].map(i => tagRow(ORD[i], `${a0 + i * da} + ${b0 + i * db} = ${r0 + i * dr}`));
+            return num(
+              `규칙에 따라 계산식을 계속 쓸 때, ${n}번째 식의 계산 결과는 얼마일까요?<div>${linesHTML(rows)}</div>`,
+              ans,
+              `앞의 수는 ${da}씩, 뒤의 수는 ${db}씩 커지므로 계산 결과는 ${dr}씩 커져요. ${n}번째 식의 결과는 ${r0} + ${dr} × ${n - 1} = ${j(ans, "이에요")}.`
+            );
+          }
+          const [da, db] = pick([[100, 10], [100, 20], [200, 20], [200, 50], [50, 10]]);
+          const a0 = R(1, 5) * 100 + R(0, 5) * 10;
+          const b0 = db * n + R(2, 6) * 10;
+          const r0 = a0 + b0, dr = da - db;
+          const ans = r0 + dr * (n - 1);
+          const rows = [0, 1, 2].map(i => tagRow(ORD[i], `${a0 + i * da} + ${b0 - i * db} = ${r0 + i * dr}`));
+          return num(
+            `규칙에 따라 계산식을 계속 쓸 때, ${n}번째 식의 계산 결과는 얼마일까요?<div>${linesHTML(rows)}</div>`,
+            ans,
+            `앞의 수는 ${da}씩 커지고 뒤의 수는 ${db}씩 작아지므로 계산 결과는 ${dr}씩 커져요. ${n}번째 식의 결과는 ${r0} + ${dr} × ${n - 1} = ${j(ans, "이에요")}.`
+          );
+        }
+        // 뺄셈 (결과 항상 0보다 큼)
+        if (pick([true, false])) {
+          const [da, db] = pick([[100, 10], [100, 20], [100, 50], [200, 50], [200, 100], [50, 10], [1000, 100]]);
+          const dr = da - db;
+          const b0 = R(1, 4) * (db >= 100 ? 100 : 50);
+          const r0 = R(2, 6) * (da >= 100 ? 100 : 50);
+          const a0 = b0 + r0;
+          const ans = r0 + dr * (n - 1);
+          const rows = [0, 1, 2].map(i => tagRow(ORD[i], `${a0 + i * da} − ${b0 + i * db} = ${r0 + i * dr}`));
+          return num(
+            `규칙에 따라 계산식을 계속 쓸 때, ${n}번째 식의 계산 결과는 얼마일까요?<div>${linesHTML(rows)}</div>`,
+            ans,
+            `앞의 수는 ${da}씩, 빼는 수는 ${db}씩 커지므로 계산 결과는 ${dr}씩 커져요. ${n}번째 식의 결과는 ${r0} + ${dr} × ${n - 1} = ${j(ans, "이에요")}.`
+          );
+        }
+        const [da, db] = pick([[10, 100], [20, 100], [50, 100], [50, 200], [10, 50]]);
+        const dr = db - da;
+        const b0 = R(1, 3) * 100;
+        const ans = R(1, 5) * 50;
+        const r0 = ans + dr * (n - 1);
+        const a0 = b0 + r0;
+        const rows = [0, 1, 2].map(i => tagRow(ORD[i], `${a0 + i * da} − ${b0 + i * db} = ${r0 - i * dr}`));
+        return num(
+          `규칙에 따라 계산식을 계속 쓸 때, ${n}번째 식의 계산 결과는 얼마일까요?<div>${linesHTML(rows)}</div>`,
+          ans,
+          `앞의 수는 ${da}씩, 빼는 수는 ${db}씩 커지므로 계산 결과는 ${dr}씩 작아져요. ${n}번째 식의 결과는 ${r0} − ${dr} × ${n - 1} = ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 2) 거꾸로 찾기: 계산 결과가 N인 식은 몇 번째 식? (답 6~12)
+      if (kind === 1) {
+        const ans = R(6, 12);
+        const isAdd = pick([true, false]);
+        let da, db, a0, b0, r0, dr, rows;
+        if (isAdd) {
+          [da, db] = pick([
+            [100, 10], [10, 100], [100, 20], [20, 100], [100, 50],
+            [50, 100], [200, 50], [50, 10], [1000, 100]
+          ]);
+          const big = Math.max(da, db) >= 1000;
+          a0 = big ? R(1, 3) * 1000 + R(1, 5) * 100 : R(1, 5) * 100 + R(1, 5) * 10;
+          b0 = big ? R(1, 3) * 1000 + R(1, 5) * 100 : R(1, 4) * 100 + R(1, 5) * 10;
+          r0 = a0 + b0;
+          dr = da + db;
+          rows = [0, 1, 2].map(i => tagRow(ORD[i], `${a0 + i * da} + ${b0 + i * db} = ${r0 + i * dr}`));
+        } else {
+          [da, db] = pick([[100, 10], [100, 20], [100, 50], [200, 50], [200, 100], [50, 10], [1000, 100]]);
+          dr = da - db;
+          b0 = R(1, 4) * (db >= 100 ? 100 : 50);
+          r0 = R(2, 6) * (da >= 100 ? 100 : 50);
+          a0 = b0 + r0;
+          rows = [0, 1, 2].map(i => tagRow(ORD[i], `${a0 + i * da} − ${b0 + i * db} = ${r0 + i * dr}`));
+        }
+        const target = r0 + dr * (ans - 1);
+        return num(
+          `규칙에 따라 계산식을 계속 쓸 때, 계산 결과가 ${target}인 식은 몇 번째 식일까요?<div>${linesHTML(rows)}</div>`,
+          ans,
+          `앞의 수는 ${da}씩, ${isAdd ? "뒤의" : "빼는"} 수는 ${db}씩 커지므로 계산 결과는 ${dr}씩 커져요. ${j(target, "은는")} 첫째 식의 결과 ${r0}에 ${j(dr, "을를")} ${ans - 1}번 더한 수이므로 ${ans}번째 식이에요.`
+        );
+      }
+
+      // 3) 신기한 곱셈 (37 / 37037 / 15873)
+      if (kind === 2) {
+        const [base, step, ones] = pick([
+          [37, 3, 111],
+          [37037, 3, 111111],
+          [15873, 7, 111111]
+        ]);
+        const d = R(4, 9);
+        const ans = step * d;
+        const prod = ones * d;
+        const rows = [1, 2, 3].map(k => `${base} × ${step * k} = ${ones * k}`);
+        return num(
+          `계산식의 규칙을 찾아 □에 알맞은 수를 쓰세요.<div>${linesHTML(rows)}</div><div class="eq" style="font-size:clamp(18px,5vw,28px)">${base} × ${B} = ${prod}</div>`,
+          ans,
+          `곱하는 수가 ${step}씩 커질 때마다 결과가 ${ones}씩 커져요. ${j(prod, "은는")} ${ones}의 ${d}배이므로 □는 ${step} × ${d} = ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 4) 홀수의 합: (가) 6~12개 더한 값, (나) 합이 n×n(36~144)일 때 마지막 홀수
+      if (kind === 3) {
+        const rows = [
+          "1 + 3 = 2 × 2",
+          "1 + 3 + 5 = 3 × 3",
+          "1 + 3 + 5 + 7 = 4 × 4"
+        ];
+        const n = R(6, 12);
+        const sum = n * n;
+        if (pick([true, false])) {
+          return num(
+            `계산식의 규칙을 보고, 1부터 홀수를 차례로 ${n}개 더한 값은 얼마인지 구하세요.<div>${linesHTML(rows)}</div>`,
+            sum,
+            `1부터 홀수를 차례로 ${n}개 더한 값은 ${n} × ${n} = ${j(sum, "이에요")}.`
+          );
+        }
+        const ans = 2 * n - 1;
+        return num(
+          `계산식의 규칙을 보고, 1부터 어떤 홀수까지 차례로 더한 합이 ${sum}일 때 마지막에 더한 홀수는 얼마인지 구하세요.<div>${linesHTML(rows)}</div>`,
+          ans,
+          `${sum} = ${n} × ${n}이므로 1부터 홀수를 ${n}개 더한 거예요. 마지막 홀수는 2개를 더하면 3, 3개를 더하면 5, 4개를 더하면 7처럼 2씩 커지므로 ${n}개를 더하면 ${j(ans, "이에요")}.`
+        );
+      }
+
+      // 5) 연속하는 세(또는 다섯) 자연수의 합이 S일 때 가장 큰(또는 가장 작은) 수
+      const cnt = pick([3, 5]);
+      const half = (cnt - 1) / 2;
+      const askMax = pick([true, false]);
+      const m0 = cnt === 3 ? R(6, 15) : R(5, 13);
+      const rows = [0, 1, 2].map(k => {
+        const mc = m0 + k;
+        const terms = Array.from({ length: cnt }, (_, t) => mc - half + t).join(" + ");
+        return `${terms} = ${mc} × ${cnt}`;
+      });
+      const mid = R(20, 65);
+      const S = mid * cnt;
+      const ans = askMax ? mid + half : mid - half;
+      const cntWord = cnt === 3 ? "세" : "다섯";
+      const whichWord = askMax ? "가장 큰" : "가장 작은";
+      return num(
+        `계산식의 규칙을 보고, 연속하는 ${cntWord} 자연수의 합이 ${S}일 때 ${whichWord} 수는 얼마인지 구하세요.<div>${linesHTML(rows, cnt === 5 ? "clamp(12px,3.3vw,20px)" : undefined)}</div>`,
+        ans,
+        `가운데 수는 ${S} ÷ ${cnt} = ${j(mid, "이에요")}. ${whichWord} 수는 ${mid} ${askMax ? "+" : "−"} ${half} = ${j(ans, "이에요")}.`
+      );
+    },
+
+    /* 4학년 · 각도 (어려운 문제) */
+    "g4-angle"() {
+      const kind = R(0, 4);
+
+      // 1) 사각형의 바깥쪽 각 (SVG, 네 각 모두 50~140°, 5° 단위)
+      if (kind === 0) {
+        const toRad = deg => deg * Math.PI / 180;
+        let angA, angB, angC, angD, best;
+        for (let tries = 0; tries < 200; tries++) {
+          angA = R(10, 28) * 5;
+          angB = R(10, 28) * 5;
+          angC = R(10, 28) * 5;
+          angD = 360 - angA - angB - angC;
+          if (angD < 50 || angD > 140) continue;
+          const uDx = Math.cos(toRad(angA)), uDy = Math.sin(toRad(angA));
+          const uCx = -Math.cos(toRad(angB)), uCy = Math.sin(toRad(angB));
+          const dirDC = toRad(180 - angB - angC);
+          const uDCx = Math.cos(dirDC), uDCy = Math.sin(dirDC);
+          const denom = uDCx * uCy - uDCy * uCx;
+          if (Math.abs(denom) < 0.2) continue;
+          let cand = null;
+          for (let k = 0; k <= 16; k++) {
+            const sD = 0.55 + k * 0.05;
+            const dx = sD * uDx, dy = sD * uDy;
+            const rx = 1 - dx, ry = -dy;
+            const t = (rx * uCy - ry * uCx) / denom;
+            const s = (rx * uDCy - ry * uDCx) / denom;
+            if (t < 0.52 || s < 0.52 || t > 1.65 || s > 1.65) continue;
+            const cx = 1 + s * uCx, cy = s * uCy;
+            if (cy <= 0.35 || dy <= 0.35) continue;
+            const ratio = Math.min(1, sD, t, s) / Math.max(1, sD, t, s);
+            if (!cand || ratio > cand.ratio) {
+              cand = { ratio, pts: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: cx, y: cy }, { x: dx, y: dy }] };
+            }
+          }
+          if (cand && cand.ratio >= 0.48) { best = cand.pts; break; }
+        }
+
+        // 수학 좌표(y 위) → SVG 좌표(y 아래)로 정규화, 바깥쪽 연장선과 글자 여백 확보
+        const extRaw = 0.58;
+        const extRad = toRad((180 - angB) / 2);
+        const rawAllX = [...best.map(p => p.x), 1 + extRaw];
+        const rawAllY = best.map(p => -p.y);
+        const minX = Math.min(...rawAllX), maxX = Math.max(...rawAllX);
+        const minY = Math.min(...rawAllY), maxY = Math.max(...rawAllY);
+        const vw = 332, vh = 212, padL = 54, padR = 54, padT = 38, padB = 38;
+        const sc = Math.min((vw - padL - padR) / (maxX - minX), (vh - padT - padB) / (maxY - minY));
+        const ox = padL + ((vw - padL - padR) - (maxX - minX) * sc) / 2 - minX * sc;
+        const oy = padT + ((vh - padT - padB) - (maxY - minY) * sc) / 2 - minY * sc;
+        const pts = best.map(p => ({ x: +(p.x * sc + ox).toFixed(1), y: +(-p.y * sc + oy).toFixed(1) }));
+        const [A, Bpt, C, D] = pts;
+        const extLen = Math.min(vw - 14 - Bpt.x, Math.max(58, +(extRaw * sc).toFixed(1)));
+        const Ex = +(Bpt.x + extLen).toFixed(1), Ey = Bpt.y;
+
+        const knownVerts = [
+          { idx: 0, ang: angA },
+          { idx: 2, ang: angC },
+          { idx: 3, ang: angD }
+        ];
+        let arcs = "", labels = "";
+        for (const { idx, ang } of knownVerts) {
+          const P = pts[idx];
+          const Q = pts[(idx + 1) % 4];
+          const S = pts[(idx + 3) % 4];
+          const l1 = Math.hypot(Q.x - P.x, Q.y - P.y);
+          const l2 = Math.hypot(S.x - P.x, S.y - P.y);
+          const u1x = (Q.x - P.x) / l1, u1y = (Q.y - P.y) / l1;
+          const u2x = (S.x - P.x) / l2, u2y = (S.y - P.y) / l2;
+          let bx = u1x + u2x, by = u1y + u2y;
+          const bl = Math.hypot(bx, by) || 1;
+          bx /= bl; by /= bl;
+          const rA = Math.min(20, Math.max(14, Math.min(l1, l2) * 0.22));
+          const a1x = +(P.x + u1x * rA).toFixed(1), a1y = +(P.y + u1y * rA).toFixed(1);
+          const a2x = +(P.x + u2x * rA).toFixed(1), a2y = +(P.y + u2y * rA).toFixed(1);
+          const sw = (u1x * u2y - u1y * u2x) > 0 ? 1 : 0;
+          arcs += `<path d="M ${P.x} ${P.y} L ${a1x} ${a1y} A ${rA} ${rA} 0 0 ${sw} ${a2x} ${a2y} Z" fill="rgba(66,133,244,0.16)"/>` +
+            `<path d="M ${a1x} ${a1y} A ${rA} ${rA} 0 0 ${sw} ${a2x} ${a2y}" fill="none" stroke="#4285F4" stroke-width="2"/>`;
+          const lx = +(P.x - bx * 24).toFixed(1), ly = +(P.y - by * 22).toFixed(1);
+          labels += `<text x="${lx}" y="${ly}" font-size="15.5" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${ang}°</text>`;
+        }
+
+        // B 꼭짓점의 바깥쪽 각 ㉠ (BE와 BC 사이)
+        const extAng = 180 - angB;
+        const rExt = 22;
+        const bcL = Math.hypot(C.x - Bpt.x, C.y - Bpt.y);
+        const bcUx = (C.x - Bpt.x) / bcL, bcUy = (C.y - Bpt.y) / bcL;
+        const e1x = +(Bpt.x + rExt).toFixed(1), e1y = Bpt.y;
+        const e2x = +(Bpt.x + bcUx * rExt).toFixed(1), e2y = +(Bpt.y + bcUy * rExt).toFixed(1);
+        arcs += `<path d="M ${Bpt.x} ${Bpt.y} L ${e1x} ${e1y} A ${rExt} ${rExt} 0 0 0 ${e2x} ${e2y} Z" fill="rgba(234,67,53,0.18)"/>` +
+          `<path d="M ${e1x} ${e1y} A ${rExt} ${rExt} 0 0 0 ${e2x} ${e2y}" fill="none" stroke="#EA4335" stroke-width="2.2"/>`;
+        const rLbl = extAng <= 55 ? 43 : extAng <= 75 ? 37 : 35;
+        const gx = +(Bpt.x + Math.cos(extRad) * rLbl).toFixed(1);
+        const gy = +(Bpt.y - Math.sin(extRad) * rLbl).toFixed(1);
+        labels += `<text x="${gx}" y="${gy}" font-size="16.5" font-weight="900" fill="#EA4335" text-anchor="middle" dominant-baseline="central">㉠</text>`;
+
+        const poly = pts.map(p => `${p.x},${p.y}`).join(" ");
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="사각형의 바깥쪽 각 그림">` +
+          `<polygon points="${poly}" fill="#F8FAFD" stroke="#1B2433" stroke-width="2.6" stroke-linejoin="round"/>` +
+          `<line x1="${Bpt.x}" y1="${Bpt.y}" x2="${Ex}" y2="${Ey}" stroke="#1B2433" stroke-width="2.6" stroke-linecap="round"/>` +
+          `${arcs}${labels}</svg>`;
+        return num(
+          `${svg}㉠은 몇 도일까요?`,
+          extAng,
+          `사각형의 네 각의 합은 360°이므로 빈 안쪽 각은 360° − (${angA}° + ${angC}° + ${angD}°) = ${angB}°예요. 직선은 180°이므로 ㉠은 180° − ${angB}° = ${extAng}°예요.`
+        );
+      }
+
+      // 2) 직선을 나눈 각 (SVG, 세 각 중 한 각 30~110° 10° 단위, 나머지 두 각은 같은 크기 ㉠)
+      if (kind === 1) {
+        const g = R(3, 11) * 10;
+        const ans = (180 - g) / 2;
+        const slot = R(0, 2);
+        const segs = [ans, ans, ans];
+        segs[slot] = g;
+        const bounds = [0, segs[0], segs[0] + segs[1], 180];
+        const vw = 300, vh = 174, cx = 150, cy = 148, rRay = 122;
+        const pt = (deg, r) => {
+          const rad = deg * Math.PI / 180;
+          return [+(cx + r * Math.cos(rad)).toFixed(1), +(cy - r * Math.sin(rad)).toFixed(1)];
+        };
+        let arcs = "", labels = "";
+        for (let i = 0; i < 3; i++) {
+          const d0 = bounds[i], d1 = bounds[i + 1], ang = segs[i];
+          const isKnown = i === slot;
+          const rArc = isKnown ? 34 : 28;
+          const [sx, sy] = pt(d0, rArc);
+          const [ex, ey] = pt(d1, rArc);
+          arcs += `<path d="M ${cx} ${cy} L ${sx} ${sy} A ${rArc} ${rArc} 0 0 0 ${ex} ${ey} Z" fill="${isKnown ? "rgba(66,133,244,0.16)" : "rgba(234,67,53,0.16)"}"/>` +
+            `<path d="M ${sx} ${sy} A ${rArc} ${rArc} 0 0 0 ${ex} ${ey}" fill="none" stroke="${isKnown ? "#4285F4" : "#EA4335"}" stroke-width="${isKnown ? 2.1 : 2.2}"/>`;
+          const mid = (d0 + d1) / 2;
+          const rLbl = ang <= 40 ? 78 : ang <= 55 ? 68 : 60;
+          const [lx, ly] = pt(mid, rLbl);
+          labels += `<text x="${lx}" y="${ly}" font-size="${isKnown ? 16 : 16.5}" font-weight="900" fill="${isKnown ? "#1B2433" : "#EA4335"}" text-anchor="middle" dominant-baseline="central">${isKnown ? `${g}°` : "㉠"}</text>`;
+        }
+        const [r1x, r1y] = pt(bounds[1], rRay);
+        const [r2x, r2y] = pt(bounds[2], rRay);
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="직선을 세 각으로 나눈 그림">` +
+          `${arcs}` +
+          `<line x1="${cx - rRay}" y1="${cy}" x2="${cx + rRay}" y2="${cy}" stroke="#1B2433" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<line x1="${cx}" y1="${cy}" x2="${r1x}" y2="${r1y}" stroke="#1B2433" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<line x1="${cx}" y1="${cy}" x2="${r2x}" y2="${r2y}" stroke="#1B2433" stroke-width="2.6" stroke-linecap="round"/>` +
+          `<circle cx="${cx}" cy="${cy}" r="3.6" fill="#1B2433"/>${labels}</svg>`;
+        return num(
+          `${svg}㉠으로 표시한 두 각의 크기는 같아요. ㉠은 몇 도일까요?`,
+          ans,
+          `직선은 180°이므로 ㉠ 두 각의 합은 180° − ${g}° = ${180 - g}°예요. 두 각의 크기가 같으므로 ㉠은 ${180 - g}° ÷ 2 = ${ans}°예요.`
+        );
+      }
+
+      // 3) 시계의 각 (글로만, ○시 30분 또는 ○시 정각 — 6시·12시 정각 제외)
+      if (kind === 2) {
+        if (pick([true, true, false])) {
+          const h = R(1, 12);
+          const hourDeg = (h % 12) * 30 + 15;
+          const diff = Math.abs(hourDeg - 180);
+          const ans = diff > 180 ? 360 - diff : diff;
+          let detail;
+          if (h === 5) detail = `긴바늘은 6, 짧은바늘은 5와 6의 한가운데에 있으므로 작은 쪽의 각은 15°예요.`;
+          else if (h === 6) detail = `긴바늘은 6, 짧은바늘은 6에서 15°만큼 더 갔으므로 작은 쪽의 각은 15°예요.`;
+          else if (h <= 4) detail = `긴바늘은 6, 짧은바늘은 ${j(h, "과와")} ${h + 1}의 한가운데에 있으므로 30° × ${5 - h} + 15° = ${ans}°예요.`;
+          else if (h <= 11) detail = `긴바늘은 6, 짧은바늘은 ${j(h, "과와")} ${h + 1}의 한가운데에 있으므로 30° × ${h - 6} + 15° = ${ans}°예요.`;
+          else detail = `긴바늘은 6, 짧은바늘은 12와 1의 한가운데에 있으므로 30° × 5 + 15° = 165°예요.`;
+          return num(
+            `시계가 ${h}시 30분을 가리킬 때, 긴바늘과 짧은바늘이 이루는 작은 쪽의 각은 몇 도일까요?`,
+            ans,
+            `숫자 한 칸은 30°, 짧은바늘은 30분에 15° 움직여요. ${detail}`
+          );
+        }
+        const h = pick([1, 2, 3, 4, 5, 7, 8, 9, 10, 11]);
+        const gap = h <= 5 ? h : 12 - h;
+        const ans = gap * 30;
+        const why = h <= 5
+          ? `숫자 한 칸은 30°예요. 12와 ${h} 사이는 ${gap}칸이므로 30° × ${gap} = ${ans}°예요.`
+          : `숫자 한 칸은 30°예요. ${j(h, "과와")} 12 사이의 작은 쪽은 ${gap}칸이므로 30° × ${gap} = ${ans}°예요.`;
+        return num(
+          `시계가 ${h}시 정각을 가리킬 때, 긴바늘과 짧은바늘이 이루는 작은 쪽의 각은 몇 도일까요?`,
+          ans,
+          why
+        );
+      }
+
+      // 4) 삼각자 두 개 (choice, 보기 4개)
+      if (kind === 3) {
+        const CAN = [
+          { deg: 75, a: 30, b: 45 },
+          { deg: 105, a: 60, b: 45 },
+          { deg: 120, a: 30, b: 90 },
+          { deg: 135, a: 90, b: 45 },
+          { deg: 150, a: 60, b: 90 },
+          { deg: 180, a: 90, b: 90 }
+        ];
+        const CANT = [80, 95, 100, 110, 125, 130, 140, 160, 165];
+        const can3 = shuffle([...CAN]).slice(0, 3).sort((x, y) => x.deg - y.deg);
+        const bad = pick(CANT);
+        const choices = shuffle([...can3.map(x => `${x.deg}°`), `${bad}°`]);
+        const sums = can3.map(x => `${x.a}° + ${x.b}° = ${x.deg}°`).join(", ");
+        return {
+          q: `두 삼각자의 각은 각각 30°, 60°, 90°와 45°, 45°, 90°예요. 서로 다른 두 삼각자의 각을 하나씩 겹치지 않게 이어 붙여서 만들 수 없는 각도는 어느 것일까요?`,
+          type: "choice",
+          ans: `${bad}°`,
+          choices,
+          why: `${sums}로 만들 수 있어요. 따라서 만들 수 없는 각도는 ${bad}°예요.`
+        };
+      }
+
+      // 5) 오각형·육각형의 한 각 (글로만)
+      if (pick([true, false])) {
+        let a, b, c, d, e;
+        do {
+          a = R(16, 28) * 5;
+          b = R(16, 28) * 5;
+          c = R(16, 28) * 5;
+          d = R(16, 28) * 5;
+          e = 540 - a - b - c - d;
+        } while (e < 80 || e > 140);
+        const s = a + b + c + d;
+        return num(
+          `오각형은 삼각형 3개로 나눌 수 있어요. 오각형의 네 각이 ${a}°, ${b}°, ${c}°, ${d}°일 때, 나머지 한 각은 몇 도일까요?`,
+          e,
+          `오각형의 다섯 각의 합은 180° × 3 = 540°예요. 나머지 한 각은 540° − (${a}° + ${b}° + ${c}° + ${d}°) = 540° − ${s}° = ${e}°예요.`
+        );
+      }
+      let a, b, c, d, e, f;
+      do {
+        a = R(16, 32) * 5;
+        b = R(16, 32) * 5;
+        c = R(16, 32) * 5;
+        d = R(16, 32) * 5;
+        e = R(16, 32) * 5;
+        f = 720 - a - b - c - d - e;
+      } while (f < 80 || f > 160);
+      const s = a + b + c + d + e;
+      return num(
+        `육각형은 삼각형 4개로 나눌 수 있어요. 육각형의 다섯 각이 ${a}°, ${b}°, ${c}°, ${d}°, ${e}°일 때, 나머지 한 각은 몇 도일까요?`,
+        f,
+        `육각형의 여섯 각의 합은 180° × 4 = 720°예요. 나머지 한 각은 720° − (${a}° + ${b}° + ${c}° + ${d}° + ${e}°) = 720° − ${s}° = ${f}°예요.`
+      );
     }
   };
 })();
