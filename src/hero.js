@@ -1024,7 +1024,7 @@
       app.innerHTML = `
         <section class="hr-guest">
           <div class="hr-guest-head">
-            <h1>구글로 로그인하면 내 캐릭터를 키울 수 있어요</h1>
+            <h1>만 14세부터 구글로 로그인하면 내 캐릭터를 키울 수 있어요</h1>
             <p>수학 문제를 풀고 별을 모을수록 캐릭터의 옷과 아이템이 8단계까지 멋지게 자라요. 로그인하지 않아도 학년별 연습과 게임은 그대로 할 수 있어요.</p>
             <div class="hr-guest-acts">
               <button type="button" class="btn fill" id="hr-login-btn">구글 로그인</button>

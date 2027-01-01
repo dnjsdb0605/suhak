@@ -52,18 +52,25 @@
 <main id="app"></main>
 
 <footer class="foot">
-  <p>진도는 이 기기에 저장돼요. 구글로 로그인하면 다른 기기에서도 이어서 할 수 있어요.</p>
+  <p>진도는 이 기기에 저장돼요. 만 14세부터는 구글로 로그인해서 다른 기기에서도 이어 할 수 있어요.</p>
   <p>© 2026 <a href="https://www.1you.kr/" target="_blank" rel="noopener">1you</a>, 김원유 · <a href="https://www.1you.kr/privacy/" target="_blank" rel="noopener">개인정보처리방침</a></p>
 </footer>
 
 <dialog id="loginDlg" aria-labelledby="loginTitle">
   <h2 id="loginTitle">구글로 로그인</h2>
   <p>로그인하면 별과 푼 문제 수가 저장돼서 <b>다른 기기에서도 이어서</b> 할 수 있어요. 로그인하지 않아도 공부는 그대로 할 수 있어요.</p>
-  <p class="warn">14세 미만 학생은 <b>보호자의 동의를 받고</b> 로그인해 주세요.</p>
-  <p class="small">저장하는 것: 이메일, 이름, 학습 기록(별, 푼 문제 수, 공부한 날, 고른 캐릭터). <a href="https://www.1you.kr/privacy/" target="_blank" rel="noopener">개인정보처리방침</a></p>
+  <fieldset class="age">
+    <legend>만 나이를 골라 주세요. 로그인은 만 14세부터 할 수 있어요.</legend>
+    <div>
+      <label><input type="radio" name="age" value="under">14세 미만</label>
+      <label><input type="radio" name="age" value="over">14세 이상</label>
+    </div>
+  </fieldset>
+  <div role="status"><p class="warn" id="ageUnder" hidden>로그인하지 않고 바로 공부해요! 기록은 <b>이 기기에</b> 저장돼요.</p></div>
+  <p class="small">저장하는 것: 이메일, 이름, 프로필 사진 주소, 학습 기록(별, 푼 문제 수, 공부한 날, 고른 캐릭터, 게임 기록). <a href="https://www.1you.kr/privacy/" target="_blank" rel="noopener">개인정보처리방침</a></p>
   <p class="small" id="loginMsg" role="alert"></p>
   <div class="row">
-    <button type="button" class="btn fill" id="loginGo">구글로 로그인</button>
+    <button type="button" class="btn fill" id="loginGo" disabled>구글로 로그인</button>
     <button type="button" class="btn line" id="loginClose">닫기</button>
   </div>
 </dialog>

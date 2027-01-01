@@ -144,8 +144,19 @@
     const name = meta.full_name || meta.name || (u.email || "").split("@")[0] || "나";
     return { id: u.sub, name };
   }
+  // 나이 확인: 만 14세 미만은 로그인하지 않고 공부해요. 고른 것은 저장하지 않고, 창을 열 때마다 새로 물어요.
+  function checkAge() {
+    const age = dlg.querySelector("[name=age]:checked")?.value;
+    $("#loginGo").disabled = age !== "over";
+    $("#ageUnder").hidden = age !== "under";
+    $("#loginClose").textContent = age === "under" ? "공부하러 가기" : "닫기";
+  }
+  dlg.addEventListener("change", checkAge);
   function openLogin() {
-    if (dlg && !dlg.open) dlg.showModal();
+    if (!dlg || dlg.open) return;
+    dlg.querySelectorAll("[name=age]").forEach(r => { r.checked = false; });
+    checkAge();
+    dlg.showModal();
   }
   function notifyAuth() {
     window.dispatchEvent(new Event("suhak-auth"));
@@ -153,7 +164,7 @@
   window.SUHAK_AUTH = { user: currentUser, openLogin };
 
   acct.addEventListener("click", async e => {
-    if (e.target.id === "loginOpen") dlg.showModal();
+    if (e.target.id === "loginOpen") openLogin();
     if (e.target.id === "logoutBtn") {
       if (loggingOut) return;
       loggingOut = true;
@@ -191,6 +202,6 @@
   if (initUser && store && typeof store.setUser === "function") store.setUser(initUser.id);
   render();
   notifyAuth();
-  if (loginError) { dlg.showModal(); $("#loginMsg").textContent = "로그인하지 못했어요: " + loginError; }
+  if (loginError) { openLogin(); $("#loginMsg").textContent = "로그인하지 못했어요: " + loginError; }
   if (initUser) pull();
 })();
