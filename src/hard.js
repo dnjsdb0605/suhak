@@ -3436,6 +3436,708 @@
         f,
         `육각형의 여섯 각의 합은 180° × 4 = 720°예요. 나머지 한 각은 720° − (${a}° + ${b}° + ${c}° + ${d}° + ${e}°) = 720° − ${s}° = ${f}°예요.`
       );
+    },
+
+    /* 4학년 · 여러 가지 삼각형 (어려운 문제) */
+    "g4-tri"() {
+      const kind = R(0, 4);
+
+      // 1) 이등변삼각형의 바깥쪽 각 (SVG, num)
+      if (kind === 0) {
+        const extAng = pick([105, 110, 115, 125, 130, 135, 140, 145, 150]);
+        const baseAng = 180 - extAng;
+        const ans = 180 - baseAng * 2;
+        const radB = baseAng * Math.PI / 180;
+        const hRaw = 0.5 * Math.tan(radB);
+        const vw = 324, vh = 208, padL = 36, padR = 90, padT = 38, padB = 34;
+        const sc = Math.min((vw - padL - padR) / 1, (vh - padT - padB) / hRaw);
+        const drawW = 1 * sc, drawH = hRaw * sc;
+        const ox = padL + ((vw - padL - padR) - drawW) / 2;
+        const baseY = +(padT + ((vh - padT - padB) - drawH) / 2 + drawH).toFixed(1);
+        const Bpt = { x: +ox.toFixed(1), y: baseY };
+        const Cpt = { x: +(ox + drawW).toFixed(1), y: baseY };
+        const Apt = { x: +(ox + drawW / 2).toFixed(1), y: +(baseY - drawH).toFixed(1) };
+        const Ex = +(Cpt.x + 68).toFixed(1), Ey = baseY;
+
+        // 같은 변 눈금 표시 (ㄱㄴ, ㄱㄷ)
+        const tickOn = (P, Q) => {
+          const dx = Q.x - P.x, dy = Q.y - P.y, len = Math.hypot(dx, dy);
+          const mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2;
+          const nx = -dy / len, ny = dx / len;
+          return `<line x1="${+(mx - nx * 6).toFixed(1)}" y1="${+(my - ny * 6).toFixed(1)}" x2="${+(mx + nx * 6).toFixed(1)}" y2="${+(my + ny * 6).toFixed(1)}" stroke="#4285F4" stroke-width="2.4" stroke-linecap="round"/>`;
+        };
+
+        // 꼭대기 각 ㉠ 호
+        const rTop = ans <= 45 ? 24 : 20;
+        const lAB = Math.hypot(Bpt.x - Apt.x, Bpt.y - Apt.y);
+        const uBx = (Bpt.x - Apt.x) / lAB, uBy = (Bpt.y - Apt.y) / lAB;
+        const uCx = (Cpt.x - Apt.x) / lAB, uCy = (Cpt.y - Apt.y) / lAB;
+        const t1x = +(Apt.x + uCx * rTop).toFixed(1), t1y = +(Apt.y + uCy * rTop).toFixed(1);
+        const t2x = +(Apt.x + uBx * rTop).toFixed(1), t2y = +(Apt.y + uBy * rTop).toFixed(1);
+        const topArc = `<path d="M ${Apt.x} ${Apt.y} L ${t1x} ${t1y} A ${rTop} ${rTop} 0 0 1 ${t2x} ${t2y} Z" fill="rgba(234,67,53,0.18)"/>` +
+          `<path d="M ${t1x} ${t1y} A ${rTop} ${rTop} 0 0 1 ${t2x} ${t2y}" fill="none" stroke="#EA4335" stroke-width="2.2"/>`;
+        const dTop = ans <= 35 ? 60 : ans <= 50 ? 48 : ans <= 80 ? 38 : 33;
+        const topLbl = `<text x="${Apt.x}" y="${+(Apt.y + dTop).toFixed(1)}" font-size="16" font-weight="900" fill="#EA4335" text-anchor="middle" dominant-baseline="central">㉠</text>`;
+
+        // 바깥쪽 각 (ㄷ 꼭짓점, ㄷE와 ㄷㄱ 사이)
+        const rExt = 22;
+        const uCAx = (Apt.x - Cpt.x) / lAB, uCAy = (Apt.y - Cpt.y) / lAB;
+        const e1x = +(Cpt.x + rExt).toFixed(1), e1y = Cpt.y;
+        const e2x = +(Cpt.x + uCAx * rExt).toFixed(1), e2y = +(Cpt.y + uCAy * rExt).toFixed(1);
+        const extArc = `<path d="M ${Cpt.x} ${Cpt.y} L ${e1x} ${e1y} A ${rExt} ${rExt} 0 0 0 ${e2x} ${e2y} Z" fill="rgba(66,133,244,0.16)"/>` +
+          `<path d="M ${e1x} ${e1y} A ${rExt} ${rExt} 0 0 0 ${e2x} ${e2y}" fill="none" stroke="#4285F4" stroke-width="2.2"/>`;
+        const midExt = (extAng / 2) * Math.PI / 180;
+        const elx = +(Cpt.x + Math.cos(midExt) * 44).toFixed(1);
+        const ely = +(Cpt.y - Math.sin(midExt) * 44).toFixed(1);
+        const extLbl = `<text x="${elx}" y="${ely}" font-size="15.5" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${extAng}°</text>`;
+
+        // 꼭짓점 ㄱ, ㄴ, ㄷ
+        const vLbls =
+          `<text x="${Apt.x}" y="${+(Apt.y - 16).toFixed(1)}" font-size="15.5" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">ㄱ</text>` +
+          `<text x="${+(Bpt.x - 14).toFixed(1)}" y="${+(Bpt.y + 14).toFixed(1)}" font-size="15.5" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">ㄴ</text>` +
+          `<text x="${Cpt.x}" y="${+(Cpt.y + 17).toFixed(1)}" font-size="15.5" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">ㄷ</text>`;
+
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="이등변삼각형의 바깥쪽 각 그림">` +
+          `<polygon points="${Apt.x},${Apt.y} ${Bpt.x},${Bpt.y} ${Cpt.x},${Cpt.y}" fill="#F8FAFD" stroke="#1B2433" stroke-width="2.6" stroke-linejoin="round"/>` +
+          `<line x1="${Cpt.x}" y1="${Cpt.y}" x2="${Ex}" y2="${Ey}" stroke="#1B2433" stroke-width="2.6" stroke-linecap="round"/>` +
+          `${topArc}${extArc}${tickOn(Apt, Bpt)}${tickOn(Apt, Cpt)}${topLbl}${extLbl}${vLbls}</svg>`;
+        return num(
+          `${svg}변 ㄱㄴ과 변 ㄱㄷ의 길이가 같은 이등변삼각형에서 변 ㄴㄷ을 ㄷ 쪽으로 길게 늘였어요. ㉠은 몇 도일까요?`,
+          ans,
+          `직선은 180°이므로 안쪽 각 ㄷ은 180° − ${extAng}° = ${baseAng}°예요. 이등변삼각형은 두 밑각이 같으므로 ㉠은 180° − (${baseAng}° + ${baseAng}°) = ${ans}°예요.`
+        );
+      }
+
+      // 2) 이어 붙인 도형의 둘레 (정삼각형 + 이등변삼각형, SVG, num)
+      if (kind === 1) {
+        const a = R(5, 13);
+        const bMin = Math.max(4, Math.ceil(a * 0.7));
+        const bMax = Math.min(20, Math.floor(a * 1.8));
+        let b;
+        do { b = R(bMin, bMax); } while (b === a);
+        const perim = 2 * a + 2 * b;
+
+        const hLeft = a * Math.sqrt(3) / 2;
+        const hRight = Math.sqrt(b * b - (a / 2) * (a / 2));
+        const raw = [
+          { x: -hLeft, y: 0 },
+          { x: 0, y: -a / 2 },
+          { x: hRight, y: 0 },
+          { x: 0, y: a / 2 }
+        ];
+        const vw = 328, vh = 190, padL = 68, padR = 68, padT = 28, padB = 26;
+        const sc = Math.min((vw - padL - padR) / (hLeft + hRight), (vh - padT - padB) / a);
+        const ox = padL + ((vw - padL - padR) - (hLeft + hRight) * sc) / 2 + hLeft * sc;
+        const oy = padT + (vh - padT - padB) / 2;
+        const pts = raw.map(p => ({ x: +(p.x * sc + ox).toFixed(1), y: +(p.y * sc + oy).toFixed(1) }));
+        const [L, P, Rpt, Q] = pts;
+
+        const tick = (A, B2, col, dbl) => {
+          const dx = B2.x - A.x, dy = B2.y - A.y, len = Math.hypot(dx, dy);
+          const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+          const offs = dbl ? [-3.2, 3.2] : [0];
+          return offs.map(o => {
+            const mx = (A.x + B2.x) / 2 + ux * o, my = (A.y + B2.y) / 2 + uy * o;
+            return `<line x1="${+(mx - nx * 5.5).toFixed(1)}" y1="${+(my - ny * 5.5).toFixed(1)}" x2="${+(mx + nx * 5.5).toFixed(1)}" y2="${+(my + ny * 5.5).toFixed(1)}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
+          }).join("");
+        };
+
+        // 위쪽 두 변에 바깥쪽으로 길이 표시
+        const outLbl = (A, B2, txt, col, anchor) => {
+          const dx = B2.x - A.x, dy = B2.y - A.y, len = Math.hypot(dx, dy);
+          let nx = -dy / len, ny = dx / len;
+          if (ny > 0) { nx = -nx; ny = -ny; }
+          const mx = (A.x + B2.x) / 2 + nx * 15;
+          const my = (A.y + B2.y) / 2 + ny * 15;
+          return `<text x="${+mx.toFixed(1)}" y="${+my.toFixed(1)}" font-size="15.5" font-weight="900" fill="${col}" text-anchor="${anchor}" dominant-baseline="central">${txt}</text>`;
+        };
+
+        const poly = pts.map(p => `${p.x},${p.y}`).join(" ");
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="정삼각형과 이등변삼각형을 이어 붙인 사각형 그림">` +
+          `<polygon points="${poly}" fill="#F8FAFD" stroke="#1B2433" stroke-width="2.6" stroke-linejoin="round"/>` +
+          `<line x1="${P.x}" y1="${P.y}" x2="${Q.x}" y2="${Q.y}" stroke="#7B8BA3" stroke-width="1.8" stroke-dasharray="5 4"/>` +
+          `${tick(L, P, "#4285F4", false)}${tick(L, Q, "#4285F4", false)}${tick(P, Q, "#4285F4", false)}` +
+          `${tick(P, Rpt, "#EA4335", true)}${tick(Q, Rpt, "#EA4335", true)}` +
+          `${outLbl(L, P, `${a} cm`, "#1B2433", "end")}` +
+          `${outLbl(P, Rpt, "□ cm", "#EA4335", "start")}</svg>`;
+        return num(
+          `${svg}한 변이 ${a} cm인 정삼각형과 길이가 같은 두 변이 □ cm인 이등변삼각형을 겹치지 않게 이어 붙였어요. 만든 사각형의 둘레가 ${perim} cm일 때, □에 알맞은 수는 얼마일까요?`,
+          b,
+          `사각형의 둘레에서 정삼각형의 바깥쪽 두 변을 빼면 ${perim} − (${a} + ${a}) = ${2 * b} cm예요. 남은 두 변의 길이가 같으므로 □는 ${2 * b} ÷ 2 = ${j(b, "이에요")}.`
+        );
+      }
+
+      // 3) 길이 조건 (글, num)
+      if (kind === 2) {
+        const base = R(4, 15);
+        const k = R(2, 9);
+        const perim = 3 * base + 2 * k;
+        return num(
+          `둘레가 ${perim} cm인 이등변삼각형이 있어요. 길이가 같은 두 변은 나머지 한 변보다 각각 ${k} cm 더 길 때, 나머지 한 변의 길이는 몇 cm일까요?`,
+          base,
+          `둘레에서 더 긴 부분 ${k} + ${k} = ${2 * k} cm를 빼면 ${perim} − ${2 * k} = ${3 * base} cm예요. 이것은 나머지 한 변의 3배이므로 ${3 * base} ÷ 3 = ${base} cm예요.`
+        );
+      }
+
+      // 4) 두 각만 보고 두 가지 이름 (choice, 보기 4개 고정)
+      if (kind === 3) {
+        const CHOICES = [
+          "예각삼각형이면서 이등변삼각형이에요",
+          "직각삼각형이면서 이등변삼각형이에요",
+          "둔각삼각형이면서 이등변삼각형이에요",
+          "이등변삼각형이 아니에요"
+        ];
+        const ansIdx = R(0, 3);
+        let g1, g2, z, why;
+        if (ansIdx === 0) {
+          const b = pick([50, 55, 65, 70, 75, 80]);
+          const t = 180 - 2 * b;
+          [g1, g2] = shuffle([b, t]);
+          z = b;
+          why = `나머지 한 각은 180° − (${g1}° + ${g2}°) = ${z}°예요. 세 각이 모두 예각이고 두 각이 ${b}°로 같으므로 예각삼각형이면서 이등변삼각형이에요.`;
+        } else if (ansIdx === 1) {
+          [g1, g2] = shuffle([90, 45]);
+          z = 45;
+          why = `나머지 한 각은 180° − (${g1}° + ${g2}°) = 45°예요. 한 각이 직각(90°)이고 두 각이 45°로 같으므로 직각삼각형이면서 이등변삼각형이에요.`;
+        } else if (ansIdx === 2) {
+          const b = pick([20, 25, 30, 35, 40]);
+          const t = 180 - 2 * b;
+          [g1, g2] = shuffle([t, b]);
+          z = b;
+          why = `나머지 한 각은 180° − (${g1}° + ${g2}°) = ${z}°예요. 한 각이 둔각(${t}°)이고 두 각이 ${b}°로 같으므로 둔각삼각형이면서 이등변삼각형이에요.`;
+        } else {
+          const scalenePool = [
+            [90, 35, 55], [90, 30, 60], [90, 40, 50], [90, 25, 65],
+            [110, 30, 40], [105, 35, 40], [115, 25, 40], [120, 25, 35],
+            [70, 50, 60], [75, 45, 60], [80, 45, 55], [85, 40, 55]
+          ];
+          const [x, y, w] = shuffle([...pick(scalenePool)]);
+          g1 = x; g2 = y; z = w;
+          why = `나머지 한 각은 180° − (${g1}° + ${g2}°) = ${z}°예요. 세 각(${g1}°, ${g2}°, ${z}°)의 크기가 모두 다르므로 이등변삼각형이 아니에요.`;
+        }
+        return {
+          q: `삼각형의 두 각의 크기가 ${g1}°, ${g2}°예요. 이 삼각형에 대한 설명으로 알맞은 것은 어느 것일까요?`,
+          type: "choice",
+          ans: CHOICES[ansIdx],
+          choices: CHOICES,
+          why
+        };
+      }
+
+      // 5) 철사 문제 (글, num)
+      const a = R(6, 18);
+      const bMin = Math.floor(0.75 * a) + 1;
+      const bMax = Math.ceil(1.5 * a) - 1;
+      let b;
+      do { b = R(bMin, bMax); } while (b === a);
+      const ans = 3 * a - 2 * b;
+      return num(
+        `한 변이 ${a} cm인 정삼각형을 만든 철사를 펴서 겹치거나 남는 부분 없이 이등변삼각형을 만들었어요. 길이가 같은 두 변이 각각 ${b} cm일 때, 나머지 한 변은 몇 cm일까요?`,
+        ans,
+        `철사의 전체 길이는 ${a} × 3 = ${3 * a} cm예요. 길이가 같은 두 변의 합 ${b} + ${b} = ${2 * b} cm를 빼면 나머지 한 변은 ${3 * a} − ${2 * b} = ${ans} cm예요.`
+      );
+    },
+
+    /* 4학년 · 수직과 평행 (어려운 문제) */
+    "g4-para"() {
+      const kind = R(0, 4);
+
+      // 1) 수직과 각 (SVG, num)
+      if (kind === 0) {
+        const a = R(4, 14) * 5; // 20~70°, 5° 단위
+        const ans = 90 + a;
+        const rad = a * Math.PI / 180;
+        const vw = 320, vh = 212, cx = 152, cy = 108;
+        const hLen = 128, vLen = 90, dLen = 106;
+        const pt = (deg, r) => {
+          const rd = deg * Math.PI / 180;
+          return [+(cx + r * Math.cos(rd)).toFixed(1), +(cy - r * Math.sin(rd)).toFixed(1)];
+        };
+        const [d1x, d1y] = pt(a, dLen);
+        const [d2x, d2y] = pt(180 + a, dLen);
+
+        // ㉠ 호 (다의 오른쪽 위 → 시계방향 → 나의 아래쪽, 반지름 26)
+        const rG = 26;
+        const [gsx, gsy] = pt(a, rG);
+        const [gex, gey] = pt(-90, rG);
+        const gArc = `<path d="M ${cx} ${cy} L ${gsx} ${gsy} A ${rG} ${rG} 0 0 1 ${gex} ${gey} Z" fill="rgba(234,67,53,0.16)"/>` +
+          `<path d="M ${gsx} ${gsy} A ${rG} ${rG} 0 0 1 ${gex} ${gey}" fill="none" stroke="#EA4335" stroke-width="2.5"/>`;
+
+        // 주어진 각 a° 호 (가의 오른쪽 → 반시계방향 → 다의 오른쪽 위, 반지름 44)
+        const rA = 44;
+        const [asx, asy] = pt(0, rA);
+        const [aex, aey] = pt(a, rA);
+        const aArc = `<path d="M ${cx} ${cy} L ${asx} ${asy} A ${rA} ${rA} 0 0 0 ${aex} ${aey} Z" fill="rgba(66,133,244,0.14)"/>` +
+          `<path d="M ${asx} ${asy} A ${rA} ${rA} 0 0 0 ${aex} ${aey}" fill="none" stroke="#4285F4" stroke-width="2.2"/>`;
+
+        // 직각 표시 (가 오른쪽과 나 아래쪽 사이, 13px)
+        const sq = 13;
+        const rightMark = `<path d="M ${cx + sq} ${cy} L ${cx + sq} ${cy + sq} L ${cx} ${cy + sq}" fill="none" stroke="#1B2433" stroke-width="1.8"/>`;
+
+        // 각도 글자 (a°와 ㉠)
+        const rLblA = a <= 25 ? 88 : a <= 35 ? 76 : 66;
+        const [alx, aly] = pt(a / 2, rLblA);
+        const [glx, gly] = pt(-45, 45);
+
+        // 직선 이름 가, 나, 다
+        const dnx = Math.sin(rad), dny = Math.cos(rad);
+        const [dlBaseX, dlBaseY] = pt(180 + a, dLen - 16);
+        const dlx = +(dlBaseX - dnx * 16).toFixed(1);
+        const dly = +(dlBaseY - dny * 16).toFixed(1);
+
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="서로 수직인 두 직선과 한 직선이 만나는 그림">` +
+          `${gArc}${aArc}${rightMark}` +
+          `<line x1="${cx - hLen}" y1="${cy}" x2="${cx + hLen}" y2="${cy}" stroke="#1B2433" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<line x1="${cx}" y1="${cy - vLen}" x2="${cx}" y2="${cy + vLen}" stroke="#1B2433" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<line x1="${d2x}" y1="${d2y}" x2="${d1x}" y2="${d1y}" stroke="#1B2433" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<text x="${cx - hLen + 8}" y="${cy - 14}" font-size="15.5" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">가</text>` +
+          `<text x="${cx + 15}" y="${cy - vLen + 8}" font-size="15.5" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">나</text>` +
+          `<text x="${dlx}" y="${dly}" font-size="15.5" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">다</text>` +
+          `<text x="${alx}" y="${aly}" font-size="15.5" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${a}°</text>` +
+          `<text x="${glx}" y="${gly}" font-size="16.5" font-weight="900" fill="#EA4335" text-anchor="middle" dominant-baseline="central">㉠</text></svg>`;
+        return num(
+          `${svg}직선 가와 직선 나가 서로 수직이고, 직선 다가 두 직선이 만나는 점을 지나요. ㉠은 몇 도일까요?`,
+          ans,
+          `직선 가와 직선 나가 서로 수직이므로 이루는 각은 90°예요. ㉠은 ${a}°와 직각(90°)을 합한 각이므로 ${a}° + 90° = ${ans}°예요.`
+        );
+      }
+
+      // 2) 평행선 세 개 (SVG, num)
+      if (kind === 1) {
+        const ans = R(3, 12);
+        const k = R(2, Math.min(8, ans + 2));
+        const d2 = ans + k;
+        const T = ans + d2;
+        const vw = 324, vh = 196;
+        const yGa = 28, yDa = 168;
+        const yNa = +(yGa + (yDa - yGa) * (ans / T)).toFixed(1);
+        const x1 = 40, x2 = 244;
+        const xT = 236, xQ = 114;
+
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="서로 평행한 세 직선 그림">` +
+          `<line x1="${x1}" y1="${yGa}" x2="${x2}" y2="${yGa}" stroke="#1B2433" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<line x1="${x1}" y1="${yNa}" x2="${x2}" y2="${yNa}" stroke="#1B2433" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<line x1="${x1}" y1="${yDa}" x2="${x2}" y2="${yDa}" stroke="#1B2433" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<line x1="${xT}" y1="${yGa}" x2="${xT}" y2="${yDa}" stroke="#4285F4" stroke-width="2.2"/>` +
+          `<path d="M ${xT - 9} ${yGa} L ${xT - 9} ${yGa + 9} L ${xT} ${yGa + 9}" fill="none" stroke="#4285F4" stroke-width="1.8"/>` +
+          `<path d="M ${xT - 9} ${yDa} L ${xT - 9} ${yDa - 9} L ${xT} ${yDa - 9}" fill="none" stroke="#4285F4" stroke-width="1.8"/>` +
+          `<line x1="${xQ}" y1="${yGa}" x2="${xQ}" y2="${yNa}" stroke="#EA4335" stroke-width="2.2" stroke-dasharray="4 3"/>` +
+          `<path d="M ${xQ - 9} ${yNa} L ${xQ - 9} ${yNa - 9} L ${xQ} ${yNa - 9}" fill="none" stroke="#EA4335" stroke-width="1.8"/>` +
+          `<text x="20" y="${yGa}" font-size="15.5" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">가</text>` +
+          `<text x="20" y="${yNa}" font-size="15.5" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">나</text>` +
+          `<text x="20" y="${yDa}" font-size="15.5" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">다</text>` +
+          `<text x="${xQ + 10}" y="${+((yGa + yNa) / 2).toFixed(1)}" font-size="15.5" font-weight="900" fill="#EA4335" text-anchor="start" dominant-baseline="central">□ cm</text>` +
+          `<text x="${x2 + 10}" y="${+((yGa + yDa) / 2).toFixed(1)}" font-size="15.5" font-weight="900" fill="#1B2433" text-anchor="start" dominant-baseline="central">${T} cm</text></svg>`;
+        return num(
+          `${svg}직선 가, 나, 다가 차례로 서로 평행해요. 직선 나와 다 사이의 거리가 직선 가와 나 사이의 거리보다 ${k} cm 더 길 때, 직선 가와 나 사이의 거리는 몇 cm일까요?`,
+          ans,
+          `가와 다 사이의 거리 ${T} cm에서 더 긴 부분 ${k} cm를 빼면 ${T} − ${k} = ${2 * ans} cm예요. 이것은 가와 나 사이의 거리의 2배이므로 ${2 * ans} ÷ 2 = ${ans} cm예요.`
+        );
+      }
+
+      // 3) 계단 모양 (SVG, num: 맨 위·맨 아래 빨간 평행 변 사이의 거리)
+      if (kind === 2) {
+        const steps = pick([2, 3]);
+        const ws = Array.from({ length: steps }, (_, i) => (steps === 2 ? R(5, 9) : i === 0 ? R(6, 8) : R(5, 7)));
+        const hs = Array.from({ length: steps }, () => (steps === 2 ? R(3, 7) : R(3, 5)));
+        const ans = hs.reduce((s, x) => s + x, 0);
+        const totalW = ws.reduce((s, x) => s + x, 0);
+
+        const vw = 332, vh = 228, padL = 18, padR = 18, padT = 32, padB = 18;
+        const sc = Math.min((vw - padL - padR) / totalW, (vh - padT - padB) / ans);
+        const ox = padL + ((vw - padL - padR) - totalW * sc) / 2;
+        const oy = padT + ((vh - padT - padB) - ans * sc) / 2;
+
+        // 계단 꼭짓점
+        const verts = [{ x: +ox.toFixed(1), y: +oy.toFixed(1) }];
+        let curX = ox, curY = oy;
+        const treads = [], risers = [];
+        for (let i = 0; i < steps; i++) {
+          const nx = curX + ws[i] * sc;
+          treads.push({ x1: +curX.toFixed(1), x2: +nx.toFixed(1), y: +curY.toFixed(1), val: ws[i] });
+          curX = nx;
+          verts.push({ x: +curX.toFixed(1), y: +curY.toFixed(1) });
+          const ny = curY + hs[i] * sc;
+          risers.push({ x: +curX.toFixed(1), y1: +curY.toFixed(1), y2: +ny.toFixed(1), val: hs[i] });
+          curY = ny;
+          verts.push({ x: +curX.toFixed(1), y: +curY.toFixed(1) });
+        }
+        const botY = +curY.toFixed(1);
+        const leftX = +ox.toFixed(1);
+        verts.push({ x: leftX, y: botY });
+
+        let lbls = "";
+        treads.forEach(t => {
+          const mx = +((t.x1 + t.x2) / 2).toFixed(1);
+          lbls += `<text x="${mx}" y="${+(t.y - 13).toFixed(1)}" font-size="15" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${t.val} cm</text>`;
+        });
+        risers.forEach(r => {
+          const my = +((r.y1 + r.y2) / 2).toFixed(1);
+          lbls += `<text x="${+(r.x - 8).toFixed(1)}" y="${my}" font-size="15" font-weight="900" fill="#1B2433" text-anchor="end" dominant-baseline="central">${r.val} cm</text>`;
+        });
+
+        const poly = verts.map(p => `${p.x},${p.y}`).join(" ");
+        const topSeg = treads[0];
+        const sq = 9;
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="계단 모양 도형 그림">` +
+          `<polygon points="${poly}" fill="#EEF4FF" stroke="#1B2433" stroke-width="2.5" stroke-linejoin="round"/>` +
+          `<path d="M ${leftX} ${+oy.toFixed(1) + sq} L ${leftX + sq} ${+oy.toFixed(1) + sq} L ${leftX + sq} ${+oy.toFixed(1)}" fill="none" stroke="#1B2433" stroke-width="1.6"/>` +
+          `<path d="M ${leftX} ${botY - sq} L ${leftX + sq} ${botY - sq} L ${leftX + sq} ${botY}" fill="none" stroke="#1B2433" stroke-width="1.6"/>` +
+          `<line x1="${topSeg.x1}" y1="${topSeg.y}" x2="${topSeg.x2}" y2="${topSeg.y}" stroke="#EA4335" stroke-width="3.8" stroke-linecap="round"/>` +
+          `<line x1="${leftX}" y1="${botY}" x2="${+curX.toFixed(1)}" y2="${botY}" stroke="#EA4335" stroke-width="3.8" stroke-linecap="round"/>` +
+          `${lbls}</svg>`;
+        return num(
+          `${svg}이웃한 변이 모두 수직으로 만나는 계단 모양 도형이에요. 빨간색으로 칠한 평행한 두 변 사이의 거리는 몇 cm일까요?`,
+          ans,
+          `빨간색 두 평행선 사이의 거리는 계단의 세로 변의 길이를 모두 더한 것과 같아요. ${hs.join(" + ")} = ${ans} cm예요.`
+        );
+      }
+
+      // 4) 평행선 사이의 사각형 (SVG, num)
+      if (kind === 3) {
+        const c = pick([50, 55, 60, 65, 70, 75, 80, 85, 95, 100, 105, 110, 115, 120, 125, 130]);
+        const ans = 180 - c;
+        const vw = 324, vh = 200;
+        const yTop = 38, yBot = 162, H = yBot - yTop;
+        const xL = 78, xMid = 200;
+        const dx = -H / Math.tan(c * Math.PI / 180);
+        const xB = +(xMid - dx / 2).toFixed(1);
+        const xT = +(xMid + dx / 2).toFixed(1);
+
+        // 아래쪽 안쪽 각 c° (B에서 왼쪽과 BT 사이)
+        const rArc = 22;
+        const lenBT = Math.hypot(xT - xB, yTop - yBot);
+        const uBTx = (xT - xB) / lenBT, uBTy = (yTop - yBot) / lenBT;
+        const b1x = +(xB - rArc).toFixed(1), b1y = yBot;
+        const b2x = +(xB + uBTx * rArc).toFixed(1), b2y = +(yBot + uBTy * rArc).toFixed(1);
+        const arcB = `<path d="M ${xB} ${yBot} L ${b1x} ${b1y} A ${rArc} ${rArc} 0 0 1 ${b2x} ${b2y} Z" fill="rgba(66,133,244,0.16)"/>` +
+          `<path d="M ${b1x} ${b1y} A ${rArc} ${rArc} 0 0 1 ${b2x} ${b2y}" fill="none" stroke="#4285F4" stroke-width="2.2"/>`;
+        const radB = (180 - c / 2) * Math.PI / 180;
+        const rLblB = c <= 60 ? 50 : c <= 75 ? 44 : 38;
+        const blx = +(xB + Math.cos(radB) * rLblB).toFixed(1);
+        const bly = +(yBot - Math.sin(radB) * rLblB).toFixed(1);
+
+        // 위쪽 안쪽 각 ㉠ (T에서 왼쪽과 TB 사이)
+        const uTBx = -uBTx, uTBy = -uBTy;
+        const t1x = +(xT - rArc).toFixed(1), t1y = yTop;
+        const t2x = +(xT + uTBx * rArc).toFixed(1), t2y = +(yTop + uTBy * rArc).toFixed(1);
+        const arcT = `<path d="M ${xT} ${yTop} L ${t1x} ${t1y} A ${rArc} ${rArc} 0 0 0 ${t2x} ${t2y} Z" fill="rgba(234,67,53,0.18)"/>` +
+          `<path d="M ${t1x} ${t1y} A ${rArc} ${rArc} 0 0 0 ${t2x} ${t2y}" fill="none" stroke="#EA4335" stroke-width="2.2"/>`;
+        const radT = (180 + ans / 2) * Math.PI / 180;
+        const rLblT = ans <= 60 ? 48 : ans <= 75 ? 42 : 36;
+        const tlx = +(xT + Math.cos(radT) * rLblT).toFixed(1);
+        const tly = +(yTop - Math.sin(radT) * rLblT).toFixed(1);
+
+        const sq = 12;
+        const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="평행선 사이에 만든 사각형 그림">` +
+          `<polygon points="${xL},${yTop} ${xT},${yTop} ${xB},${yBot} ${xL},${yBot}" fill="#EEF4FF"/>` +
+          `${arcB}${arcT}` +
+          `<path d="M ${xL + sq} ${yTop} L ${xL + sq} ${yTop + sq} L ${xL} ${yTop + sq}" fill="none" stroke="#1B2433" stroke-width="1.8"/>` +
+          `<path d="M ${xL + sq} ${yBot} L ${xL + sq} ${yBot - sq} L ${xL} ${yBot - sq}" fill="none" stroke="#1B2433" stroke-width="1.8"/>` +
+          `<line x1="38" y1="${yTop}" x2="296" y2="${yTop}" stroke="#1B2433" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<line x1="38" y1="${yBot}" x2="296" y2="${yBot}" stroke="#1B2433" stroke-width="2.5" stroke-linecap="round"/>` +
+          `<line x1="${xL}" y1="${yTop}" x2="${xL}" y2="${yBot}" stroke="#1B2433" stroke-width="2.5"/>` +
+          `<line x1="${xT}" y1="${yTop}" x2="${xB}" y2="${yBot}" stroke="#1B2433" stroke-width="2.5"/>` +
+          `<text x="20" y="${yTop}" font-size="15.5" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">가</text>` +
+          `<text x="20" y="${yBot}" font-size="15.5" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">나</text>` +
+          `<text x="${blx}" y="${bly}" font-size="15.5" font-weight="900" fill="#1B2433" text-anchor="middle" dominant-baseline="central">${c}°</text>` +
+          `<text x="${tlx}" y="${tly}" font-size="16.5" font-weight="900" fill="#EA4335" text-anchor="middle" dominant-baseline="central">㉠</text></svg>`;
+        return num(
+          `${svg}서로 평행한 직선 가와 직선 나 사이에 선분 두 개를 그어 사각형을 만들었어요. ㉠은 몇 도일까요?`,
+          ans,
+          `사각형의 네 각의 합은 360°예요. 직각이 2개 있으므로 ㉠은 360° − (90° + 90° + ${c}°) = ${ans}°예요.`
+        );
+      }
+
+      // 5) 쌍의 수 (SVG, num: 평행한 쌍 또는 수직인 쌍)
+      const n = pick([3, 4]);
+      const m = pick([2, 3, 4]);
+      const vw = 300, vh = 196;
+      const ys = Array.from({ length: n }, (_, i) => +(34 + (128 * i) / (n - 1)).toFixed(1));
+      const xs = Array.from({ length: m }, (_, i) => +(76 + (148 * i) / (m - 1)).toFixed(1));
+      let lines = "", marks = "";
+      ys.forEach(y => {
+        lines += `<line x1="26" y1="${y}" x2="274" y2="${y}" stroke="#1B2433" stroke-width="2.4" stroke-linecap="round"/>`;
+      });
+      xs.forEach(x => {
+        lines += `<line x1="${x}" y1="12" x2="${x}" y2="184" stroke="#1B2433" stroke-width="2.4" stroke-linecap="round"/>`;
+      });
+      const sq = 8;
+      xs.forEach(x => {
+        marks += `<path d="M ${x + sq} ${ys[0]} L ${x + sq} ${ys[0] + sq} L ${x} ${ys[0] + sq}" fill="none" stroke="#4285F4" stroke-width="1.6"/>`;
+      });
+      ys.slice(1).forEach(y => {
+        marks += `<path d="M ${xs[0] + sq} ${y} L ${xs[0] + sq} ${y + sq} L ${xs[0]} ${y + sq}" fill="none" stroke="#4285F4" stroke-width="1.6"/>`;
+      });
+      const svg = `<svg viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="가로 직선과 세로 직선이 수직으로 만나는 그림">${marks}${lines}</svg>`;
+
+      if (pick([true, false])) {
+        const hPairs = n * (n - 1) / 2;
+        const vPairs = m * (m - 1) / 2;
+        const ans = hPairs + vPairs;
+        const countSum = k => Array.from({ length: k - 1 }, (_, i) => k - 1 - i).join(" + ");
+        const hTxt = `${countSum(n)} = ${hPairs}쌍`;
+        const vTxt = m === 2 ? `1쌍` : `${countSum(m)} = ${vPairs}쌍`;
+        return num(
+          `${svg}서로 평행한 가로 직선 ${n}개와 이에 수직인 세로 직선 ${m}개를 그렸어요. 서로 평행한 직선은 모두 몇 쌍일까요?`,
+          ans,
+          `가로 직선 ${n}개에서 서로 평행한 쌍은 ${hTxt}, 세로 직선 ${m}개에서 서로 평행한 쌍은 ${vTxt}이에요. 모두 더하면 ${hPairs} + ${vPairs} = ${ans}쌍이에요.`
+        );
+      }
+      const ans = n * m;
+      return num(
+        `${svg}서로 평행한 가로 직선 ${n}개와 이에 수직인 세로 직선 ${m}개를 그렸어요. 서로 수직인 직선은 모두 몇 쌍일까요?`,
+        ans,
+        `가로 직선 1개마다 세로 직선 ${m}개와 수직으로 만나요. 가로 직선이 ${n}개이므로 서로 수직인 직선은 ${n} × ${m} = ${ans}쌍이에요.`
+      );
+    },
+
+    /* 4학년 · 평면도형의 이동 (어려운 문제) */
+    "g4-move"() {
+      // 3x3 모눈 위 비대칭(8가지 뒤집기·돌리기 결과가 모두 다른) 도형 6가지 + 노란 점
+      const shapes = [
+        { cells: [[0, 0], [0, 1], [0, 2], [1, 2]], dot: [1, 2] },               // L자
+        { cells: [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]], dot: [2, 0] },       // F자
+        { cells: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], dot: [1, 0] },       // 깃발(P자)
+        { cells: [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [2, 1]], dot: [2, 1] }, // 갈고리
+        { cells: [[0, 0], [0, 1], [0, 2], [1, 1], [2, 1], [2, 2]], dot: [0, 0] }, // 의자(h자)
+        { cells: [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2], [2, 2]], dot: [0, 0] }  // 꺾쇠(T+발)
+      ];
+      const OPS = ["id", "cw90", "cw180", "cw270", "flipH", "flipV", "flipD1", "flipD2"];
+      const M = 2;
+      const tfPt = ([c, r], op) => {
+        if (op === "cw90") return [M - r, c];
+        if (op === "cw180") return [M - c, M - r];
+        if (op === "cw270") return [r, M - c];
+        if (op === "flipH") return [M - c, r];
+        if (op === "flipV") return [c, M - r];
+        if (op === "flipD1") return [r, c];
+        if (op === "flipD2") return [M - r, M - c];
+        return [c, r];
+      };
+      const applyOp = (sh, op) => ({
+        cells: sh.cells.map(p => tfPt(p, op)),
+        dot: tfPt(sh.dot, op)
+      });
+      const shapeKey = sh => {
+        const cs = sh.cells.map(([c, r]) => `${c},${r}`).sort().join(";");
+        return `${cs}|${sh.dot[0]},${sh.dot[1]}`;
+      };
+      const drawGrid = (sh, gx, gy, cs) => {
+        let s = `<rect x="${gx}" y="${gy}" width="${cs * 3}" height="${cs * 3}" fill="#fff" stroke="#9AA6B8" stroke-width="1.2"/>`;
+        for (let k = 1; k < 3; k++) {
+          s += `<line x1="${gx + k * cs}" y1="${gy}" x2="${gx + k * cs}" y2="${gy + cs * 3}" stroke="#D5DCE6" stroke-width="1"/>`;
+          s += `<line x1="${gx}" y1="${gy + k * cs}" x2="${gx + cs * 3}" y2="${gy + k * cs}" stroke="#D5DCE6" stroke-width="1"/>`;
+        }
+        sh.cells.forEach(([c, r]) => {
+          s += `<rect x="${gx + c * cs + 1}" y="${gy + r * cs + 1}" width="${cs - 2}" height="${cs - 2}" rx="2.5" fill="#4285F4" stroke="#1A56C4" stroke-width="1.1"/>`;
+        });
+        const [dc, dr] = sh.dot;
+        s += `<circle cx="${gx + dc * cs + cs / 2}" cy="${gy + dr * cs + cs / 2}" r="${+(cs * 0.25).toFixed(1)}" fill="#FBBC04" stroke="#1B2433" stroke-width="1.2"/>`;
+        return s;
+      };
+      const choiceBoardSVG = (topTitle, topSh, ordered, aria) => {
+        const labels = ["가", "나", "다", "라"];
+        const cards = [[5, 124], [153, 124], [5, 208], [153, 208]];
+        let inner =
+          `<text x="148" y="16" font-size="15.5" font-weight="900" fill="#4A566B" text-anchor="middle" dominant-baseline="central">${topTitle}</text>` +
+          `<rect x="104" y="30" width="88" height="72" rx="10" fill="#EEF4FF" stroke="#4285F4" stroke-width="1.8"/>` +
+          drawGrid(topSh, 121, 39, 18) +
+          `<polygon points="148,118 141,108 155,108" fill="#5A677D"/>`;
+        let ans = "";
+        ordered.forEach((o, i) => {
+          const [bx, by] = cards[i];
+          if (o.ok) ans = labels[i];
+          inner += `<rect x="${bx}" y="${by}" width="138" height="78" rx="10" fill="#F8FAFD" stroke="#D5DCE6" stroke-width="1.4"/>` +
+            `<text x="${bx + 22}" y="${by + 39}" font-size="16" font-weight="900" fill="#1a56c4" text-anchor="middle" dominant-baseline="central">${labels[i]}</text>` +
+            drawGrid(o.sh, bx + 54, by + 12, 18);
+        });
+        const svg = `<svg viewBox="0 0 296 292" width="296" height="292" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="${aria}">${inner}</svg>`;
+        return { svg, ans, labels };
+      };
+      const buildOpts = (base, correctSh, mustWrongs = []) => {
+        const used = new Set([shapeKey(correctSh)]);
+        const opts = [{ ok: true, sh: correctSh }];
+        for (const w of mustWrongs) {
+          if (opts.length >= 4) break;
+          const k = shapeKey(w);
+          if (!used.has(k)) { used.add(k); opts.push({ ok: false, sh: w }); }
+        }
+        for (const op of shuffle([...OPS])) {
+          if (opts.length >= 4) break;
+          const cand = applyOp(base, op);
+          const k = shapeKey(cand);
+          if (!used.has(k)) { used.add(k); opts.push({ ok: false, sh: cand }); }
+        }
+        return shuffle(opts);
+      };
+
+      const kind = R(0, 4);
+
+      // 1) 처음 도형 찾기 (거꾸로 생각하기, choice)
+      if (kind === 0) {
+        const moves = [
+          { op: "cw90", inv: "cw270", ask: "시계 방향으로 90° 돌렸더니", rev: "거꾸로 시계 반대 방향으로 90° 돌리면" },
+          { op: "cw270", inv: "cw90", ask: "시계 반대 방향으로 90° 돌렸더니", rev: "거꾸로 시계 방향으로 90° 돌리면" },
+          { op: "cw180", inv: "cw180", ask: "시계 방향으로 180° 돌렸더니", rev: "거꾸로 다시 180° 돌리면" },
+          { op: "flipH", inv: "flipH", ask: "오른쪽으로 뒤집었더니", rev: "거꾸로 왼쪽으로 뒤집으면" },
+          { op: "flipV", inv: "flipV", ask: "위쪽으로 뒤집었더니", rev: "거꾸로 아래쪽으로 뒤집으면" }
+        ];
+        const mv = pick(moves);
+        const shown = applyOp(pick(shapes), pick(OPS));
+        const orig = applyOp(shown, mv.inv);
+        const mistake = applyOp(shown, mv.op);
+        const ordered = buildOpts(shown, orig, [mistake, shown]);
+        const { svg, ans, labels } = choiceBoardSVG("움직인 뒤의 도형", shown, ordered, "움직인 뒤의 도형과 처음 도형 보기 가, 나, 다, 라");
+        return {
+          q: `${svg}어떤 도형을 ${mv.ask} 이 모양이 되었어요. 처음 도형은 어느 것일까요?`,
+          type: "choice",
+          ans,
+          choices: labels,
+          why: `움직인 뒤의 도형을 ${mv.rev} 처음 도형이 돼요. 따라서 알맞은 것은 ${j(ans, "이에요")}.`
+        };
+      }
+
+      // 2) 여러 번 돌리기 (n = 5~11, 8 제외, choice)
+      if (kind === 1) {
+        const n = pick([5, 6, 7, 9, 10, 11]);
+        const rem = n % 4;
+        const full = Math.floor(n / 4);
+        const rotOps = ["id", "cw90", "cw180", "cw270"];
+        const base = applyOp(pick(shapes), pick(OPS));
+        const correctSh = applyOp(base, rotOps[rem]);
+        const wrongRots = rotOps.filter((_, idx) => idx !== rem).map(op => applyOp(base, op));
+        const ordered = buildOpts(base, correctSh, wrongRots);
+        const { svg, ans, labels } = choiceBoardSVG("처음 도형", base, ordered, "처음 도형과 여러 번 돌린 보기 가, 나, 다, 라");
+        return {
+          q: `${svg}이 도형을 시계 방향으로 90°씩 ${n}번 돌린 모양은 어느 것일까요?`,
+          type: "choice",
+          ans,
+          choices: labels,
+          why: `시계 방향으로 90°씩 4번 돌리면 처음 도형과 같아요. ${n}번은 4번씩 ${full}바퀴 돌고 ${rem}번 더 돌린 것이므로 시계 방향으로 ${rem * 90}° 돌린 ${j(ans, "이에요")}.`
+        };
+      }
+
+      // 3) 이어서 움직이기 (뒤집기 1번 + 90° 돌리기 1번, 순서 바꾼 오답 포함, choice)
+      if (kind === 2) {
+        const flips = [
+          { op: "flipH", first: "오른쪽으로 뒤집은", second: "오른쪽으로 뒤집은", step2: "오른쪽으로 뒤집으면" },
+          { op: "flipV", first: "위쪽으로 뒤집은", second: "위쪽으로 뒤집은", step2: "위쪽으로 뒤집으면" }
+        ];
+        const rots = [
+          { op: "cw90", first: "시계 방향으로 90° 돌린", second: "시계 방향으로 90° 돌린", step2: "시계 방향으로 90° 돌리면" },
+          { op: "cw270", first: "시계 반대 방향으로 90° 돌린", second: "시계 반대 방향으로 90° 돌린", step2: "시계 반대 방향으로 90° 돌리면" }
+        ];
+        const fl = pick(flips);
+        const rt = pick(rots);
+        const flipFirst = pick([true, false]);
+        const m1 = flipFirst ? fl : rt;
+        const m2 = flipFirst ? rt : fl;
+        const base = applyOp(pick(shapes), pick(OPS));
+        const mid = applyOp(base, m1.op);
+        const correctSh = applyOp(mid, m2.op);
+        const swappedSh = applyOp(applyOp(base, m2.op), m1.op);
+        const ordered = buildOpts(base, correctSh, [swappedSh, mid, applyOp(base, m2.op)]);
+        const { svg, ans, labels } = choiceBoardSVG("처음 도형", base, ordered, "처음 도형과 이어서 움직인 보기 가, 나, 다, 라");
+        return {
+          q: `${svg}이 도형을 ${m1.first} 다음 ${m2.second} 모양은 어느 것일까요?`,
+          type: "choice",
+          ans,
+          choices: labels,
+          why: `먼저 ${m1.first} 다음, 그 모양을 ${m2.step2} ${j(ans, "이에요")}. 움직이는 순서를 바꾸면 다른 모양이 돼요.`
+        };
+      }
+
+      // 4) 수 카드 돌리기 (7-세그먼트 세 자리 수 카드, 180° 돌린 수와의 차, num)
+      if (kind === 3) {
+        const NONZERO = [1, 2, 5, 6, 8, 9];
+        const ALL = [0, 1, 2, 5, 6, 8, 9];
+        const FLIP = { 0: 0, 1: 1, 2: 2, 5: 5, 6: 9, 8: 8, 9: 6 };
+        let d1, d2, d3, orig, rot;
+        do {
+          d1 = pick(NONZERO);
+          d2 = pick(ALL);
+          d3 = pick(NONZERO);
+          orig = d1 * 100 + d2 * 10 + d3;
+          rot = FLIP[d3] * 100 + FLIP[d2] * 10 + FLIP[d1];
+        } while (orig === rot);
+        const big = Math.max(orig, rot), small = Math.min(orig, rot);
+        const ans = big - small;
+
+        // 7-세그먼트 숫자 그리기 (6은 위 가로선 포함, 9는 아래 가로선 포함, 1은 가운데 세로선)
+        const SEGS = {
+          0: "abcdef", 2: "abged", 5: "afgcd", 6: "afgcde", 8: "abcdefg", 9: "abcdfg"
+        };
+        const drawDigit = (dig, x, y, w, h) => {
+          const g = 5, my = y + h / 2;
+          const stroke = 'stroke="#1B2433" stroke-width="6.4" stroke-linecap="round"';
+          if (dig === 1) {
+            const cx = x + w / 2;
+            return `<line x1="${cx}" y1="${y + g}" x2="${cx}" y2="${my - g}" ${stroke}/>` +
+              `<line x1="${cx}" y1="${my + g}" x2="${cx}" y2="${y + h - g}" ${stroke}/>`;
+          }
+          const map = {
+            a: [x + g, y, x + w - g, y],
+            b: [x + w, y + g, x + w, my - g],
+            c: [x + w, my + g, x + w, y + h - g],
+            d: [x + g, y + h, x + w - g, y + h],
+            e: [x, my + g, x, y + h - g],
+            f: [x, y + g, x, my - g],
+            g: [x + g, my, x + w - g, my]
+          };
+          return [...SEGS[dig]].map(k => {
+            const [x1, y1, x2, y2] = map[k];
+            return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${stroke}/>`;
+          }).join("");
+        };
+        const digitsSVG =
+          drawDigit(d1, 46, 32, 38, 62) +
+          drawDigit(d2, 105, 32, 38, 62) +
+          drawDigit(d3, 164, 32, 38, 62);
+        const svg = `<svg viewBox="0 0 248 126" width="248" height="126" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="세 자리 수 카드 그림">` +
+          `<rect x="16" y="12" width="216" height="102" rx="16" fill="#F8FAFD" stroke="#1B2433" stroke-width="2.6"/>` +
+          `<rect x="24" y="20" width="200" height="86" rx="10" fill="#fff" stroke="#D5DCE6" stroke-width="1.4"/>` +
+          `${digitsSVG}</svg>`;
+        const has69 = /[69]/.test(String(orig));
+        const why = has69
+          ? `카드를 180° 돌리면 자리 순서가 거꾸로 되고 6은 9, 9는 6이 되어 ${j(rot, "이가")} 돼요. 두 수의 차는 ${big} − ${small} = ${j(ans, "이에요")}.`
+          : `카드를 180° 돌리면 숫자는 그대로이고 자리 순서만 거꾸로 되어 ${j(rot, "이가")} 돼요. 두 수의 차는 ${big} − ${small} = ${j(ans, "이에요")}.`;
+        return num(
+          `${svg}이 수 카드를 시계 방향으로 180° 돌렸을 때 만들어지는 세 자리 수와 처음 수의 차는 얼마일까요?`,
+          ans,
+          why
+        );
+      }
+
+      // 5) 움직인 방법 찾기 (처음 → 움직인 도형 나란히 SVG, choice 보기 4개)
+      const ALL_MOVES = [
+        { op: "flipH", label: "오른쪽으로 뒤집기", why: "도형의 왼쪽과 오른쪽이 바뀌었으므로 오른쪽으로 뒤집기예요." },
+        { op: "flipV", label: "위쪽으로 뒤집기", why: "도형의 위와 아래가 바뀌었으므로 위쪽으로 뒤집기예요." },
+        { op: "cw90", label: "시계 방향으로 90° 돌리기", why: "도형의 위쪽 부분이 오른쪽으로 돌아갔으므로 시계 방향으로 90° 돌리기예요." },
+        { op: "cw180", label: "시계 방향으로 180° 돌리기", why: "도형이 반 바퀴 돌아 위아래와 좌우가 모두 바뀌었으므로 시계 방향으로 180° 돌리기예요." },
+        { op: "cw270", label: "시계 반대 방향으로 90° 돌리기", why: "도형의 위쪽 부분이 왼쪽으로 돌아갔으므로 시계 반대 방향으로 90° 돌리기예요." }
+      ];
+      const ansMv = pick(ALL_MOVES);
+      const wrongs = shuffle(ALL_MOVES.filter(m => m.op !== ansMv.op)).slice(0, 3);
+      const choices = shuffle([ansMv.label, ...wrongs.map(m => m.label)]);
+      const base = applyOp(pick(shapes), pick(OPS));
+      const after = applyOp(base, ansMv.op);
+      const svg = `<svg viewBox="0 0 296 132" width="296" height="132" style="display:block;margin:0 auto 10px;max-width:100%;height:auto" role="img" aria-label="처음 도형과 움직인 도형 그림">` +
+        `<text x="66" y="16" font-size="15.5" font-weight="900" fill="#4A566B" text-anchor="middle" dominant-baseline="central">처음 도형</text>` +
+        `<rect x="14" y="30" width="104" height="92" rx="12" fill="#EEF4FF" stroke="#4285F4" stroke-width="1.8"/>` +
+        drawGrid(base, 30, 40, 24) +
+        `<line x1="128" y1="76" x2="156" y2="76" stroke="#4A566B" stroke-width="3.6" stroke-linecap="round"/>` +
+        `<polygon points="168,76 153,67 153,85" fill="#4A566B"/>` +
+        `<text x="230" y="16" font-size="15.5" font-weight="900" fill="#4A566B" text-anchor="middle" dominant-baseline="central">움직인 도형</text>` +
+        `<rect x="178" y="30" width="104" height="92" rx="12" fill="#FFF8E6" stroke="#F4B400" stroke-width="1.8"/>` +
+        drawGrid(after, 194, 40, 24) + `</svg>`;
+      return {
+        q: `${svg}처음 도형을 어떻게 움직였을까요?`,
+        type: "choice",
+        ans: ansMv.label,
+        choices,
+        why: ansMv.why
+      };
     }
   };
 })();
